@@ -82,7 +82,7 @@ export async function sendMessage(
       "Content-Type": "application/json",
       "X-Client-Id": getClientId()
     },
-    body: JSON.stringify({ query, document_id: documentId, session_id: sessionId || null })
+    body: JSON.stringify({ query, document_id: documentId, session_id: sessionId || null, mode: "rag" })
   })
   return res
 }
