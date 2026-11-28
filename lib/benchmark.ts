@@ -32,6 +32,30 @@ export interface BenchmarkQuestion {
   evidence: string[]
 }
 
+export interface Comparison {
+  a: string
+  b: string
+  metric: Metric
+  mean: number
+  lo: number
+  hi: number
+  significant: boolean
+}
+
+export interface SweepRow {
+  chunk_size?: number
+  chunk_overlap?: number
+  chunks?: number
+  rerank?: boolean
+  pool?: number
+  'hit@1': number
+  'hit@5': number
+  'mrr@5': number
+  'multi_hop_recall@5'?: number | null
+  latency_ms_p50: number
+  vs_production?: Record<'hit@1' | 'mrr@5', Omit<Comparison, 'a' | 'b' | 'metric'>>
+}
+
 export interface Benchmark {
   n_questions: number
   n_unanswerable: number
@@ -42,6 +66,8 @@ export interface Benchmark {
   corpus: { file: string; pages: number; chunks: number; questions: number }[]
   configs: Record<string, ConfigResult>
   questions: BenchmarkQuestion[]
+  comparisons?: Comparison[]
+  sweep?: { n_questions: number; chunk_size: SweepRow[]; rerank_pool: SweepRow[] }
 }
 
 /** Pipeline order: each row adds one stage to the one above (HyDE variants last). */
@@ -80,3 +106,5 @@ export async function getBenchmark(): Promise<Benchmark> {
 
 export const fmt2 = (n: number) => n.toFixed(2)
 export const fmtMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
+
+export const signed = (n: number, digits = 2) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}`

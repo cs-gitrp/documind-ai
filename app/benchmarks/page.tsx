@@ -7,7 +7,9 @@ import { AblationChart } from '@/components/benchmarks/ablation-chart'
 import { TradeoffScatter } from '@/components/benchmarks/tradeoff-scatter'
 import { TypeHeatmap } from '@/components/benchmarks/type-heatmap'
 import { QuestionExplorer } from '@/components/benchmarks/question-explorer'
-import { CONFIG_META, fmt2, fmtMs, getBenchmark, type Benchmark } from '@/lib/benchmark'
+import { SignificanceChart } from '@/components/benchmarks/significance-chart'
+import { SensitivityCard } from '@/components/benchmarks/sensitivity-card'
+import { CONFIG_META, fmt2, fmtMs, getBenchmark, signed, type Benchmark } from '@/lib/benchmark'
 import { useReveal } from '@/lib/motion'
 
 const REPO = 'https://github.com/cs-gitrp/documind-backend/tree/main/evals/benchmark'
@@ -59,6 +61,11 @@ export default function BenchmarksPage() {
   const bm25 = c?.bm25
   const totalChunks = data?.corpus.reduce((s, d) => s + d.chunks, 0) ?? 0
   const pct = (v: number) => `${Math.round(v * 100)}%`
+  // " (Δ +0.27, 95% CI +0.15 to +0.42)" for a Hit@1 comparison, if the benchmark has it
+  const ci = (a: string, b: string) => {
+    const c = data?.comparisons?.find((x) => x.a === a && x.b === b && x.metric === 'hit@1')
+    return c ? ` (95% CI for the gap: ${signed(c.lo)} to ${signed(c.hi)})` : ''
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10 px-5 py-10 sm:px-8 lg:py-14">
@@ -109,21 +116,26 @@ export default function BenchmarksPage() {
             <ol>
               <Finding
                 n="01"
-                title="Hybrid search beats either retriever alone"
-                body={<>Hit@5 {fmt2(hyb['hit@5'])} vs {fmt2(dense!['hit@5'])} for vectors only and {fmt2(bm25!['hit@5'])} for keywords only. They fail on different questions, and fusion covers both.</>}
-                action="Kept dense + BM25 with Reciprocal Rank Fusion as the base."
+                title="Hybrid search beats vector search; against BM25 it's suggestive"
+                body={
+                  <>
+                    Hit@1 {fmt2(hyb['hit@1'])} vs {fmt2(dense!['hit@1'])} for vectors only{ci('hybrid', 'dense')} and {fmt2(bm25!['hit@1'])} for keywords
+                    only{ci('hybrid', 'bm25')}. The gain over BM25 doesn't clear a significance test on {data.n_questions} questions.
+                  </>
+                }
+                action="Kept dense + BM25 with Reciprocal Rank Fusion: never worse here, and it covers paraphrases BM25 misses."
               />
               <Finding
                 n="02"
                 title="The reranker is the biggest single gain"
-                body={<>The right passage ranks first {pct(prod['hit@1'])} of the time instead of {pct(hyb['hit@1'])}. It costs about {fmtMs(prod.latency_ms_p50 - hyb.latency_ms_p50)} per query on CPU.</>}
+                body={<>The right passage ranks first {pct(prod['hit@1'])} of the time instead of {pct(hyb['hit@1'])}{ci(data.production_config, 'hybrid')}, the largest effect in the study. It costs about {fmtMs(prod.latency_ms_p50 - hyb.latency_ms_p50)} per query on CPU.</>}
                 action="Kept the cross-encoder; worth the latency for cited answers."
               />
               {bug && (
                 <Finding
                   n="03"
                   title="Reranking on the HyDE draft was hurting answers"
-                  body={<>Chat reranked passages against the model’s hypothetical answer instead of the user’s question. That cut Hit@1 from {pct(prod['hit@1'])} to {pct(bug['hit@1'])}. With the question as the rerank query, HyDE adds nothing measurable here.</>}
+                  body={<>Chat reranked passages against the model’s hypothetical answer instead of the user’s question. That cut Hit@1 from {pct(prod['hit@1'])} to {pct(bug['hit@1'])}{ci('hyde_rerank_hyde', data.production_config)}, a significant drop. With the question as the rerank query, HyDE adds nothing measurable here.</>}
                   action="Fixed: rerank always uses the user’s question. HyDE is now off by default, saving one LLM call per question."
                 />
               )}
@@ -137,7 +149,9 @@ export default function BenchmarksPage() {
           </section>
 
           <AblationChart data={data} />
+          <SignificanceChart data={data} />
           <TradeoffScatter data={data} />
+          <SensitivityCard data={data} />
           <TypeHeatmap data={data} />
           <QuestionExplorer data={data} />
 
