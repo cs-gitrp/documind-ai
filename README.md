@@ -158,7 +158,7 @@ The streaming chat response is consumed as a `ReadableStream` — tokens are app
 
 ## Notes
 
-- The backend is not deployed yet. The plan is a GCP free-tier VM (see the backend repo); until then, run it locally.
+- The backend is hosted on Render, with a migration to GCP planned (see the backend repo).
 - RAG evaluation results (Hit@5: 100%, MRR: 0.95, Faithfulness: 77.3%) are produced by the backend's eval pipeline and are not surfaced in the UI — they live in `GET /api/eval/results/{doc_id}` on the backend.
 - This project was built to understand the full lifecycle of a production-style RAG system: ingestion, hybrid retrieval, reranking, agentic tool use, evaluation and CI.
 
