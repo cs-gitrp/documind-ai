@@ -12,12 +12,11 @@ This repo is the Next.js client — upload, chat, agent mode, history, and setti
 ## What it does
 
 - Upload PDF, DOCX, or TXT files and track indexing status (processing / indexed / failed)
-- Chat in two modes:
-  - **RAG mode** — hybrid BM25 + dense retrieval with cross-encoder reranking and HyDE query rewriting; streamed responses with source citations
-  - **Agent mode** — LLM drives a tool-calling loop (document search, cross-document search, calculator, metadata extraction, section summariser); shows which tools were invoked per turn
+- Chat over a document in **RAG mode**: hybrid BM25 + dense retrieval with cross-encoder reranking and HyDE query rewriting, with streamed responses and source citations
+- The backend also has an **agent mode** (tool-calling loop: document search, cross-document search, calculator, metadata, section summariser). The UI currently always sends `mode: "rag"`; an agent toggle is planned
 - Streamed responses with exact source citations per answer — document name, page number, retrieval score (`rrf_score` and `rerank_score` from the hybrid pipeline)
 - Click any cited source to preview the exact retrieved passage
-- Tune retrieval behavior from the UI: chunk size, overlap, response temperature, response mode (concise / detailed / bullet-point), HyDE on/off, multi-query expansion on/off
+- Tune retrieval behavior from the Settings page: chunk size, overlap, response temperature and response mode. HyDE and multi-query expansion are request flags on the chat API (HyDE on, multi-query off by default) with no UI toggle yet
 - Manage documents: rename, download, delete, inspect metadata (pages, chunks, size, status)
 - Browse conversation history and storage usage from the dashboard
 - Global search across documents and conversations
@@ -59,7 +58,7 @@ HyDE rewrite → BM25 + FAISS → RRF fusion → FlashRank reranker → grounded
 Question → LLM + tools → tool executes → result in context → repeat → final answer
 ```
 
-The streaming response in agent mode includes tool invocation markers (`[🔧 Used tool: search_document]`) so the UI can surface which tools fired per turn.
+In agent mode the backend streams answer tokens live and inserts tool markers (`[🔧 Used tool: search_document]`) between them so a UI can show which tools fired. Markers are not saved in history, and agent answers return the passages the search tools retrieved as sources.
 
 ---
 
@@ -105,7 +104,7 @@ Create a `.env.local` file in the project root:
 NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
 ```
 
-Point this to wherever the backend is running — locally on port 8000 by default, or your deployed Cloud Run URL in production.
+Point this to wherever the backend is running — locally on port 8000 by default, or your deployed backend URL in production (it must be HTTPS, because the Vercel site is served over HTTPS).
 
 ### Run locally
 
@@ -159,9 +158,9 @@ The streaming chat response is consumed as a `ReadableStream` — tokens are app
 
 ## Notes
 
-- The backend now deploys to **GCP Cloud Run** via GitHub Actions CI/CD (see backend repo) rather than Render's free tier — no cold start resets, no ephemeral disk.
+- The backend is not deployed yet. The plan is a GCP free-tier VM (see the backend repo); until then, run it locally.
 - RAG evaluation results (Hit@5: 100%, MRR: 0.95, Faithfulness: 77.3%) are produced by the backend's eval pipeline and are not surfaced in the UI — they live in `GET /api/eval/results/{doc_id}` on the backend.
-- This project was built to understand the full lifecycle of a production-style RAG system: ingestion, hybrid retrieval, reranking, agentic tool use, evaluation, containerisation, and CI/CD.
+- This project was built to understand the full lifecycle of a production-style RAG system: ingestion, hybrid retrieval, reranking, agentic tool use, evaluation and CI.
 
 ---
 
