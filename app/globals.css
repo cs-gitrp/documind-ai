@@ -135,6 +135,15 @@
   --shadow-md: 0 1px 2px oklch(0.2 0.01 70 / 5%), 0 6px 16px -6px oklch(0.2 0.01 70 / 10%);
   --shadow-lg: 0 2px 4px oklch(0.2 0.01 70 / 5%), 0 18px 40px -12px oklch(0.2 0.01 70 / 18%);
   --field-line: oklch(0.2 0.008 70 / 5.5%);
+  /* Charts (validated with the dataviz palette checker against this surface) */
+  --viz-emph: #d4552b;
+  --viz-muted: #8a857c;
+  --viz-seq-1: #c8ab3f;
+  --viz-seq-2: #a88c2b;
+  --viz-seq-3: #86701f;
+  --viz-seq-4: #645317;
+  --viz-seq-5: #43380f;
+  --viz-grid: oklch(0.2 0.008 70 / 9%);
   --field-hit: oklch(0.86 0.15 95 / 85%);
 }
 
@@ -187,6 +196,14 @@
   --shadow-md: 0 1px 2px oklch(0 0 0 / 30%), 0 8px 20px -8px oklch(0 0 0 / 45%);
   --shadow-lg: 0 2px 6px oklch(0 0 0 / 35%), 0 24px 48px -12px oklch(0 0 0 / 55%);
   --field-line: oklch(0.93 0.006 85 / 5%);
+  --viz-emph: #e4774b;
+  --viz-muted: #77736b;
+  --viz-seq-1: #6a5e2c;
+  --viz-seq-2: #8a7a32;
+  --viz-seq-3: #ab9739;
+  --viz-seq-4: #cfb64b;
+  --viz-seq-5: #efd97f;
+  --viz-grid: oklch(0.93 0.006 85 / 9%);
   --field-hit: oklch(0.82 0.13 92 / 55%);
 }
 

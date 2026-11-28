@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, ArrowUp, ChevronDown, CornerDownLeft, History, Library, MessageSquare, Upload } from 'lucide-react'
 import { useWorkspace } from '@/lib/workspace'
+import { getBenchmark, type ConfigResult } from '@/lib/benchmark'
 import { plural, timeAgo } from '@/lib/format'
 import { useReveal, useSpotlightGroup } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,16 @@ export default function HomePage() {
   const pipelineRef = useReveal<HTMLElement>()
   const workspaceRef = useReveal<HTMLElement>()
   const qualityRef = useReveal<HTMLElement>()
+  const [bench, setBench] = useState<ConfigResult | null>(null)
+  const [benchN, setBenchN] = useState(0)
+  useEffect(() => {
+    getBenchmark()
+      .then((b) => {
+        setBench(b.configs[b.production_config])
+        setBenchN(b.n_questions + b.n_unanswerable)
+      })
+      .catch(() => {})
+  }, [])
   const spot = useSpotlightGroup<HTMLDivElement>()
 
   useEffect(() => setHello(greeting()), [])
@@ -251,20 +262,40 @@ export default function HomePage() {
         </section>
 
         {/* ── Quality ───────────────────────────────────────────────────── */}
-        <section ref={qualityRef} className="reveal mt-20 grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3 [&>*]:bg-card">
-          {[
-            { k: 'Hit@5', v: '100%', d: 'The right passage was in the top five results for every test question.' },
-            { k: 'MRR', v: '0.95', d: 'On average the right passage ranked first, almost every time.' },
-            { k: 'Faithfulness', v: '77%', d: 'Answers judged fully supported by the source, scored by an LLM judge.' },
-          ].map((m) => (
-            <div key={m.k} className="p-6 sm:p-7">
-              <p className="label-mono">{m.k}</p>
-              <p className="mt-3 font-display text-4xl tabular-nums">{m.v}</p>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{m.d}</p>
+        <section ref={qualityRef} className="reveal mt-20">
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <p className="label-mono">Measured, not claimed</p>
+              <h2 className="mt-2 font-display text-[clamp(1.4rem,1.1rem+1vw,1.9rem)]">Retrieval quality</h2>
             </div>
-          ))}
+            <Link href="/benchmarks" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+              Full study <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+          <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3 [&>*]:bg-card">
+            {(bench
+              ? [
+                  { k: 'Top passage correct', v: `${Math.round(bench['hit@1'] * 100)}%`, d: 'The first retrieved passage contains the evidence (Hit@1).' },
+                  { k: 'Mean reciprocal rank', v: bench['mrr@5'].toFixed(2), d: 'How high the right passage ranks; 1.0 means always first.' },
+                  { k: 'Evidence in top 5', v: `${Math.round(bench['hit@5'] * 100)}%`, d: 'What the answer model gets to read (Hit@5).' },
+                ]
+              : [
+                  { k: 'Top passage correct', v: '·', d: 'Loading benchmark…' },
+                  { k: 'Mean reciprocal rank', v: '·', d: '' },
+                  { k: 'Evidence in top 5', v: '·', d: '' },
+                ]
+            ).map((m) => (
+              <div key={m.k} className="p-6 sm:p-7">
+                <p className="label-mono">{m.k}</p>
+                <p className="mt-3 text-4xl font-semibold tracking-[-0.03em]">{m.v}</p>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{m.d}</p>
+              </div>
+            ))}
+          </div>
         </section>
-        <p className="mt-3 text-xs text-muted-foreground">Measured by the backend eval pipeline on an 11-question golden set.</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {benchN ? `${benchN} questions over public NIST documents, re-checked in CI on every push.` : 'From the retrieval benchmark, re-checked in CI on every push.'}
+        </p>
       </div>
     </div>
   )

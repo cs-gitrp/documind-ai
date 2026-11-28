@@ -1,0 +1,82 @@
+import { API_BASE } from './api'
+
+export type Metric = 'hit@1' | 'hit@5' | 'mrr@5' | 'recall@5'
+
+export interface QuestionScore {
+  id: string
+  type: string
+  'hit@1': number
+  'hit@5': number
+  'mrr@5': number
+  'recall@5': number
+  rank: number | null
+}
+
+export interface ConfigResult {
+  label: string
+  'hit@1': number
+  'hit@5': number
+  'mrr@5': number
+  'recall@5': number
+  latency_ms_p50: number
+  by_type: Record<string, { n: number; 'hit@5': number; 'recall@5': number }>
+  per_question: QuestionScore[]
+}
+
+export interface BenchmarkQuestion {
+  id: string
+  doc: string
+  type: string
+  question: string
+  answer: string
+  evidence: string[]
+}
+
+export interface Benchmark {
+  n_questions: number
+  n_unanswerable: number
+  top_k: number
+  chunk_size: number
+  chunk_overlap: number
+  production_config: string
+  corpus: { file: string; pages: number; chunks: number; questions: number }[]
+  configs: Record<string, ConfigResult>
+  questions: BenchmarkQuestion[]
+}
+
+/** Pipeline order: each row adds one stage to the one above (HyDE variants last). */
+export const CONFIG_ORDER = ['dense', 'bm25', 'hybrid', 'hybrid_rerank', 'hyde_rerank_q', 'hyde_rerank_hyde'] as const
+
+export const CONFIG_META: Record<string, { short: string; detail: string }> = {
+  dense: { short: 'Dense', detail: 'FAISS vector search alone' },
+  bm25: { short: 'BM25', detail: 'Keyword search alone' },
+  hybrid: { short: 'Hybrid', detail: 'Dense + BM25, merged with Reciprocal Rank Fusion' },
+  hybrid_rerank: { short: '+ Rerank', detail: 'Hybrid, then a cross-encoder re-scores the top 20' },
+  hyde_rerank_q: { short: '+ HyDE', detail: 'Search with a hypothetical answer, rerank on the question' },
+  hyde_rerank_hyde: { short: '+ HyDE, rerank on draft', detail: 'Search and rerank on the hypothetical answer (the old chat behaviour)' },
+}
+
+export const METRICS: { id: Metric; label: string; hint: string }[] = [
+  { id: 'hit@1', label: 'Hit@1', hint: 'The top passage contains the evidence' },
+  { id: 'mrr@5', label: 'MRR@5', hint: 'How high the first relevant passage ranks (1 = always first)' },
+  { id: 'hit@5', label: 'Hit@5', hint: 'Any of the top 5 passages contains the evidence' },
+  { id: 'recall@5', label: 'Recall@5', hint: 'Share of all evidence quotes found in the top 5 (matters for multi-hop)' },
+]
+
+export const TYPE_LABELS: Record<string, string> = {
+  definition: 'Definition',
+  factual: 'Factual',
+  purpose: 'Purpose',
+  numeric: 'Numeric',
+  multi_hop: 'Multi-hop',
+  unanswerable: 'Unanswerable',
+}
+
+export async function getBenchmark(): Promise<Benchmark> {
+  const res = await fetch(`${API_BASE}/api/eval/benchmark`, { cache: 'no-store' })
+  if (!res.ok) throw new Error(`Benchmark unavailable (${res.status})`)
+  return res.json()
+}
+
+export const fmt2 = (n: number) => n.toFixed(2)
+export const fmtMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
