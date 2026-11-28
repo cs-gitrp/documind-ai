@@ -20,6 +20,7 @@ This repo is the Next.js client — upload, chat, agent mode, history, and setti
 - Manage documents: rename, download, delete, inspect metadata (pages, chunks, size, status)
 - Browse conversation history and storage usage from the dashboard
 - Global search across documents and conversations
+- A **Benchmarks** page with the retrieval ablation study: what each pipeline stage adds, the quality/latency trade-off, results by question type, and every benchmark question with which configuration found its evidence
 
 ---
 
@@ -159,7 +160,7 @@ The streaming chat response is consumed as a `ReadableStream` — tokens are app
 ## Notes
 
 - The backend is hosted on Render, with a migration to GCP planned (see the backend repo).
-- RAG evaluation results (Hit@5: 100%, MRR: 0.95, Faithfulness: 77.3%) are produced by the backend's eval pipeline and are not surfaced in the UI — they live in `GET /api/eval/results/{doc_id}` on the backend.
+- Retrieval quality comes from the backend's 54-question ablation benchmark (production pipeline: Hit@1 0.88, Hit@5 0.98, MRR 0.92). The Benchmarks page reads it live from `GET /api/eval/benchmark`.
 - This project was built to understand the full lifecycle of a production-style RAG system: ingestion, hybrid retrieval, reranking, agentic tool use, evaluation and CI.
 
 ---
