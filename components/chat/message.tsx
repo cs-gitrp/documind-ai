@@ -1,0 +1,151 @@
+'use client'
+
+import { useState } from 'react'
+import { AlertCircle, Check, ChevronRight, Copy, RotateCcw, Square } from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { formatTime } from '@/lib/format'
+import type { ChatMessage } from '@/lib/types'
+import { Markdown } from './markdown'
+
+const TOOL_LABELS: Record<string, string> = {
+  search_document: 'Searched the document',
+  search_all_documents: 'Searched all documents',
+  calculate: 'Ran a calculation',
+  extract_metadata: 'Read document metadata',
+  summarize_section: 'Read a page range',
+}
+
+export function UserMessage({ message }: { message: ChatMessage }) {
+  return (
+    <div className="flex justify-end animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
+      <div className="max-w-[88%] rounded-2xl rounded-br-md bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed text-foreground sm:max-w-[78%]">
+        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+      </div>
+    </div>
+  )
+}
+
+/** Live status while an answer is pending. Only shows states the client actually knows. */
+function Working({ message }: { message: ChatMessage }) {
+  const lastTool = message.tools?.[message.tools.length - 1]
+  const label = lastTool
+    ? `${TOOL_LABELS[lastTool] || lastTool}…`
+    : message.mode === 'agent'
+      ? 'Deciding which tools to use…'
+      : 'Searching the document…'
+  return (
+    <div className="flex items-center gap-3 py-1 text-sm text-muted-foreground" aria-live="polite">
+      <span className="relative h-3.5 w-14 overflow-hidden rounded-[3px] bg-border/60" aria-hidden="true">
+        <span className="absolute inset-y-0 w-1/2 rounded-[3px] bg-highlight animate-scan" />
+      </span>
+      <span>{label}</span>
+    </div>
+  )
+}
+
+export function AssistantMessage({
+  message,
+  selected,
+  onShowSources,
+  onCite,
+  onRegenerate,
+  isLast,
+}: {
+  message: ChatMessage
+  selected: boolean
+  onShowSources: () => void
+  onCite: (n: number) => void
+  onRegenerate?: () => void
+  isLast: boolean
+}) {
+  const [copied, setCopied] = useState(false)
+  const streaming = message.status === 'streaming'
+  const sources = message.sources || []
+  const pages = Array.from(new Set(sources.map((s) => s.page))).sort((a, b) => a - b)
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(message.content)
+    setCopied(true)
+    toast.success('Copied to clipboard')
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <article className="group animate-in fade-in-0 duration-300">
+      {message.tools && message.tools.length > 0 && (
+        <ol className="mb-3 space-y-1 border-l border-border pl-3">
+          {message.tools.map((t, i) => (
+            <li key={`${t}-${i}`} className="flex items-center gap-2 text-xs text-muted-foreground animate-in fade-in-0 slide-in-from-left-1">
+              <span className="font-mono text-[10px] tabular-nums text-muted-foreground/70">{String(i + 1).padStart(2, '0')}</span>
+              {TOOL_LABELS[t] || t}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {streaming && !message.content && <Working message={message} />}
+
+      {message.content && (
+        <div
+          className={cn(
+            streaming &&
+              '[&_.prose-answer>*:last-child]:after:ml-0.5 [&_.prose-answer>*:last-child]:after:inline-block [&_.prose-answer>*:last-child]:after:h-[1.05em] [&_.prose-answer>*:last-child]:after:w-[2px] [&_.prose-answer>*:last-child]:after:translate-y-[3px] [&_.prose-answer>*:last-child]:after:bg-brand [&_.prose-answer>*:last-child]:after:animate-caret [&_.prose-answer>*:last-child]:after:content-[""]',
+          )}
+        >
+          <Markdown content={message.content} sources={sources} onCite={onCite} citeCount={sources.length || (streaming ? 10 : 0)} />
+        </div>
+      )}
+
+      {message.status === 'error' && (
+        <p className="mt-2 flex items-center gap-2 text-sm text-destructive">
+          <AlertCircle className="size-4" />
+          {message.content ? 'The answer was cut off.' : 'Something went wrong while answering. Try again.'}
+        </p>
+      )}
+      {message.status === 'stopped' && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Square className="size-3" /> Stopped
+        </p>
+      )}
+
+      {!streaming && (sources.length > 0 || message.content) && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-2">
+          {sources.length > 0 && (
+            <button
+              onClick={onShowSources}
+              className={cn(
+                'group/src mr-2 inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs transition-colors',
+                selected ? 'border-ink/30 bg-surface text-foreground' : 'border-border text-muted-foreground hover:border-ink/25 hover:text-foreground',
+              )}
+            >
+              <span className="flex -space-x-1">
+                {sources.slice(0, 3).map((_, i) => (
+                  <span key={i} className="flex size-4 items-center justify-center rounded-[3px] bg-highlight font-mono text-[9px] font-semibold text-foreground ring-2 ring-background">
+                    {i + 1}
+                  </span>
+                ))}
+              </span>
+              {sources.length} source{sources.length > 1 ? 's' : ''}
+              <span className="text-muted-foreground">· p.{pages.slice(0, 4).join(', ')}{pages.length > 4 ? '…' : ''}</span>
+              <ChevronRight className="size-3 transition-transform group-hover/src:translate-x-0.5" />
+            </button>
+          )}
+          {message.content && (
+            <div className="flex items-center gap-0.5 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+              <button onClick={copy} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Copy answer" title="Copy">
+                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              </button>
+              {isLast && onRegenerate && (
+                <button onClick={onRegenerate} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Regenerate" title="Regenerate">
+                  <RotateCcw className="size-3.5" />
+                </button>
+              )}
+              <span className="ml-1.5 font-mono text-[11px]">{formatTime(message.timestamp)}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  )
+}

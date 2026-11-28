@@ -1,345 +1,542 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Trash2, FileText, MessageCircle } from 'lucide-react'
-import { useSearchParams } from 'next/navigation'
-import { Button } from '@/components/ui/button'
-import { ChatMessages } from '@/components/chat/chat-messages'
-import { ChatInput } from '@/components/chat/chat-input'
-import { SourceCitations } from '@/components/chat/source-citations'
-import { getDocuments, sendMessage } from '@/lib/api'
-import type { Source, ChatMessage } from '@/lib/mock-data'
-import { getChatSession } from '@/lib/api'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { ArrowDown, Check, ChevronDown, FileSearch, Plus, Upload } from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { useWorkspace } from '@/lib/workspace'
+import { getChatSession, sendMessage, toSource } from '@/lib/api'
+import { friendlyStreamError, parseChatStream } from '@/lib/chat-stream'
+import { parseDate, plural, stripExt } from '@/lib/format'
+import type { ChatMessage, ChatMode, DocumentItem, Source } from '@/lib/types'
+import { FileBadge, btn } from '@/components/shared/brand'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { AssistantMessage, UserMessage } from '@/components/chat/message'
+import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
+import { Composer, type ComposerHandle } from '@/components/chat/composer'
+
+const SUGGESTIONS = [
+  { title: 'Summarise', prompt: 'Give me a concise summary of this document with its key points.' },
+  { title: 'Key facts', prompt: 'List the most important facts, figures and dates in this document.' },
+  { title: 'Explain simply', prompt: 'Explain the main idea of this document as if I were new to the topic.' },
+  { title: 'Open questions', prompt: 'What limitations, risks or open questions does this document mention?' },
+]
+
+let idSeq = 0
+const nextId = () => `m-${Date.now()}-${++idSeq}`
 
 export default function ChatContent() {
-  const searchParams = useSearchParams()
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [selectedSources, setSelectedSources] = useState<Source[]>([])
-  const [showSources, setShowSources] = useState(false)
-  const [documents, setDocuments] = useState<any[]>([])
-  const [selectedDocumentId, setSelectedDocumentId] = useState<string>('')
+  const params = useSearchParams()
+  const router = useRouter()
+  const { documents, sessions, loading, refresh } = useWorkspace()
+  const ready = useMemo(() => documents.filter((d) => d.status === 'indexed'), [documents])
+
+  const [docId, setDocId] = useState('')
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [busy, setBusy] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [mode, setMode] = useState<ChatMode>('rag')
+  const [evidenceFor, setEvidenceFor] = useState<string | null>(null)
+  const [focus, setFocus] = useState<{ n: number; nonce: number } | null>(null)
+  const [evidenceOpen, setEvidenceOpen] = useState(true)
+  const [mobileEvidence, setMobileEvidence] = useState(false)
+  const [atBottom, setAtBottom] = useState(true)
 
-  // ── UNIFIED INITIALIZATION HOOK (Runs EXACTLY once on mount to prevent backend loops) ──
+  const abortRef = useRef<AbortController | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const composerRef = useRef<ComposerHandle>(null)
+  const initKey = useRef<string | null>(null)
+  const pendingQuestion = useRef<string | null>(null)
+
+  const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
+
   useEffect(() => {
-    const initializeChatWorkspace = async () => {
-      try {
-        // 1. Fetch available documents from backend
-        const docs = await getDocuments()
-        const mapped = Array.isArray(docs)
-          ? docs.map((doc: any) => ({
-            id: doc.id,
-            filename: doc.filename,
-            status: doc.status,
-          }))
-          : []
-        const indexedDocs = mapped.filter((doc: any) => doc.status === 'indexed')
-        setDocuments(indexedDocs)
+    const saved = localStorage.getItem('documind_mode') as ChatMode | null
+    if (saved === 'rag' || saved === 'agent') setMode(saved)
+    setEvidenceOpen(localStorage.getItem('documind_evidence') !== 'hidden')
+  }, [])
 
-        // 2. Resolve exactly which document ID to target
-        const preDocId = searchParams.get('docId')
-        const savedDocId = sessionStorage.getItem('documind_doc_id')
+  const changeMode = (m: ChatMode) => {
+    setMode(m)
+    localStorage.setItem('documind_mode', m)
+  }
 
-        let targetDocId = ''
-        if (preDocId && indexedDocs.find((d: any) => d.id === preDocId)) {
-          targetDocId = preDocId
-        } else if (savedDocId && indexedDocs.find((d: any) => d.id === savedDocId)) {
-          targetDocId = savedDocId
-        } else if (indexedDocs.length > 0) {
-          targetDocId = indexedDocs[0].id
-        }
+  const mapSources = useCallback(
+    (raw: unknown[] | undefined, forDoc: string): Source[] =>
+      (raw || []).map((s) => {
+        const src = s as { doc_id?: string }
+        const name = documents.find((d) => d.id === (src.doc_id || forDoc))?.filename || 'Document'
+        return toSource(s, name)
+      }),
+    [documents],
+  )
 
-        if (targetDocId) {
-          setSelectedDocumentId(targetDocId)
-          sessionStorage.setItem('documind_doc_id', targetDocId)
-        }
+  // ── Initialise from the URL (doc, session, question) once documents are loaded ──
+  const paramKey = params.toString()
+  useEffect(() => {
+    if (loading) return
+    if (initKey.current === paramKey) return
+    initKey.current = paramKey
 
-        // 3. Resolve and restore historical chat logs if session exists
-        const preSessionId = searchParams.get('sessionId')
-        const savedSessionId = sessionStorage.getItem('documind_session_id')
-        const targetSessionId = preSessionId || savedSessionId
+    abortRef.current?.abort()
+    const qDoc = params.get('docId')
+    const qSession = params.get('sessionId')
+    const qQuestion = params.get('q')
+    const isNew = params.has('new')
 
-        if (targetSessionId) {
-          setSessionId(targetSessionId)
-          sessionStorage.setItem('documind_session_id', targetSessionId)
+    const sessionDoc = qSession ? sessions.find((s) => s.id === qSession)?.documentId : undefined
+    const savedDoc = sessionStorage.getItem('documind_doc_id')
+    const target =
+      [qDoc, sessionDoc, savedDoc].find((id) => id && ready.some((d) => d.id === id)) || ready[0]?.id || ''
+    setDocId(target)
+    if (target) sessionStorage.setItem('documind_doc_id', target)
 
-          const sessionData = await getChatSession(targetSessionId)
-          if (Array.isArray(sessionData)) {
-            const restored = sessionData.map((m: any) => ({
-              id: m.id,
-              role: m.role,
-              content: m.content,
-              timestamp: new Date(m.created_at),
-              sources: Array.isArray(m.sources)
-                ? m.sources.map((s: any) => {
-                  const matchedDoc = indexedDocs.find(d => d.id === targetDocId)
-                  const scoreValue = typeof s.score === 'number' ? s.score : 0
-                  const confidence = Math.max(0, Math.min(1, 1 - scoreValue / 5))
-                  return {
-                    filename: matchedDoc?.filename || 'Document',
-                    page: s.page ?? s.chunk_id ?? 0,
-                    confidence: confidence,
-                    preview: s.text || '',
-                  }
-                })
-                : [],
-            }))
-            setMessages(restored)
-          }
-        }
-      } catch (err) {
-        console.error("Workspace initialization failed:", err)
-      }
-    }
+    const targetSession = qSession || (isNew ? null : sessionStorage.getItem('documind_session_id'))
+    setMessages([])
+    setEvidenceFor(null)
+    setSessionId(null)
+    pendingQuestion.current = qQuestion
 
-    initializeChatWorkspace()
-  }, []) // Empty dependency array shields the backend from recursive lifecycle triggers
-
-  const handleSendMessage = async (content: string) => {
-    if (!selectedDocumentId) {
-      alert('Please select a document first')
+    if (!targetSession) {
+      if (isNew) sessionStorage.removeItem('documind_session_id')
       return
     }
 
-    // Add user message
-    const userMessage: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      role: 'user',
-      content,
-      timestamp: new Date(),
-    }
-
-    setMessages((prev) => [...prev, userMessage])
-    setIsLoading(true)
-
-    try {
-      const res = await sendMessage(content, selectedDocumentId, sessionId ?? undefined)
-
-      const reader = res.body?.getReader()
-      const decoder = new TextDecoder()
-      let fullText = ''
-      let parsedSessionId = sessionId
-      let parsedSources: any[] = []
-      const aiMessageId = `msg-${Date.now() + 1}`
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: aiMessageId,
-          role: 'assistant',
-          content: '',
-          timestamp: new Date(),
-          sources: [],
-        },
-      ])
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-
-          const chunk = decoder.decode(value, { stream: true })
-
-          if (chunk.includes('__SESSION_ID__')) {
-            const beforeMeta = chunk.split('\n__SESSION_ID__')[0]
-            fullText += beforeMeta
-
-            const metaPart = chunk.split('__SESSION_ID__')[1]
-            parsedSessionId = metaPart.split('__SOURCES__')[0]
-            const sourcesPart = metaPart.split('__SOURCES__')[1]
-            if (sourcesPart) {
-              try {
-                parsedSources = JSON.parse(sourcesPart)
-              } catch {
-                parsedSources = []
-              }
-            }
-            setMessages((prev) =>
-              prev.map((msg) =>
-                msg.id === aiMessageId
-                  ? { ...msg, content: fullText.trim() }
-                  : msg
-              )
-            )
-            break
-          }
-
-          fullText += chunk
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === aiMessageId
-                ? { ...msg, content: fullText.trim() }
-                : msg
-            )
-          )
+    setRestoring(true)
+    getChatSession(targetSession)
+      .then((rows) => {
+        if (!rows) {
+          sessionStorage.removeItem('documind_session_id')
+          if (qSession) toast.error('That conversation is no longer available')
+          return
         }
-      }
-
-      setSessionId(parsedSessionId)
-      if (parsedSessionId) {
-        sessionStorage.setItem('documind_session_id', parsedSessionId)
-        sessionStorage.setItem('documind_doc_id', selectedDocumentId)
-      }
-
-      const mappedSources: Source[] = parsedSources.map((source: any) => {
-        const doc = documents.find((d) => d.id === selectedDocumentId)
-        const scoreValue = typeof source.score === 'number' ? source.score : 0
-        const confidence = Math.max(0, Math.min(1, 1 - scoreValue / 5))
-        return {
-          filename: doc?.filename || 'Document',
-          page: source.page ?? source.chunk_id ?? 0,
-          confidence: confidence,
-          preview: source.text || '',
-        }
+        setSessionId(targetSession)
+        sessionStorage.setItem('documind_session_id', targetSession)
+        const restored: ChatMessage[] = rows.map((m) => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          timestamp: parseDate(m.created_at),
+          sources: m.role === 'assistant' ? mapSources(m.sources, target) : undefined,
+          status: 'done',
+        }))
+        setMessages(restored)
+        const lastWithSources = [...restored].reverse().find((m) => m.sources?.length)
+        setEvidenceFor(lastWithSources?.id ?? null)
       })
+      .catch(() => toast.error('Could not load the conversation'))
+      .finally(() => setRestoring(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, paramKey])
 
-      // Check for missing backend vector indices right before final array update
-      if (fullText.includes('"detail"') && fullText.includes('Document index not found')) {
-        fullText = "This document's index is missing — likely because the cache was cleared. Please re-upload the document to chat with it again."
-      }
+  // ── Sending ──
+  const send = useCallback(
+    async (text: string, opts: { replaceLast?: boolean } = {}) => {
+      if (!docId || busy) return
+      const controller = new AbortController()
+      abortRef.current = controller
+      const assistantId = nextId()
+      const usedMode = mode
 
       setMessages((prev) => {
-        const updated = prev.map((msg) =>
-          msg.id === aiMessageId
-            ? { ...msg, content: fullText.trim(), sources: mappedSources }
-            : msg
-        )
-        return updated
+        const base = opts.replaceLast ? prev.slice(0, -1) : [...prev, { id: nextId(), role: 'user' as const, content: text, timestamp: new Date() }]
+        return [
+          ...base,
+          { id: assistantId, role: 'assistant', content: '', timestamp: new Date(), status: 'streaming', mode: usedMode, tools: [] },
+        ]
       })
-    } catch (error) {
-      console.error('Error sending message:', error)
-    } finally {
-      setIsLoading(false)
+      setBusy(true)
+      setAtBottom(true)
+
+      const patch = (p: Partial<ChatMessage>) =>
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ...p } : m)))
+
+      try {
+        const res = await sendMessage({ query: text, documentId: docId, sessionId, mode: usedMode, signal: controller.signal })
+        if (res.status === 404 && sessionId) {
+          // Session vanished (deleted elsewhere): start a fresh one.
+          setSessionId(null)
+          sessionStorage.removeItem('documind_session_id')
+          patch({ status: 'error', content: '' })
+          toast.error('This conversation was removed. Starting a new one; ask again.')
+          return
+        }
+        if (!res.ok || !res.body) {
+          let detail = ''
+          try {
+            detail = (await res.json())?.detail || ''
+          } catch {
+            /* ignore */
+          }
+          patch({ status: 'error', content: '' })
+          toast.error('Could not get an answer', { description: detail || `Server responded ${res.status}` })
+          return
+        }
+
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let parsed = parseChatStream('')
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          parsed = parseChatStream(buffer)
+          patch({ content: parsed.answer, tools: parsed.tools })
+          if (parsed.complete) break
+        }
+        parsed = parseChatStream(buffer + decoder.decode())
+
+        const friendly = friendlyStreamError(parsed.answer)
+        const sources = mapSources(parsed.rawSources || [], docId)
+        patch({
+          content: friendly || parsed.answer.trim(),
+          tools: parsed.tools,
+          sources,
+          status: parsed.complete ? 'done' : 'error',
+        })
+        if (parsed.sessionId) {
+          setSessionId(parsed.sessionId)
+          sessionStorage.setItem('documind_session_id', parsed.sessionId)
+          sessionStorage.setItem('documind_doc_id', docId)
+        }
+        if (sources.length) setEvidenceFor(assistantId)
+        refresh()
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') {
+          patch({ status: 'stopped' })
+        } else {
+          patch({ status: 'error' })
+          toast.error('Connection lost while answering')
+        }
+      } finally {
+        setBusy(false)
+        abortRef.current = null
+      }
+    },
+    [docId, busy, mode, sessionId, mapSources, refresh],
+  )
+
+  // Question handed over from the home page.
+  useEffect(() => {
+    if (!docId || restoring || busy || !pendingQuestion.current) return
+    const q = pendingQuestion.current
+    pendingQuestion.current = null
+    send(q)
+    // Drop ?q= from the URL without re-running initialisation (which would abort this request).
+    const cleanQuery = new URLSearchParams({ docId }).toString()
+    initKey.current = cleanQuery
+    router.replace(`/chat?${cleanQuery}`, { scroll: false })
+  }, [docId, restoring, busy, send, router])
+
+  const stop = () => abortRef.current?.abort()
+
+  const regenerate = () => {
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+    if (lastUser) send(lastUser.content, { replaceLast: true })
+  }
+
+  const switchDoc = (id: string) => {
+    if (id === docId) return
+    abortRef.current?.abort()
+    sessionStorage.removeItem('documind_session_id')
+    router.push(`/chat?docId=${id}&new=${Date.now()}`)
+  }
+
+  const newChat = () => {
+    abortRef.current?.abort()
+    sessionStorage.removeItem('documind_session_id')
+    router.push(`/chat?docId=${docId}&new=${Date.now()}`)
+    composerRef.current?.focus()
+  }
+
+  // ── Scrolling: stick to bottom while the user is there ──
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el && atBottom) el.scrollTop = el.scrollHeight
+  }, [messages, atBottom])
+
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80)
+  }
+
+  // ── Evidence ──
+  const evidenceMsg =
+    messages.find((m) => m.id === evidenceFor) || [...messages].reverse().find((m) => m.role === 'assistant' && m.sources?.length)
+  const evidenceSources = evidenceMsg?.sources || []
+  const evidenceQuestion = (() => {
+    if (!evidenceMsg) return ''
+    const idx = messages.findIndex((m) => m.id === evidenceMsg.id)
+    return [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.content || ''
+  })()
+
+  const showEvidence = (msgId: string, n?: number) => {
+    setEvidenceFor(msgId)
+    if (n) setFocus({ n, nonce: Date.now() })
+    if (window.matchMedia('(min-width: 1280px)').matches) {
+      if (!evidenceOpen) toggleEvidence(true)
+    } else {
+      setMobileEvidence(true)
     }
   }
 
-  const selectedDocument = documents.find((doc) => doc.id === selectedDocumentId)
-  const selectedDocumentName = selectedDocument?.filename ?? ''
-  const suggestions = [
-    'Summarize this document',
-    'What are the key points?',
-    'What topics does this cover?',
-  ]
-
-  const handleSourcesClick = (sources: Source[]) => {
-    setSelectedSources(sources)
-    setShowSources(true)
+  const toggleEvidence = (open?: boolean) => {
+    const next = open ?? !evidenceOpen
+    setEvidenceOpen(next)
+    localStorage.setItem('documind_evidence', next ? 'shown' : 'hidden')
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      {/* Header */}
-      <div className="border-b border-border bg-card px-4 py-4 md:px-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-foreground">Chat with Documents</h1>
-            <p className="text-sm text-muted-foreground">Ask questions about your uploaded files</p>
-          </div>
+  // ── Render ──
+  if (!loading && ready.length === 0) {
+    return <NoDocuments processing={documents.some((d) => d.status === 'processing')} />
+  }
 
-          <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-2"
-              aria-label="Clear chat"
-              onClick={() => {
-                setMessages([])
-                setSessionId(null)
-                sessionStorage.removeItem('documind_session_id')
-                sessionStorage.removeItem('documind_doc_id')
-              }}
+  const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
+
+  return (
+    <div className="flex h-full min-h-0">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Chat header */}
+        <div className="flex items-center gap-2 border-b border-border/70 px-3 py-2 sm:px-5">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="flex min-w-0 max-w-[70%] items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted sm:max-w-md"
+              aria-label="Choose document"
             >
-              <Trash2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Clear</span>
-            </Button>
+              {doc ? <FileBadge filename={doc.filename} type={doc.fileType} size="sm" /> : <span className="size-7 animate-pulse rounded-lg bg-muted" />}
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{doc?.filename || 'Loading…'}</span>
+                {doc && (
+                  <span className="block text-[11px] text-muted-foreground">
+                    {doc.pages} {doc.pages === 1 ? 'page' : 'pages'} · {doc.chunks} {doc.chunks === 1 ? 'chunk' : 'chunks'}
+                  </span>
+                )}
+              </span>
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
+              <p className="px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Ask about
+              </p>
+              {ready.map((d) => (
+                <DropdownMenuItem key={d.id} onClick={() => switchDoc(d.id)} className="cursor-pointer gap-2.5 py-1.5">
+                  <FileBadge filename={d.filename} type={d.fileType} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{d.filename}</span>
+                    <span className="block text-[11px] text-muted-foreground">{plural(d.pages, 'page')}</span>
+                  </span>
+                  {d.id === docId && <Check className="size-4" />}
+                </DropdownMenuItem>
+              ))}
+              <Link
+                href="/documents?upload=1"
+                className="mt-1 flex items-center gap-2 rounded-md border-t border-border px-2 py-2 text-sm text-muted-foreground hover:text-foreground"
+              >
+                <Upload className="size-4" /> Upload another
+              </Link>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <div className="ml-auto flex items-center gap-1">
+            <button
+              onClick={newChat}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Plus className="size-4" /> <span className="hidden sm:inline">New chat</span>
+            </button>
+            <button
+              onClick={() => (window.matchMedia('(min-width: 1280px)').matches ? toggleEvidence() : setMobileEvidence(true))}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
+                evidenceOpen ? 'xl:bg-accent xl:text-foreground' : 'hover:bg-accent',
+                'text-muted-foreground hover:text-foreground',
+              )}
+              aria-pressed={evidenceOpen}
+            >
+              <FileSearch className="size-4" />
+              <span className="hidden sm:inline">Evidence</span>
+              {evidenceSources.length > 0 && (
+                <span className="rounded-[3px] bg-highlight px-1 font-mono text-[10px] font-semibold text-foreground">{evidenceSources.length}</span>
+              )}
+            </button>
           </div>
         </div>
 
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] scrollbar-none">
-          {documents.length === 0 ? (
-            <span className="text-xs text-muted-foreground italic">
-              No indexed documents — upload a file first
-            </span>
+        {/* Messages */}
+        <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+          {restoring ? (
+            <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
+              {[60, 85, 45].map((w, i) => (
+                <div key={i} className={cn('h-12 animate-pulse rounded-xl bg-muted', i % 2 === 0 && 'ml-auto')} style={{ width: `${w}%` }} />
+              ))}
+            </div>
+          ) : messages.length === 0 ? (
+            <EmptyChat doc={doc} onPick={(p) => send(p)} onFill={(p) => composerRef.current?.setValue(p)} />
           ) : (
-            documents.map((doc) => (
-              <button
-                key={doc.id}
-                onClick={() => {
-                  setSelectedDocumentId(doc.id)
-                  setSessionId(null)
-                  setMessages([])
-                  sessionStorage.removeItem('documind_session_id')
-                  sessionStorage.removeItem('documind_doc_id')
-                }}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 ease-in-out ${selectedDocumentId === doc.id
-                  ? 'border-primary bg-primary text-primary-foreground scale-105 shadow-sm shadow-primary/20'
-                  : 'border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground hover:bg-accent'
-                  }`}
-              >
-                <FileText className="h-3 w-3 shrink-0" />
-                <span className="max-w-45 truncate">{doc.filename}</span>
-              </button>
-            ))
+            <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
+              {messages.map((m) =>
+                m.role === 'user' ? (
+                  <UserMessage key={m.id} message={m} />
+                ) : (
+                  <AssistantMessage
+                    key={m.id}
+                    message={m}
+                    selected={evidenceMsg?.id === m.id}
+                    isLast={m.id === lastAssistantId}
+                    onShowSources={() => showEvidence(m.id)}
+                    onCite={(n) => showEvidence(m.id, n)}
+                    onRegenerate={!busy ? regenerate : undefined}
+                  />
+                ),
+              )}
+            </div>
           )}
+
+          {!atBottom && messages.length > 0 && (
+            <button
+              onClick={() => {
+                setAtBottom(true)
+                scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+              }}
+              className="sticky bottom-4 left-1/2 mx-auto flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
+            >
+              <ArrowDown className="size-3.5" /> Latest
+            </button>
+          )}
+        </div>
+
+        {/* Composer */}
+        <div className="border-t border-transparent px-3 pb-3 pt-2 sm:px-5 sm:pb-4">
+          <Composer
+            ref={composerRef}
+            onSend={(t) => send(t)}
+            onStop={stop}
+            busy={busy}
+            disabled={!doc}
+            mode={mode}
+            onModeChange={changeMode}
+            placeholder={doc ? `Ask about ${doc.filename}…` : 'Choose a document first'}
+          />
         </div>
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 min-h-0 overflow-hidden">
-        {(!selectedDocumentId || documents.length === 0) && messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 rounded-3xl border border-border bg-card px-6 py-8 text-center shadow-sm shadow-muted/10">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-muted/50 text-muted-foreground/70">
-              <FileText className="h-10 w-10" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Select a document to begin</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Choose a document from above to start asking questions
-              </p>
-            </div>
+      {/* Evidence: side panel on wide screens */}
+      {evidenceOpen && (
+        <EvidencePanel
+          sources={evidenceSources}
+          question={evidenceQuestion}
+          focus={focus}
+          totalChunks={doc?.chunks ?? 0}
+          docId={docId}
+          onPick={(n) => setFocus({ n, nonce: Date.now() })}
+          onClose={() => toggleEvidence(false)}
+          className="hidden w-[380px] shrink-0 border-l border-border bg-surface xl:flex"
+        />
+      )}
+
+      {/* Evidence: bottom sheet on smaller screens */}
+      <Sheet open={mobileEvidence} onOpenChange={setMobileEvidence}>
+        <SheetContent side="bottom" className="xl:hidden">
+          <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border" />
+          <div className="flex items-center gap-2 px-5 pb-2 pt-3">
+            <FileSearch className="size-4 text-muted-foreground" />
+            <SheetTitle>Evidence</SheetTitle>
           </div>
-        ) : selectedDocumentId && messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 rounded-3xl border border-border bg-card px-6 py-8 text-center shadow-sm shadow-muted/10">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary/60">
-              <MessageCircle className="h-10 w-10" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Ask anything about {selectedDocumentName}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Your conversation is private and powered by RAG
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+            {evidenceSources.length ? (
+              <>
+                <SourceMap sources={evidenceSources.filter((s) => !s.docId || s.docId === docId)} totalChunks={doc?.chunks ?? 0} onPick={(n) => setFocus({ n, nonce: Date.now() })} />
+                <EvidenceList sources={evidenceSources} question={evidenceQuestion} focus={focus} />
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">No passages yet. Ask a question first.</p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+function EmptyChat({ doc, onPick, onFill }: { doc?: DocumentItem; onPick: (p: string) => void; onFill: (p: string) => void }) {
+  return (
+    <div className="flex min-h-full flex-col justify-center px-5 py-12 sm:px-8">
+      <div className="mx-auto w-full max-w-2xl">
+        <p className="label-mono">Asking</p>
+        {doc ? (
+          <div className="mt-3 flex items-start gap-4">
+            <FileBadge filename={doc.filename} type={doc.fileType} size="lg" />
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-[clamp(1.5rem,1.1rem+1.3vw,2.1rem)]">{stripExt(doc.filename)}</h1>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                {plural(doc.pages, 'page')} · {plural(doc.chunks, 'passage')} indexed · answers cite their passages
               </p>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2 justify-center">
-              {suggestions.map((q) => (
-                <button
-                  key={q}
-                  onClick={() => handleSendMessage(q)}
-                  className="rounded-full border border-border bg-card px-4 py-2 text-sm text-muted-foreground transition-all duration-200 hover:border-primary hover:text-foreground hover:bg-accent"
-                >
-                  {q}
-                </button>
-              ))}
             </div>
           </div>
         ) : (
-          <ChatMessages
-            messages={messages}
-            isLoading={isLoading}
-            onSourceClick={handleSourcesClick}
-          />
+          <div className="mt-3 h-14 w-2/3 animate-pulse rounded-lg bg-muted" />
         )}
+
+        {doc?.summary && (
+          <blockquote className="mt-7 border-l-2 border-evidence pl-4 text-[14px] leading-relaxed text-muted-foreground">
+            <span className="line-clamp-3">{doc.summary}</span>
+          </blockquote>
+        )}
+
+        <p className="label-mono mt-10">Start with</p>
+        <ul className="mt-3 divide-y divide-border border-y border-border">
+          {SUGGESTIONS.map((s, i) => (
+            <li key={s.title} className="group flex items-center animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both" style={{ animationDelay: `${i * 50}ms` }}>
+              <button onClick={() => onPick(s.prompt)} className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 text-left sm:flex-row sm:items-baseline sm:gap-4">
+                <span className="shrink-0 text-sm font-medium sm:w-28">{s.title}</span>
+                <span className="text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:truncate">{s.prompt}</span>
+              </button>
+              <button
+                onClick={() => onFill(s.prompt)}
+                className="ml-2 shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+                title="Edit before asking"
+              >
+                Edit
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
+    </div>
+  )
+}
 
-      {/* Source citations */}
-      <SourceCitations
-        sources={selectedSources}
-        open={showSources}
-        onClose={() => setShowSources(false)}
-      />
-
-      {/* Input */}
-      <ChatInput onSend={handleSendMessage} disabled={isLoading} />
+function NoDocuments({ processing }: { processing: boolean }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center px-5 text-center">
+      <div className="w-44 space-y-2 rounded-xl border border-border bg-card p-4 shadow-raised" aria-hidden="true">
+        <span className="block h-1.5 w-full rounded-full bg-border" />
+        <span className="block h-1.5 w-5/6 rounded-full bg-border" />
+        <span className={cn('block h-1.5 w-11/12 rounded-full', processing ? 'bg-highlight pulse-text' : 'bg-highlight')} />
+        <span className="block h-1.5 w-2/3 rounded-full bg-border" />
+      </div>
+      <h1 className="mt-7 font-display text-2xl">{processing ? 'Indexing your document…' : 'Nothing to ask yet'}</h1>
+      <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+        {processing
+          ? 'This takes a few seconds. The chat opens as soon as it is ready.'
+          : 'DocuMind answers only from your own files. Add one and ask anything about it.'}
+      </p>
+      {!processing && (
+        <Link href="/documents?upload=1" className={cn(btn.primary, 'mt-6')}>
+          <Upload /> Upload a document
+        </Link>
+      )}
     </div>
   )
 }

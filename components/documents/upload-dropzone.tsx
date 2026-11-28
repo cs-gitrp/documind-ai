@@ -1,0 +1,243 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { ArrowRight, ArrowUp, CheckCircle2, Loader2, X, XCircle } from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { uploadDocument } from '@/lib/api'
+import { formatBytes, fileExt, plural } from '@/lib/format'
+import { useWorkspace } from '@/lib/workspace'
+import { FileBadge } from '@/components/shared/brand'
+
+const ALLOWED = ['pdf', 'docx', 'txt']
+const MAX_BYTES = 25 * 1024 * 1024
+
+type Phase = 'uploading' | 'indexing' | 'ready' | 'failed'
+
+interface QueueItem {
+  key: string
+  name: string
+  size: number
+  phase: Phase
+  progress: number
+  docId?: string
+  error?: string
+}
+
+export function UploadDropzone({
+  compact = false,
+  autoOpen = false,
+  className,
+}: {
+  compact?: boolean
+  autoOpen?: boolean
+  className?: string
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const [queue, setQueue] = useState<QueueItem[]>([])
+  const { documents, refresh } = useWorkspace()
+
+  useEffect(() => {
+    if (autoOpen) inputRef.current?.click()
+  }, [autoOpen])
+
+  // Indexing status comes from the workspace (it polls while anything is processing).
+  const notified = useRef(new Set<string>())
+  useEffect(() => {
+    queue.forEach((item) => {
+      if (item.phase !== 'indexing' || !item.docId || notified.current.has(item.docId)) return
+      const doc = documents.find((d) => d.id === item.docId)
+      if (doc?.status === 'indexed') {
+        notified.current.add(doc.id)
+        toast.success(`${item.name} is ready`, {
+          description: `${plural(doc.pages, 'page')} · ${plural(doc.chunks, 'chunk')} indexed`,
+          action: { label: 'Ask', onClick: () => (window.location.href = `/chat?docId=${doc.id}`) },
+        })
+      }
+    })
+    setQueue((q) => {
+      let changed = false
+      const next = q.map((item) => {
+        if (item.phase !== 'indexing' || !item.docId) return item
+        const doc = documents.find((d) => d.id === item.docId)
+        if (doc?.status === 'indexed') {
+          changed = true
+          return { ...item, phase: 'ready' as Phase }
+        }
+        if (doc && (doc.status === 'failed' || doc.status === 'error')) {
+          changed = true
+          return { ...item, phase: 'failed' as Phase, error: 'Could not extract text from this file' }
+        }
+        return item
+      })
+      return changed ? next : q
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documents])
+
+  const update = (key: string, patch: Partial<QueueItem>) =>
+    setQueue((q) => q.map((i) => (i.key === key ? { ...i, ...patch } : i)))
+
+  const start = useCallback(
+    async (files: File[]) => {
+      for (const file of files) {
+        const ext = fileExt(file.name)
+        if (!ALLOWED.includes(ext)) {
+          toast.error(`${file.name}: unsupported type`, { description: 'Upload a PDF, DOCX or TXT file.' })
+          continue
+        }
+        if (file.size > MAX_BYTES) {
+          toast.error(`${file.name} is too large`, { description: `The limit is ${formatBytes(MAX_BYTES)} per file.` })
+          continue
+        }
+        const key = `${file.name}-${file.size}-${Date.now()}-${Math.random()}`
+        setQueue((q) => [{ key, name: file.name, size: file.size, phase: 'uploading', progress: 0 }, ...q])
+        try {
+          const res = await uploadDocument(file, (p) => update(key, { progress: p }))
+          update(key, { phase: 'indexing', progress: 1, docId: res.id })
+          refresh()
+        } catch (e) {
+          update(key, { phase: 'failed', error: e instanceof Error ? e.message : 'Upload failed' })
+        }
+      }
+    },
+    [refresh],
+  )
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    setDragging(false)
+    start(Array.from(e.dataTransfer.files))
+  }
+
+  const dismiss = (key: string) => setQueue((q) => q.filter((i) => i.key !== key))
+
+  return (
+    <div className={cn('space-y-3', className)}>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => inputRef.current?.click()}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        aria-label="Upload documents"
+        className={cn(
+          'group relative flex cursor-pointer items-center overflow-hidden rounded-xl border border-dashed transition-[border-color,background-color] duration-200',
+          compact ? 'gap-4 px-4 py-4' : 'flex-col justify-center gap-5 px-6 py-11 text-center',
+          dragging ? 'border-ink/60 bg-surface-2' : 'border-input bg-card hover:border-ink/35 hover:bg-surface',
+        )}
+      >
+        {/* A page that "receives" the file: lines lift and one gets highlighted on hover/drag. */}
+        <div
+          className={cn(
+            'relative shrink-0 rounded-md border border-border bg-card shadow-raised transition-transform duration-300 ease-[var(--ease-out-expo)]',
+            compact ? 'h-12 w-10 p-2' : 'h-[72px] w-14 p-2.5',
+            dragging ? '-translate-y-1 rotate-[-4deg]' : 'group-hover:-translate-y-0.5 group-hover:rotate-[-2deg]',
+          )}
+          aria-hidden="true"
+        >
+          <span className="block h-[3px] w-full rounded-full bg-border" />
+          <span
+            className={cn(
+              'mt-[5px] block h-[3px] rounded-full transition-all duration-300',
+              dragging ? 'w-full bg-highlight' : 'w-4/5 bg-border group-hover:w-full group-hover:bg-highlight',
+            )}
+          />
+          <span className="mt-[5px] block h-[3px] w-11/12 rounded-full bg-border" />
+          {!compact && <span className="mt-[5px] block h-[3px] w-3/5 rounded-full bg-border" />}
+          <span className="absolute -bottom-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-ink-foreground shadow-soft">
+            <ArrowUp className="size-3" />
+          </span>
+        </div>
+        <div className={cn('relative space-y-1', compact && 'min-w-0 text-left')}>
+          <p className={cn('font-medium text-foreground', compact ? 'text-sm' : 'text-base')}>
+            {dragging ? 'Release to upload' : (
+              <>
+                Drop files or <span className="underline decoration-border underline-offset-4 group-hover:decoration-foreground">browse</span>
+              </>
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground">PDF, DOCX or TXT · up to {formatBytes(MAX_BYTES)} each · multiple files welcome</p>
+        </div>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          hidden
+          accept=".pdf,.docx,.txt"
+          onChange={(e) => {
+            start(Array.from(e.currentTarget.files || []))
+            e.currentTarget.value = ''
+          }}
+        />
+      </div>
+
+      {queue.length > 0 && (
+        <ul className="space-y-2" aria-live="polite">
+          {queue.map((item) => (
+            <li
+              key={item.key}
+              className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 shadow-soft animate-in fade-in-0 slide-in-from-top-1"
+            >
+              <FileBadge filename={item.name} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-sm font-medium">{item.name}</p>
+                  <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(item.size)}</span>
+                </div>
+                {item.phase === 'uploading' && (
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-ink transition-[width] duration-200"
+                        style={{ width: `${Math.round(item.progress * 100)}%` }}
+                      />
+                    </div>
+                    <span className="w-9 text-right text-[11px] tabular-nums text-muted-foreground">
+                      {Math.round(item.progress * 100)}%
+                    </span>
+                  </div>
+                )}
+                {item.phase === 'indexing' && (
+                  <p className="mt-0.5 text-xs">
+                    <span className="pulse-text text-muted-foreground">Extracting, chunking, embedding, indexing…</span>
+                  </p>
+                )}
+                {item.phase === 'ready' && <p className="mt-0.5 text-xs text-success">Indexed and ready to ask</p>}
+                {item.phase === 'failed' && <p className="mt-0.5 text-xs text-destructive">{item.error}</p>}
+              </div>
+              {item.phase === 'uploading' || item.phase === 'indexing' ? (
+                <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+              ) : item.phase === 'ready' ? (
+                <Link
+                  href={`/chat?docId=${item.docId}`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-ink-foreground transition hover:bg-ink/85"
+                >
+                  Ask <ArrowRight className="size-3" />
+                </Link>
+              ) : (
+                <XCircle className="size-4 shrink-0 text-destructive" />
+              )}
+              {(item.phase === 'ready' || item.phase === 'failed') && (
+                <button
+                  onClick={() => dismiss(item.key)}
+                  className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label={`Dismiss ${item.name}`}
+                >
+                  {item.phase === 'ready' ? <CheckCircle2 className="size-4 text-success" /> : <X className="size-4" />}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

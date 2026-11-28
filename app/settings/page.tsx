@@ -1,221 +1,385 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Button } from '@/components/ui/button'
-import { SettingsCard } from '@/components/settings/settings-card'
-import { ThemeSelector } from '@/components/settings/theme-selector'
-import { getSettings, updateSettings, clearStorage, getStorageStats } from '@/lib/api'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, Check, Monitor, Moon, RotateCcw, Sun } from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { useTheme, type Theme } from '@/lib/theme'
+import { useWorkspace } from '@/lib/workspace'
+import { clearStorage, getSettings, updateSettings } from '@/lib/api'
+import type { RagSettings } from '@/lib/types'
+import { PageHeader } from '@/components/shared/brand'
+import { useConfirm } from '@/components/shared/confirm'
+
+const DEFAULTS: RagSettings = { temperature: 0.3, chunk_size: 1024, chunk_overlap: 128, response_mode: 'balanced' }
+
+const MODES: { id: RagSettings['response_mode']; label: string; sample: string }[] = [
+  { id: 'concise', label: 'Concise', sample: 'Two or three sentences. The answer, nothing more.' },
+  { id: 'balanced', label: 'Balanced', sample: 'A clear answer with the key supporting points.' },
+  { id: 'detailed', label: 'Detailed', sample: 'Comprehensive: every relevant detail the passages contain.' },
+]
+
+function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-4 border-t border-border py-8 first:border-t-0 first:pt-0 md:grid-cols-[240px_1fr] md:gap-10">
+      <div>
+        <h2 className="text-sm font-medium">{title}</h2>
+        {description && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  )
+}
+
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  format,
+  marks,
+  help,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  onChange: (v: number) => void
+  format: (v: number) => string
+  marks?: [string, string, string]
+  help?: string
+}) {
+  const fill = ((value - min) / (max - min)) * 100
+  return (
+    <div>
+      <div className="mb-3 flex items-baseline justify-between">
+        <label className="text-sm font-medium">{label}</label>
+        <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-foreground">{format(value)}</span>
+      </div>
+      <input
+        type="range"
+        className="range w-full"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ '--fill': `${fill}%` } as React.CSSProperties}
+        aria-label={label}
+      />
+      {marks && (
+        <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
+          {marks.map((m) => (
+            <span key={m}>{m}</span>
+          ))}
+        </div>
+      )}
+      {help && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{help}</p>}
+    </div>
+  )
+}
+
+/** Shows how chunk size and overlap carve up text. */
+function ChunkPreview({ size, overlap }: { size: number; overlap: number }) {
+  const total = 4096
+  const stride = Math.max(1, size - overlap)
+  const chunks: { start: number; len: number }[] = []
+  for (let s = 0; s < total && chunks.length < 12; s += stride) chunks.push({ start: s, len: Math.min(size, total - s) })
+  return (
+    <div className="rounded-xl border border-border bg-surface/60 p-4">
+      <div className="mb-3 flex items-center justify-between text-[11px] text-muted-foreground">
+        <span>How a 4,096-character passage is split</span>
+        <span className="tabular-nums">{chunks.length}{chunks.length === 12 ? '+' : ''} chunks</span>
+      </div>
+      <div className="relative space-y-1">
+        {chunks.map((c, i) => (
+          <div key={i} className="relative h-2.5">
+            <div
+              className="absolute h-full rounded-full bg-ink/55 transition-all duration-300"
+              style={{ left: `${(c.start / total) * 100}%`, width: `${(c.len / total) * 100}%`, opacity: 0.55 + (i % 2) * 0.35 }}
+            />
+            {i > 0 && overlap > 0 && (
+              <div
+                className="absolute h-full rounded-full bg-highlight transition-all duration-300"
+                style={{ left: `${(c.start / total) * 100}%`, width: `${(Math.min(overlap, c.len) / total) * 100}%` }}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex gap-4 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-ink/55" /> chunk
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-highlight" /> shared with previous chunk
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** Save/discard shown in the page flow, right under the section that changed. */
+function SaveRow({ show, saving, onSave, onDiscard }: { show: boolean; saving: boolean; onSave: () => void; onDiscard: () => void }) {
+  return (
+    <div
+      className={cn(
+        'grid transition-[grid-template-rows,opacity,margin] duration-300 ease-[var(--ease-out-expo)]',
+        show ? 'mt-6 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0',
+      )}
+      aria-hidden={!show}
+    >
+      <div className="overflow-hidden">
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2.5" role="status">
+          <span className="size-1.5 shrink-0 rounded-full bg-warning" />
+          <p className="flex-1 text-sm text-muted-foreground">Unsaved changes</p>
+          <button
+            onClick={onDiscard}
+            tabIndex={show ? 0 : -1}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <RotateCcw className="size-3.5" /> Discard
+          </button>
+          <button
+            onClick={onSave}
+            disabled={saving}
+            tabIndex={show ? 0 : -1}
+            className="inline-flex h-8 items-center rounded-md bg-ink px-3.5 text-sm font-medium text-ink-foreground transition hover:bg-ink/85 disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function SettingsPage() {
-  const [temperature, setTemperature] = useState(0.7)
-  const [chunkSize, setChunkSize] = useState(1024)
-  const [chunkOverlap, setChunkOverlap] = useState(128)
-  const [responseMode, setResponseMode] = useState('detailed')
+  const { theme, setTheme } = useTheme()
+  const { storage, refresh } = useWorkspace()
+  const confirm = useConfirm()
+  const [saved, setSaved] = useState<RagSettings | null>(null)
+  const [draft, setDraft] = useState<RagSettings>(DEFAULTS)
   const [saving, setSaving] = useState(false)
   const [clearing, setClearing] = useState(false)
-  const [storageStats, setStorageStats] = useState({ 
-    documents_mb: 0, index_mb: 0, total_mb: 0, max_mb: 100 
-  })
 
   useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const [data, storage] = await Promise.all([getSettings(), getStorageStats()])
-        if (data) {
-          if (data.temperature !== undefined) setTemperature(data.temperature)
-          if (data.chunk_size !== undefined) setChunkSize(data.chunk_size)
-          if (data.chunk_overlap !== undefined) setChunkOverlap(data.chunk_overlap)
-          if (data.response_mode) setResponseMode(data.response_mode)
-        }
-        if (storage) setStorageStats(storage)
-      } catch (e) {
-        console.error('Failed to load settings', e)
-      }
-    }
-
-    loadSettings()
+    getSettings()
+      .then((s) => {
+        const mode = (['concise', 'balanced', 'detailed'] as const).includes(s.response_mode) ? s.response_mode : 'balanced'
+        const v = { ...DEFAULTS, ...s, response_mode: mode }
+        setSaved(v)
+        setDraft(v)
+      })
+      .catch(() => toast.error('Could not load settings'))
   }, [])
 
-  const handleSave = async () => {
+  const styleDirty = !!saved && (saved.temperature !== draft.temperature || saved.response_mode !== draft.response_mode)
+  const chunkDirty = !!saved && (saved.chunk_size !== draft.chunk_size || saved.chunk_overlap !== draft.chunk_overlap)
+  const discard = () => saved && setDraft(saved)
+  const set = <K extends keyof RagSettings>(k: K, v: RagSettings[K]) => setDraft((d) => ({ ...d, [k]: v }))
+
+  const save = async () => {
     setSaving(true)
     try {
       await updateSettings({
-        temperature,
-        chunk_size: chunkSize,
-        chunk_overlap: chunkOverlap,
-        response_mode: responseMode,
+        temperature: draft.temperature,
+        chunk_size: draft.chunk_size,
+        chunk_overlap: draft.chunk_overlap,
+        response_mode: draft.response_mode,
       })
-      alert('Settings saved successfully!')
-    } catch (e) {
-      alert('Failed to save settings. Please try again.')
+      const chunkingChanged = saved && (saved.chunk_size !== draft.chunk_size || saved.chunk_overlap !== draft.chunk_overlap)
+      setSaved(draft)
+      toast.success('Settings saved', {
+        description: chunkingChanged ? 'New chunking applies to documents you upload from now on.' : undefined,
+      })
+    } catch {
+      toast.error('Could not save settings')
     } finally {
       setSaving(false)
     }
   }
 
-  const handleClearStorage = async () => {
-    const confirmed = window.confirm(
-      'This will permanently delete ALL uploaded documents, ' +
-      'their indexes, and chat history. This cannot be undone. ' +
-      'Continue?'
-    )
-    if (!confirmed) return
-
+  const wipe = async () => {
+    const ok = await confirm({
+      title: 'Delete all your documents?',
+      description: 'Every document you uploaded and its search index will be permanently removed. This cannot be undone.',
+      confirmLabel: 'Delete everything',
+      destructive: true,
+    })
+    if (!ok) return
     setClearing(true)
     try {
       await clearStorage()
-      alert('All storage cleared successfully!')
-    } catch (e) {
-      alert('Failed to clear storage. Please try again.')
+      await refresh()
+      toast.success('All documents removed')
+    } catch {
+      toast.error('Could not clear storage')
     } finally {
       setClearing(false)
     }
   }
 
+  const THEMES: { id: Theme; label: string; icon: typeof Sun }[] = [
+    { id: 'light', label: 'Light', icon: Sun },
+    { id: 'dark', label: 'Dark', icon: Moon },
+    { id: 'system', label: 'System', icon: Monitor },
+  ]
+
+  const usedPct = storage ? Math.min(100, (storage.total_mb / (storage.max_mb || 100)) * 100) : 0
+  const tempLabel = draft.temperature <= 0.3 ? 'Precise' : draft.temperature <= 0.8 ? 'Balanced' : 'Creative'
+
   return (
-    <div className="space-y-8 px-4 py-8 md:px-6 lg:px-8 max-w-3xl mx-auto">
-      {/* Page header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-foreground">Settings</h1>
-        <p className="text-muted-foreground">Configure DocuMind AI behavior and preferences</p>
-      </div>
+    <div className="mx-auto w-full max-w-4xl px-4 py-8 pb-16 sm:px-6 lg:px-10">
+      <PageHeader eyebrow="Settings" title="Make it yours" description="Tune how DocuMind retrieves and writes, and how it looks." className="mb-10" />
 
-      {/* Appearance */}
-      <SettingsCard
-        title="Appearance"
-        description="Customize how DocuMind AI looks on your device"
-      >
-        <ThemeSelector />
-      </SettingsCard>
+      <Section title="Appearance" description="Follows your system by default.">
+        <div className="grid grid-cols-3 gap-3">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTheme(t.id)}
+              aria-pressed={theme === t.id}
+              className={cn(
+                'group overflow-hidden rounded-xl border bg-card text-left shadow-soft transition-all',
+                theme === t.id ? 'border-ink/60 ring-3 ring-ink/8' : 'border-border hover:border-ink/25',
+              )}
+            >
+              <div
+                className={cn(
+                  'flex h-20 gap-1.5 p-2.5',
+                  t.id === 'light' && 'bg-[#f5f2ec]',
+                  t.id === 'dark' && 'bg-[#1d1c1a]',
+                  t.id === 'system' && 'bg-linear-to-r from-[#f5f2ec] from-50% to-[#1d1c1a] to-50%',
+                )}
+              >
+                <div className={cn('w-1/4 rounded-md', t.id === 'dark' ? 'bg-white/10' : 'bg-black/5')} />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <div className={cn('h-2 w-2/3 rounded-full', t.id === 'dark' ? 'bg-white/25' : 'bg-black/15')} />
+                  <div className="h-2 w-1/2 rounded-full bg-[#e2552b]/80" />
+                  <div className={cn('mt-auto h-4 rounded-md', t.id === 'dark' ? 'bg-white/10' : 'bg-white shadow-sm')} />
+                </div>
+              </div>
+              <div className="flex items-center gap-2 px-3 py-2.5 text-sm">
+                <t.icon className="size-4 text-muted-foreground" />
+                {t.label}
+                {theme === t.id && <Check className="ml-auto size-4" />}
+              </div>
+            </button>
+          ))}
+        </div>
+      </Section>
 
-      {/* RAG Configuration */}
-      <SettingsCard
-        title="Retrieval & Augmented Generation"
-        description="Fine-tune document retrieval and response generation parameters"
+      <Section title="Answer style" description="How much the model writes. Retrieval is the same in every mode.">
+        <div className="grid gap-2 sm:grid-cols-3">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => set('response_mode', m.id)}
+              aria-pressed={draft.response_mode === m.id}
+              className={cn(
+                'rounded-xl border bg-card p-4 text-left shadow-soft transition-all',
+                draft.response_mode === m.id ? 'border-ink/60 ring-3 ring-ink/8' : 'border-border hover:border-ink/25',
+              )}
+            >
+              <span className="flex h-5 items-center justify-between text-sm font-medium">
+                {m.label}
+                {draft.response_mode === m.id && <Check className="size-4" />}
+              </span>
+              <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">{m.sample}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-6">
+          <Slider
+            label={`Temperature · ${tempLabel}`}
+            value={draft.temperature}
+            min={0}
+            max={1.5}
+            step={0.05}
+            onChange={(v) => set('temperature', v)}
+            format={(v) => v.toFixed(2)}
+            marks={['Precise', 'Balanced', 'Creative']}
+            help="Lower keeps answers tightly tied to the passages. For document Q&A, 0.2 to 0.4 works best."
+          />
+        </div>
+        <SaveRow show={styleDirty} saving={saving} onSave={save} onDiscard={discard} />
+      </Section>
+
+      <Section
+        title="Chunking"
+        description="How documents are split before embedding. Applies to documents uploaded after you save."
       >
         <div className="space-y-6">
-          {/* Temperature */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-foreground">Response Temperature</label>
-              <span className="text-sm font-semibold text-primary">{temperature.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="2"
-              step="0.1"
-              value={temperature}
-              onChange={(e) => setTemperature(parseFloat(e.target.value))}
-              className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer"
-            />
-            <p className="mt-2 text-xs text-muted-foreground">
-              Lower values (0.3-0.7) produce more deterministic responses. Higher values
-              (1.0-2.0) produce more creative results.
-            </p>
-          </div>
-
-          {/* Chunk Size */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-foreground">Chunk Size</label>
-              <span className="text-sm font-semibold text-primary">{chunkSize} tokens</span>
-            </div>
-            <input
-              type="range"
-              min="256"
-              max="2048"
-              step="128"
-              value={chunkSize}
-              onChange={(e) => setChunkSize(parseInt(e.target.value))}
-              className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer"
-            />
-            <p className="mt-2 text-xs text-muted-foreground">
-              Size of text chunks for retrieval. Larger chunks provide more context but may be
-              less precise.
-            </p>
-          </div>
-
-          {/* Chunk Overlap */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-foreground">Chunk Overlap</label>
-              <span className="text-sm font-semibold text-primary">{chunkOverlap} tokens</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="512"
-              step="32"
-              value={chunkOverlap}
-              onChange={(e) => setChunkOverlap(parseInt(e.target.value))}
-              className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer"
-            />
-            <p className="mt-2 text-xs text-muted-foreground">
-              Overlap between consecutive chunks to maintain context continuity.
-            </p>
-          </div>
-
-          {/* Response Mode */}
-          <div>
-            <label className="text-sm font-medium text-foreground">Response Mode</label>
-            <select
-              value={responseMode}
-              onChange={(e) => setResponseMode(e.target.value)}
-              className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-            >
-              <option value="concise">Concise - Short, direct answers</option>
-              <option value="detailed">Detailed - Comprehensive responses</option>
-              <option value="bullet">Bullet Points - Structured format</option>
-            </select>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Choose how detailed the AI responses should be.
-            </p>
-          </div>
-
-          <Button onClick={handleSave} disabled={saving} className="w-full mt-2">
-            {saving ? 'Saving...' : 'Save Settings'}
-          </Button>
+          <Slider
+            label="Chunk size"
+            value={draft.chunk_size}
+            min={256}
+            max={2048}
+            step={128}
+            onChange={(v) => set('chunk_size', Math.max(v, draft.chunk_overlap + 128))}
+            format={(v) => `${v} chars`}
+            marks={['Precise', '', 'More context']}
+          />
+          <Slider
+            label="Overlap"
+            value={draft.chunk_overlap}
+            min={0}
+            max={512}
+            step={32}
+            onChange={(v) => set('chunk_overlap', Math.min(v, draft.chunk_size - 128))}
+            format={(v) => `${v} chars`}
+            help="Shared text between neighbouring chunks, so a sentence that straddles a boundary is never lost."
+          />
+          <ChunkPreview size={draft.chunk_size} overlap={draft.chunk_overlap} />
+          <p className="text-xs text-muted-foreground">These settings are shared by everyone using this DocuMind server.</p>
         </div>
-      </SettingsCard>
+        <SaveRow show={chunkDirty} saving={saving} onSave={save} onDiscard={discard} />
+      </Section>
 
-      {/* Storage & Cache */}
-      <SettingsCard
-        title="Storage Management"
-        description="Manage your document storage settings"
-      >
-        <div className="space-y-4">
-          <div className="rounded-lg bg-muted p-4">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-foreground">Total Storage Used</span>
-              <span className="font-semibold text-foreground">{storageStats.total_mb} MB / {storageStats.max_mb} MB</span>
-            </div>
-            <div className="w-full bg-border rounded-full h-2 overflow-hidden">
-              <div className="bg-linear-to-r from-blue-500 to-blue-600 h-full" style={{ width: `${(storageStats.total_mb / storageStats.max_mb) * 100}%` }} />
-            </div>
+      <Section title="Storage" description="Space used by your uploaded files and their indexes.">
+        <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+          <div className="flex items-baseline justify-between">
+            <p className="text-2xl font-semibold tabular-nums tracking-tight">
+              {storage?.total_mb.toFixed(1) ?? '·'} <span className="text-sm font-normal text-muted-foreground">MB of {storage?.max_mb ?? 100} MB</span>
+            </p>
+            <span className="text-xs text-muted-foreground">{usedPct.toFixed(0)}%</span>
           </div>
-
-          <div className="grid gap-3 grid-cols-2 text-sm">
-            <div className="rounded bg-background p-3">
-              <p className="text-muted-foreground">Documents</p>
-              <p className="mt-1 font-semibold text-foreground">{storageStats.documents_mb} MB</p>
-            </div>
-            <div className="rounded bg-background p-3">
-              <p className="text-muted-foreground">Index Storage</p>
-              <p className="mt-1 font-semibold text-foreground">{storageStats.index_mb} MB</p>
-            </div>
+          <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted">
+            <div className="h-full bg-ink transition-[width] duration-700" style={{ width: `${storage ? (storage.documents_mb / storage.max_mb) * 100 : 0}%` }} />
+            <div className="h-full bg-muted-foreground/45 transition-[width] duration-700" style={{ width: `${storage ? (storage.index_mb / storage.max_mb) * 100 : 0}%` }} />
           </div>
+          <div className="mt-3 flex gap-5 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-ink" /> Files {storage?.documents_mb.toFixed(1) ?? 0} MB
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-muted-foreground/45" /> Indexes {storage?.index_mb.toFixed(1) ?? 0} MB
+            </span>
+          </div>
+        </div>
+      </Section>
 
-          <Button
-            variant="outline"
-            className="w-full border-red-500/30 bg-red-500/10 text-red-700 hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-800 focus-visible:border-red-500/40 focus-visible:ring-red-500/20 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/20 dark:hover:text-red-200"
+      <Section title="Danger zone">
+        <div className="flex flex-col gap-4 rounded-xl border border-destructive/25 bg-destructive/[0.03] p-5 sm:flex-row sm:items-center">
+          <AlertTriangle className="size-5 shrink-0 text-destructive" />
+          <div className="flex-1">
+            <p className="text-sm font-medium">Delete all documents</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Removes every file you uploaded and its index. Conversations stay in History.</p>
+          </div>
+          <button
+            onClick={wipe}
             disabled={clearing}
-            onClick={handleClearStorage}
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-destructive/30 px-4 text-sm font-medium text-destructive transition hover:bg-destructive hover:text-white disabled:opacity-50"
           >
-            {clearing ? 'Clearing...' : 'Clear All Storage'}
-          </Button>
+            {clearing ? 'Deleting…' : 'Delete all'}
+          </button>
         </div>
-      </SettingsCard>
+      </Section>
+
     </div>
   )
 }

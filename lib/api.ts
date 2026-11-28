@@ -1,155 +1,242 @@
-const BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
+import { parseDate } from './format'
+import type {
+  ChatMode,
+  DocumentItem,
+  EvalSummary,
+  RagSettings,
+  SessionItem,
+  Source,
+  StorageStats,
+} from './types'
 
-function getClientId(): string {
-  if (typeof window === "undefined") return ""
-  let id = localStorage.getItem("documind_client_id")
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'
+
+/** Anonymous per-browser identity; the backend scopes documents and sessions to it. */
+export function getClientId(): string {
+  if (typeof window === 'undefined') return ''
+  let id = localStorage.getItem('documind_client_id')
   if (!id) {
     id = crypto.randomUUID()
-    localStorage.setItem("documind_client_id", id)
+    localStorage.setItem('documind_client_id', id)
   }
   return id
 }
 
+function headers(extra: Record<string, string> = {}): Record<string, string> {
+  return { 'X-Client-Id': getClientId(), ...extra }
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: { ...headers(), ...(init.headers as Record<string, string>) },
+    })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server. Is the backend running?')
+  }
+  if (!res.ok) {
+    let detail = res.statusText
+    try {
+      const body = await res.json()
+      detail = typeof body?.detail === 'string' ? body.detail : detail
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, detail || `Request failed (${res.status})`)
+  }
+  return res.json() as Promise<T>
+}
+
+// ── Mappers ────────────────────────────────────────────
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function toDocument(d: any): DocumentItem {
+  return {
+    id: d.id,
+    filename: d.filename,
+    fileType: (d.file_type || '').toLowerCase(),
+    sizeBytes: d.file_size ?? 0,
+    status: d.status,
+    uploadedAt: parseDate(d.upload_date),
+    pages: d.page_count ?? 0,
+    chunks: d.chunk_count ?? 0,
+    summary: d.summary ?? '',
+  }
+}
+
+export function toSource(s: any, filename: string): Source {
+  return {
+    chunkId: s.chunk_id ?? 0,
+    page: s.page ?? 0,
+    score: typeof s.score === 'number' ? s.score : 0,
+    rrfScore: s.rrf_score ?? 0,
+    rerankScore: s.rerank_score ?? 0,
+    text: s.text ?? '',
+    docId: s.doc_id,
+    filename,
+  }
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 // ── Documents ──────────────────────────────────────────
-export async function uploadDocument(file: File) {
-  const form = new FormData()
-  form.append("file", file)
-  const res = await fetch(`${BASE}/api/documents/upload`, {
-    method: "POST", body: form,
-    headers: {
-      "X-Client-Id": getClientId()
+
+export async function getDocuments(): Promise<DocumentItem[]> {
+  const data = await request<unknown[]>('/api/documents/')
+  return Array.isArray(data) ? data.map(toDocument) : []
+}
+
+/** Upload with real byte-level progress (fetch can't report upload progress). */
+export function uploadDocument(
+  file: File,
+  onProgress?: (fraction: number) => void,
+): Promise<{ id: string; filename: string; status: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_BASE}/api/documents/upload`)
+    xhr.setRequestHeader('X-Client-Id', getClientId())
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total)
     }
+    xhr.onload = () => {
+      try {
+        const body = JSON.parse(xhr.responseText)
+        if (xhr.status >= 200 && xhr.status < 300) resolve(body)
+        else reject(new ApiError(xhr.status, body?.detail || 'Upload failed'))
+      } catch {
+        reject(new ApiError(xhr.status, 'Upload failed'))
+      }
+    }
+    xhr.onerror = () => reject(new ApiError(0, 'Cannot reach the DocuMind server.'))
+    const form = new FormData()
+    form.append('file', file)
+    xhr.send(form)
   })
-  return res.json()
 }
 
-export async function getDocuments() {
-  const res = await fetch(`${BASE}/api/documents/`, {
-    headers: {
-      "X-Client-Id": getClientId()
-    }
+export function deleteDocument(id: string) {
+  return request<{ success: boolean }>(`/api/documents/${id}`, { method: 'DELETE' })
+}
+
+export function renameDocument(id: string, filename: string) {
+  return request<unknown>(`/api/documents/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename }),
   })
-  return res.json()
 }
 
-export async function deleteDocument(id: string) {
-  const res = await fetch(`${BASE}/api/documents/${id}`, {
-    method: "DELETE",
-    headers: {
-      "X-Client-Id": getClientId()
-    }
-  })
-  return res.json()
-}
-
-export async function downloadDocument(id: string) {
-  window.open(`${BASE}/api/documents/${id}/download`)
-}
-
-export function getDownloadUrl(docId: string) {
-  return `${BASE}/api/documents/${docId}/download`
-}
-
-export async function renameDocument(
-  id: string,
-  filename: string
-) {
-  const res = await fetch(
-    `${BASE}/api/documents/${id}`,
-    {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        filename,
-      }),
-    }
-  )
-
-  return res.json()
+export function getDownloadUrl(docId: string, inline = false) {
+  return `${API_BASE}/api/documents/${docId}/download${inline ? '?inline=true' : ''}`
 }
 
 // ── Chat ───────────────────────────────────────────────
-export async function sendMessage(
-  query: string,
-  documentId: string,
-  sessionId?: string
-) {
-  const res = await fetch(`${BASE}/api/chat/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Client-Id": getClientId()
-    },
-    body: JSON.stringify({ query, document_id: documentId, session_id: sessionId || null, mode: "rag" })
-  })
-  return res
-}
 
-export async function getChatSessions() {
-  const res = await fetch(`${BASE}/api/chat/sessions`, {
-    headers: {
-      "X-Client-Id": getClientId()
-    }
-  })
-  return res.json()
-}
-
-export async function getChatSession(id: string) {
-  const res = await fetch(`${BASE}/api/chat/sessions/${id}`)
-  return res.json()
-}
-
-export async function deleteChatSession(id: string) {
-  const res = await fetch(`${BASE}/api/chat/sessions/${id}`, { method: "DELETE" })
-  return res.json()
-}
-
-// ── Settings ───────────────────────────────────────────
-export async function getSettings() {
-  const res = await fetch(`${BASE}/api/settings/`)
-  return res.json()
-}
-
-export async function updateSettings(settings: Record<string, unknown>) {
-  const res = await fetch(`${BASE}/api/settings/`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(settings)
-  })
-  return res.json()
-}
-
-export async function clearStorage() {
-  const res = await fetch(`${BASE}/api/settings/storage`, {
-    method: "DELETE",
-    headers: {
-      "X-Client-Id": getClientId()
-    }
-  })
-  return res.json()
-}
-
-export async function getStorageStats() {
-  const res = await fetch(`${BASE}/api/settings/storage-stats`, {
-    headers: {
-      "X-Client-Id": getClientId()
-    }
-  })
-  return res.json()
-}
-
-export async function searchEverything(
+export function sendMessage(opts: {
   query: string
-) {
-  const res = await fetch(
-    `${BASE}/api/search/?q=${encodeURIComponent(query)}`
-  )
+  documentId: string
+  sessionId?: string | null
+  mode: ChatMode
+  signal?: AbortSignal
+}) {
+  return fetch(`${API_BASE}/api/chat/`, {
+    method: 'POST',
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      query: opts.query,
+      document_id: opts.documentId,
+      session_id: opts.sessionId || null,
+      mode: opts.mode,
+    }),
+    signal: opts.signal,
+  })
+}
 
-  if (!res.ok) {
-    throw new Error('Search failed')
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export async function getChatSessions(docNames: Record<string, string> = {}): Promise<SessionItem[]> {
+  const data = await request<any[]>('/api/chat/sessions')
+  return (Array.isArray(data) ? data : []).map((s) => ({
+    id: s.id,
+    title: s.title || 'Untitled conversation',
+    documentId: s.document_id,
+    documentName: docNames[s.document_id] || 'Removed document',
+    messageCount: s.message_count || 0,
+    createdAt: parseDate(s.created_at),
+    updatedAt: parseDate(s.updated_at || s.created_at),
+  }))
+}
+
+export async function getChatSession(id: string): Promise<any[] | null> {
+  try {
+    const data = await request<any[]>(`/api/chat/sessions/${id}`)
+    return Array.isArray(data) ? data : null
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
   }
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
-  return res.json()
+export function deleteChatSession(id: string) {
+  return request<{ success: boolean }>(`/api/chat/sessions/${id}`, { method: 'DELETE' })
+}
+
+// ── Settings & storage ─────────────────────────────────
+
+export function getSettings() {
+  return request<RagSettings>('/api/settings/')
+}
+
+export function updateSettings(settings: Partial<RagSettings>) {
+  return request<{ success: boolean }>('/api/settings/', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  })
+}
+
+export function clearStorage() {
+  return request<{ success: boolean }>('/api/settings/storage', { method: 'DELETE' })
+}
+
+export function getStorageStats() {
+  return request<StorageStats>('/api/settings/storage-stats')
+}
+
+// ── Search & eval ──────────────────────────────────────
+
+export interface SearchResults {
+  documents: { id: string; filename: string }[]
+  sessions: { id: string; title: string; document_id: string }[]
+  messages: { id: string; session_id: string; document_id: string; preview: string }[]
+}
+
+export function searchEverything(q: string) {
+  return request<SearchResults>(`/api/search/?q=${encodeURIComponent(q)}`)
+}
+
+/** Eval metrics for a document, or null if it was never evaluated. */
+export async function getEvalSummary(docId: string): Promise<EvalSummary | null> {
+  try {
+    const r = await request<{ summary?: EvalSummary }>(`/api/eval/results/${docId}`)
+    return r.summary ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function checkHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/health`, { cache: 'no-store' })
+    return res.ok
+  } catch {
+    return false
+  }
 }

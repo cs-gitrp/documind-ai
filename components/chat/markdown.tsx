@@ -1,0 +1,87 @@
+'use client'
+
+import { memo } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import type { Source } from '@/lib/types'
+
+/**
+ * Turn inline citations into links the renderer can style:
+ *   [1] / [2][3] / [Chunk 2] / (Chunk 2)  →  [1](#cite-1)
+ * Bracketed numbers followed by "(" are real markdown links and left alone.
+ */
+function linkCitations(text: string, max: number): string {
+  if (!max) return text
+  const ok = (n: string) => +n >= 1 && +n <= max
+  return text
+    // gpt-oss style: 【2】 or 【2†L1-L4】
+    .replace(/【(\d{1,2})(?:†[^】]*)?】/g, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
+    .replace(/[[(]Chunks? (\d+)[\])]/gi, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
+    .replace(/\[(\d{1,2})\](?!\()/g, (m, n) => (+n >= 1 && +n <= max ? `[${n}](#cite-${n})` : m))
+}
+
+function CitationChip({ n, source, onClick }: { n: number; source?: Source; onClick?: (n: number) => void }) {
+  return (
+    <span className="group/cite relative inline-block align-baseline">
+      <button
+        type="button"
+        onClick={() => onClick?.(n)}
+        className="mx-[1px] inline-flex h-[17px] min-w-[17px] -translate-y-[1px] items-center justify-center rounded-[4px] bg-highlight px-[3px] font-mono text-[10.5px] font-semibold text-foreground transition-[background-color,color,transform] duration-150 hover:-translate-y-[2px] hover:bg-ink hover:text-ink-foreground focus-visible:bg-ink focus-visible:text-ink-foreground"
+        aria-label={`Source ${n}${source ? `, page ${source.page}` : ''}`}
+      >
+        {n}
+      </button>
+      {source && (
+        <span
+          role="tooltip"
+          className="pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,visibility] duration-150 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
+        >
+          <span className="mb-1.5 flex items-center justify-between">
+            <span className="label-mono !text-foreground">
+              [{n}] · page {source.page}
+            </span>
+            <span className="font-mono text-[11px] text-muted-foreground">{(source.score * 100).toFixed(0)}% match</span>
+          </span>
+          <span className="line-clamp-4 border-l-2 border-evidence pl-2 text-muted-foreground">{source.text}</span>
+        </span>
+      )}
+    </span>
+  )
+}
+
+export const Markdown = memo(function Markdown({
+  content,
+  sources = [],
+  onCite,
+  citeCount,
+}: {
+  content: string
+  sources?: Source[]
+  onCite?: (n: number) => void
+  /** How many passage numbers are valid; defaults to sources.length. */
+  citeCount?: number
+}) {
+  return (
+    <div className="prose-answer">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          a: ({ href, children }) => {
+            const m = /^#cite-(\d+)$/.exec(href || '')
+            if (m) {
+              const n = Number(m[1])
+              return <CitationChip n={n} source={sources[n - 1]} onClick={onCite} />
+            }
+            return (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {children}
+              </a>
+            )
+          },
+        }}
+      >
+        {linkCitations(content, citeCount ?? sources.length)}
+      </ReactMarkdown>
+    </div>
+  )
+})

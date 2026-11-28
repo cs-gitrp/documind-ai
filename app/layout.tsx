@@ -1,35 +1,45 @@
 import { Analytics } from '@vercel/analytics/next'
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import { AppShell } from '@/components/layout/app-shell'
+import { themeInitScript } from '@/lib/theme'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-})
+const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'DocuMind AI - Document Q&A Platform',
-  description: 'AI-powered document analysis and question answering',
-  generator: 'v0.app',
+  title: {
+    default: 'DocuMind: answers grounded in your documents',
+    template: '%s · DocuMind',
+  },
+  description:
+    'Upload PDFs, Word files and text. Ask questions in plain language and get answers with the exact passages they came from.',
   icons: {
-    // Adding ?v=1 forces browsers to clear their cached icon memory instantly
-    icon: '/icon-light-32x32.png?v=1',
+    icon: '/icon.svg',
     apple: '/apple-icon.png?v=1',
   },
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#faf8f4' },
+    { media: '(prefers-color-scheme: dark)', color: '#1c1b19' },
+  ],
+}
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="font-sans antialiased">
-        <DashboardLayout>{children}</DashboardLayout>
+        <AppShell>{children}</AppShell>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
