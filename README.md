@@ -12,14 +12,15 @@ This repo is the Next.js client — upload, chat, agent mode, history, and setti
 ## What it does
 
 - Upload PDF, DOCX, or TXT files and track indexing status (processing / indexed / failed)
-- Chat over a document in **RAG mode**: hybrid BM25 + dense retrieval with cross-encoder reranking and HyDE query rewriting, with streamed responses and source citations
-- The backend also has an **agent mode** (tool-calling loop: document search, cross-document search, calculator, metadata, section summariser). The UI currently always sends `mode: "rag"`; an agent toggle is planned
+- Chat over a document in **RAG mode**: hybrid BM25 + dense retrieval with cross-encoder reranking, with streamed responses and source citations
+- **Agent mode** (LangGraph): splits multi-part questions, retries weak searches and self-checks every claim; the chat shows each step live and a claim-by-claim check under the answer
 - Streamed responses with exact source citations per answer — document name, page number, retrieval score (`rrf_score` and `rerank_score` from the hybrid pipeline)
 - Click any cited source to preview the exact retrieved passage
-- Tune retrieval behavior from the Settings page: chunk size, overlap, response temperature and response mode. HyDE and multi-query expansion are request flags on the chat API (HyDE on, multi-query off by default) with no UI toggle yet
+- Tune retrieval behavior from the Settings page: chunk size, overlap, response temperature and response mode. HyDE and multi-query expansion are request flags on the chat API (both off by default) with no UI toggle yet
 - Manage documents: rename, download, delete, inspect metadata (pages, chunks, size, status)
 - Browse conversation history and storage usage from the dashboard
 - Global search across documents and conversations
+- **Connect an AI assistant** (Settings): copy-ready MCP setup for Claude Code, Cursor, VS Code and Claude Desktop, so an assistant can search, cite and fact-check against your library
 - A **Benchmarks** page with the retrieval ablation study: what each pipeline stage adds, the quality/latency trade-off, results by question type, and every benchmark question with which configuration found its evidence
 
 ---
@@ -136,10 +137,11 @@ documind-ai/
 │   ├── page.tsx          # Dashboard — document list, storage stats
 │   ├── chat/             # Chat interface — RAG and agent modes
 │   ├── history/          # Conversation history browser
-│   └── settings/         # RAG parameter tuning UI
+│   └── settings/         # RAG tuning, MCP connection panel
 ├── components/           # Reusable UI components (shadcn/ui based)
 │   ├── chat/             # Message bubbles, source citations, tool call display
 │   ├── documents/        # Upload, status, metadata cards
+│   ├── settings/         # Connect-an-AI-assistant (MCP) panel
 │   └── ui/               # Base shadcn/ui primitives
 ├── lib/
 │   └── api.ts            # API client — all backend communication centralised here

@@ -10,6 +10,7 @@ import { clearStorage, getSettings, updateSettings } from '@/lib/api'
 import type { RagSettings } from '@/lib/types'
 import { PageHeader } from '@/components/shared/brand'
 import { useConfirm } from '@/components/shared/confirm'
+import { ConnectAssistant } from '@/components/settings/connect-assistant'
 
 const DEFAULTS: RagSettings = { temperature: 0.3, chunk_size: 1024, chunk_overlap: 128, response_mode: 'balanced' }
 
@@ -338,6 +339,13 @@ export default function SettingsPage() {
           <p className="text-xs text-muted-foreground">These settings are shared by everyone using this DocuMind server.</p>
         </div>
         <SaveRow show={chunkDirty} saving={saving} onSave={save} onDiscard={discard} />
+      </Section>
+
+      <Section
+        title="Connect an AI assistant"
+        description="Use your library from Claude, Cursor or VS Code over the Model Context Protocol. Your assistant searches, cites and fact-checks against these documents."
+      >
+        <ConnectAssistant />
       </Section>
 
       <Section title="Storage" description="Space used by your uploaded files and their indexes.">

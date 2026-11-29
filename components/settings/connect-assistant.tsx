@@ -1,0 +1,162 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { Check, Copy, Eye, EyeOff } from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { API_BASE, getClientId } from '@/lib/api'
+
+type Client = { id: string; label: string; where: string; lang: 'bash' | 'json'; snippet: (url: string, key: string) => string }
+
+const CLIENTS: Client[] = [
+  {
+    id: 'claude-code',
+    label: 'Claude Code',
+    where: 'Run in a terminal',
+    lang: 'bash',
+    snippet: (url, key) => `claude mcp add --transport http documind ${url} \\\n  --header "Authorization: Bearer ${key}"`,
+  },
+  {
+    id: 'cursor',
+    label: 'Cursor',
+    where: '~/.cursor/mcp.json',
+    lang: 'json',
+    snippet: (url, key) =>
+      JSON.stringify({ mcpServers: { documind: { url, headers: { Authorization: `Bearer ${key}` } } } }, null, 2),
+  },
+  {
+    id: 'vscode',
+    label: 'VS Code',
+    where: '.vscode/mcp.json',
+    lang: 'json',
+    snippet: (url, key) =>
+      JSON.stringify({ servers: { documind: { type: 'http', url, headers: { Authorization: `Bearer ${key}` } } } }, null, 2),
+  },
+  {
+    id: 'desktop',
+    label: 'Claude Desktop',
+    where: 'claude_desktop_config.json · runs a local copy of the backend',
+    lang: 'json',
+    snippet: (_url, key) =>
+      JSON.stringify(
+        {
+          mcpServers: {
+            documind: {
+              command: '/path/to/documind-backend/venv/bin/python',
+              args: ['-m', 'mcp_server'],
+              cwd: '/path/to/documind-backend',
+              env: { DOCUMIND_CLIENT_ID: key },
+            },
+          },
+        },
+        null,
+        2,
+      ),
+  },
+]
+
+const CAPABILITIES: [string, string][] = [
+  ['search_documents', 'Hybrid search; your assistant writes the answer from cited passages'],
+  ['verify_answer', 'Fact-checks any answer claim by claim, with verbatim quotes'],
+  ['ask', 'A finished answer from the DocuMind agent, with progress as it works'],
+  ['get_passage', 'Reads around a passage for context'],
+]
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text)
+          setDone(true)
+          setTimeout(() => setDone(false), 1500)
+        } catch {
+          toast.error('Could not copy. Select the text and copy it manually.')
+        }
+      }}
+      aria-label={label}
+      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs text-muted-foreground transition hover:border-ink/25 hover:text-foreground"
+    >
+      {done ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      {done ? 'Copied' : 'Copy'}
+    </button>
+  )
+}
+
+export function ConnectAssistant() {
+  const [key, setKey] = useState('')
+  const [reveal, setReveal] = useState(false)
+  const [active, setActive] = useState(CLIENTS[0].id)
+  useEffect(() => setKey(getClientId()), [])
+
+  const url = `${API_BASE.replace(/\/$/, '')}/mcp`
+  const client = CLIENTS.find((c) => c.id === active) ?? CLIENTS[0]
+  const masked = key ? `${key.slice(0, 4)}${'•'.repeat(8)}${key.slice(-4)}` : '…'
+  const shown = client.snippet(url, reveal ? key : masked)
+
+  return (
+    <div className="space-y-4">
+      <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-soft">
+        <div className="flex items-center gap-3 px-4 py-3">
+          <span className="w-20 shrink-0 text-xs text-muted-foreground">Server</span>
+          <code className="min-w-0 flex-1 truncate font-mono text-xs">{url}</code>
+          <CopyButton text={url} label="Copy server URL" />
+        </div>
+        <div className="flex items-center gap-3 px-4 py-3">
+          <span className="w-20 shrink-0 text-xs text-muted-foreground">Access key</span>
+          <code className="min-w-0 flex-1 truncate font-mono text-xs">{reveal ? key : masked}</code>
+          <button
+            type="button"
+            onClick={() => setReveal((r) => !r)}
+            aria-label={reveal ? 'Hide access key' : 'Show access key'}
+            className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          >
+            {reveal ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          </button>
+          <CopyButton text={key} label="Copy access key" />
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+        <div role="tablist" aria-label="AI assistant" className="flex gap-1 overflow-x-auto border-b border-border p-1.5">
+          {CLIENTS.map((c) => (
+            <button
+              key={c.id}
+              role="tab"
+              aria-selected={c.id === active}
+              onClick={() => setActive(c.id)}
+              className={cn(
+                'shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition',
+                c.id === active ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-3 px-4 pt-3">
+          <span className="truncate font-mono text-[11px] text-muted-foreground">{client.where}</span>
+          <CopyButton text={client.snippet(url, key)} label={`Copy ${client.label} setup`} />
+        </div>
+        <pre className="overflow-x-auto px-4 pb-4 pt-2 font-mono text-xs leading-relaxed text-foreground">
+          <code>{shown}</code>
+        </pre>
+      </div>
+
+      <ul className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+        {CAPABILITIES.map(([name, what]) => (
+          <li key={name} className="text-xs leading-relaxed text-muted-foreground">
+            <code className="font-mono text-foreground">{name}</code> · {what}
+          </li>
+        ))}
+      </ul>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        The access key is this browser&apos;s library id. Anyone who has it can search and read your documents, so treat it like a
+        password. All tools are read-only: an assistant can never upload, change or delete anything.
+      </p>
+    </div>
+  )
+}
