@@ -1,15 +1,37 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertCircle, Check, ChevronRight, Copy, RotateCcw, Square } from 'lucide-react'
+import { AlertCircle, Check, ChevronRight, Copy, RotateCcw, ShieldAlert, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
-import type { ChatMessage } from '@/lib/types'
+import type { ChatMessage, GuardNotice } from '@/lib/types'
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
+
+/** What the prompt-injection guard did for this answer, in one quiet line. */
+function GuardNote({ guard }: { guard: GuardNotice }) {
+  const parts: string[] = []
+  if (guard.leaked) parts.push('the model started repeating its internal instructions, so the answer was withheld')
+  if (guard.blocked_urls.length)
+    parts.push(`${guard.blocked_urls.length} link${guard.blocked_urls.length > 1 ? 's' : ''} not found in your document ${guard.blocked_urls.length > 1 ? 'were' : 'was'} disabled`)
+  if (guard.images_removed) parts.push(`${guard.images_removed} image${guard.images_removed > 1 ? 's' : ''} not loaded`)
+  if (guard.flagged.length)
+    parts.push(
+      `source${guard.flagged.length > 1 ? 's' : ''} ${guard.flagged.join(', ')} contain${guard.flagged.length > 1 ? '' : 's'} text addressed to an AI, treated as data`,
+    )
+  if (!parts.length) return null
+  return (
+    <p className="mt-3 flex items-start gap-2 rounded-lg border border-brand/25 bg-brand/[0.04] px-3 py-2 text-xs leading-relaxed text-foreground/80">
+      <ShieldAlert className="mt-px size-3.5 shrink-0 text-brand" />
+      <span>
+        <span className="font-medium text-foreground">Injection guard:</span> {parts.join('; ')}.
+      </span>
+    </p>
+  )
+}
 
 const TOOL_LABELS: Record<string, string> = {
   search_document: 'Searched the document',
@@ -103,6 +125,8 @@ export function AssistantMessage({
       )}
 
       {message.mode === 'agent' && message.content && <SelfCheck claims={message.claims} pending={streaming} />}
+
+      {message.guard && <GuardNote guard={message.guard} />}
 
       {message.status === 'error' && (
         <p className="mt-2 flex items-center gap-2 text-sm text-destructive">

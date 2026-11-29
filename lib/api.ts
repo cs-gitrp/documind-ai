@@ -82,6 +82,7 @@ export function toSource(s: any, filename: string): Source {
     text: s.text ?? '',
     docId: s.doc_id,
     filename,
+    flagged: !!s.flagged,
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

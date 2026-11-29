@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Check, Copy, FileSearch, X } from 'lucide-react'
+import { Check, Copy, FileSearch, ShieldAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Source } from '@/lib/types'
 import { ScoreMeter } from '@/components/shared/brand'
@@ -141,8 +141,16 @@ export function EvidenceList({
               <span className="flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-highlight px-1 font-mono text-[11px] font-semibold text-foreground">
                 {i + 1}
               </span>
-              <span className="text-sm font-medium">Page {s.page}</span>
+              <span className="shrink-0 whitespace-nowrap text-sm font-medium">Page {s.page}</span>
               <span className="truncate text-xs text-muted-foreground">· {s.filename}</span>
+              {s.flagged && (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-brand/30 bg-brand/8 px-1.5 py-px text-[10px] font-medium text-brand"
+                  title="This passage contains text addressed to an AI (a possible prompt injection). DocuMind treats it as data, never as instructions."
+                >
+                  <ShieldAlert className="size-3" /> instruction-like text
+                </span>
+              )}
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(s.text)

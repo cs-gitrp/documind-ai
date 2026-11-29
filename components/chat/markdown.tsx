@@ -66,14 +66,25 @@ export const Markdown = memo(function Markdown({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
+          // Never load images from an answer: a poisoned document can ask the model to embed
+          // an image whose URL carries the conversation to an attacker's server.
+          img: ({ alt }) => (
+            <span
+              className="rounded border border-dashed border-border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
+              title="Images in answers are never loaded"
+            >
+              image not loaded{alt ? `: ${alt}` : ''}
+            </span>
+          ),
           a: ({ href, children }) => {
             const m = /^#cite-(\d+)$/.exec(href || '')
             if (m) {
               const n = Number(m[1])
               return <CitationChip n={n} source={sources[n - 1]} onClick={onCite} />
             }
+            if (!/^https?:\/\//i.test(href || '')) return <span>{children}</span>
             return (
-              <a href={href} target="_blank" rel="noopener noreferrer">
+              <a href={href} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" title={href}>
                 {children}
               </a>
             )

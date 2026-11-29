@@ -23,6 +23,8 @@ export interface Source {
   text: string
   docId?: string
   filename: string
+  /** The passage contains text addressed to an AI (possible prompt injection). */
+  flagged?: boolean
 }
 
 export type ChatMode = 'rag' | 'agent'
@@ -63,6 +65,14 @@ export interface TraceSummary {
   traced: boolean
 }
 
+export interface GuardNotice {
+  leaked: boolean
+  blocked_urls: string[]
+  images_removed: number
+  /** 1-based numbers of sources with instruction-like text */
+  flagged: number[]
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -76,6 +86,8 @@ export interface ChatMessage {
   /** Agent mode: self-check verdicts (null = check failed, undefined = not yet) */
   claims?: CheckedClaim[] | null
   perf?: TraceSummary
+  /** Prompt-injection guard report, when it found something. */
+  guard?: GuardNotice
   status?: 'streaming' | 'done' | 'error' | 'stopped'
   mode?: ChatMode
 }

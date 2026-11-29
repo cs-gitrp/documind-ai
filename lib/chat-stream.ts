@@ -4,18 +4,23 @@
  * Agent mode also interleaves markers that are never part of the answer:
  *   \n⟦step {json}⟧\n      a graph step (plan / retrieve / grade / rewrite / answer / verify)
  *   \n⟦claims [json]⟧\n    the self-check verdicts (or null if the check failed)
+ *   \n⟦guard {json}⟧\n     prompt-injection guard report (links removed, leaks withheld)
  *   \n[🔧 Used tool: a, b]\n  legacy tool markers (older backends)
  * Chunks can split anywhere, including inside a marker, so we always parse the
  * whole buffer received so far.
  */
 
-import type { AgentStep, CheckedClaim, TraceSummary } from './types'
+import type { AgentStep, CheckedClaim, GuardNotice, TraceSummary } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
 const STEP_RE = /\n?⟦step (\{[\s\S]*?\})⟧\n?/g
 const CLAIMS_RE = /\n?⟦claims ([\s\S]*?)⟧\n?/g
 const TRACE_RE = /\n?⟦trace (\{[\s\S]*?\})⟧\n?/g
+const GUARD_RE = /\n?⟦guard (\{[\s\S]*?\})⟧\n?/g
+
+export const WITHHELD =
+  "This answer was withheld because it repeated DocuMind's internal instructions, which usually means a document tried to manipulate the model."
 
 export interface ParsedStream {
   answer: string
@@ -25,6 +30,8 @@ export interface ParsedStream {
   claims: CheckedClaim[] | null | undefined
   /** per-request performance summary, when the server sent one */
   perf: TraceSummary | undefined
+  /** prompt-injection guard report, when the server sent one */
+  guard: GuardNotice | undefined
   sessionId: string | null
   rawSources: unknown[] | null
   complete: boolean
@@ -90,6 +97,22 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
+  let guard: GuardNotice | undefined
+  body = body.replace(GUARD_RE, (_, json: string) => {
+    try {
+      guard = JSON.parse(json)
+    } catch {
+      /* ignore a malformed report */
+    }
+    return ''
+  })
+  // Apply the server's guard to what already streamed; the saved answer has the same edits.
+  if (guard?.leaked) body = WITHHELD
+  for (const url of guard?.blocked_urls ?? []) {
+    const escaped = url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    body = body.replace(new RegExp(`\\[([^\\]]*)\\]\\(\\s*${escaped}[^)]*\\)`, 'g'), '$1 (link removed)').split(url).join('(link removed)')
+  }
+
   const tools: string[] = []
   body = body.replace(TOOL_RE, (_, names: string) => {
     names.split(',').map((n) => n.trim()).filter(Boolean).forEach((n) => tools.push(n))
@@ -98,7 +121,7 @@ export function parseChatStream(buffer: string): ParsedStream {
   // Hide a marker that is still arriving.
   body = body.replace(/\n?(⟦[^⟧]*|\[🔧[^\]]*)$/, '')
 
-  return { answer: body.trimStart(), tools, steps, claims, perf, sessionId, rawSources, complete }
+  return { answer: body.trimStart(), tools, steps, claims, perf, guard, sessionId, rawSources, complete }
 }
 
 /** Old backend error payload for a missing index → friendly message. */

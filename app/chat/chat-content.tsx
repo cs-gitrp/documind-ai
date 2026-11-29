@@ -204,6 +204,7 @@ export default function ChatContent() {
           steps: parsed.steps,
           ...(parsed.claims !== undefined && { claims: parsed.claims }),
           ...(parsed.perf && { perf: parsed.perf }),
+          ...(parsed.guard && { guard: parsed.guard }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
