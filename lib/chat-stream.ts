@@ -1,16 +1,27 @@
 /**
  * The chat endpoint streams plain text:
- *   <answer tokens…>[\n[🔧 Used tool: a, b]\n]…\n__SESSION_ID__<id>__SOURCES__<json>
- * Agent mode interleaves tool markers. Chunks can split anywhere, including
- * inside a marker, so we always parse the whole buffer received so far.
+ *   <answer tokens…>\n__SESSION_ID__<id>__SOURCES__<json>
+ * Agent mode also interleaves markers that are never part of the answer:
+ *   \n⟦step {json}⟧\n      a graph step (plan / retrieve / grade / rewrite / answer / verify)
+ *   \n⟦claims [json]⟧\n    the self-check verdicts (or null if the check failed)
+ *   \n[🔧 Used tool: a, b]\n  legacy tool markers (older backends)
+ * Chunks can split anywhere, including inside a marker, so we always parse the
+ * whole buffer received so far.
  */
+
+import type { AgentStep, CheckedClaim } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
+const STEP_RE = /\n?⟦step (\{[\s\S]*?\})⟧\n?/g
+const CLAIMS_RE = /\n?⟦claims ([\s\S]*?)⟧\n?/g
 
 export interface ParsedStream {
   answer: string
   tools: string[]
+  steps: AgentStep[]
+  /** undefined: not received yet; null: the self-check ran but failed */
+  claims: CheckedClaim[] | null | undefined
   sessionId: string | null
   rawSources: unknown[] | null
   complete: boolean
@@ -46,15 +57,35 @@ export function parseChatStream(buffer: string): ParsedStream {
     }
   }
 
+  const steps: AgentStep[] = []
+  body = body.replace(STEP_RE, (_, json: string) => {
+    try {
+      steps.push(JSON.parse(json))
+    } catch {
+      /* ignore a malformed step */
+    }
+    return ''
+  })
+
+  let claims: CheckedClaim[] | null | undefined
+  body = body.replace(CLAIMS_RE, (_, json: string) => {
+    try {
+      claims = JSON.parse(json)
+    } catch {
+      claims = null
+    }
+    return ''
+  })
+
   const tools: string[] = []
   body = body.replace(TOOL_RE, (_, names: string) => {
     names.split(',').map((n) => n.trim()).filter(Boolean).forEach((n) => tools.push(n))
     return ''
   })
-  // Hide a tool marker that is still arriving.
-  body = body.replace(/\n?\[🔧[^\]]*$/, '')
+  // Hide a marker that is still arriving.
+  body = body.replace(/\n?(⟦[^⟧]*|\[🔧[^\]]*)$/, '')
 
-  return { answer: body.trimStart(), tools, sessionId, rawSources, complete }
+  return { answer: body.trimStart(), tools, steps, claims, sessionId, rawSources, complete }
 }
 
 /** Old backend error payload for a missing index → friendly message. */

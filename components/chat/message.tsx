@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
 import type { ChatMessage } from '@/lib/types'
 import { Markdown } from './markdown'
+import { AgentTrace, SelfCheck } from './agent-trace'
 
 const TOOL_LABELS: Record<string, string> = {
   search_document: 'Searched the document',
@@ -73,7 +74,9 @@ export function AssistantMessage({
 
   return (
     <article className="group animate-in fade-in-0 duration-300">
-      {message.tools && message.tools.length > 0 && (
+      {message.steps && message.steps.length > 0 && <AgentTrace steps={message.steps} live={streaming && !message.content} />}
+
+      {!message.steps?.length && message.tools && message.tools.length > 0 && (
         <ol className="mb-3 space-y-1 border-l border-border pl-3">
           {message.tools.map((t, i) => (
             <li key={`${t}-${i}`} className="flex items-center gap-2 text-xs text-muted-foreground animate-in fade-in-0 slide-in-from-left-1">
@@ -84,7 +87,7 @@ export function AssistantMessage({
         </ol>
       )}
 
-      {streaming && !message.content && <Working message={message} />}
+      {streaming && !message.content && !message.steps?.length && <Working message={message} />}
 
       {message.content && (
         <div
@@ -96,6 +99,8 @@ export function AssistantMessage({
           <Markdown content={message.content} sources={sources} onCite={onCite} citeCount={sources.length || (streaming ? 10 : 0)} />
         </div>
       )}
+
+      {message.mode === 'agent' && message.content && <SelfCheck claims={message.claims} pending={streaming} />}
 
       {message.status === 'error' && (
         <p className="mt-2 flex items-center gap-2 text-sm text-destructive">

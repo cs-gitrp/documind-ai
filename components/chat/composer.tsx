@@ -13,7 +13,7 @@ export interface ComposerHandle {
 
 const MODES: { id: ChatMode; label: string; icon: typeof Bot; hint: string }[] = [
   { id: 'rag', label: 'Retrieve', icon: Telescope, hint: 'Hybrid search + rerank, then one grounded answer. Fast.' },
-  { id: 'agent', label: 'Agent', icon: Bot, hint: 'Plans and calls tools (search, calculator, page ranges). Slower, more thorough.' },
+  { id: 'agent', label: 'Agent', icon: Bot, hint: 'Splits multi-part questions, retries weak searches, and self-checks every claim. Slower, more careful.' },
 ]
 
 export const Composer = forwardRef<

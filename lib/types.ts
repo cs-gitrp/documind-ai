@@ -27,6 +27,30 @@ export interface Source {
 
 export type ChatMode = 'rag' | 'agent'
 
+/** One step reported by the LangGraph agent while it works. */
+export interface AgentStep {
+  type: 'step'
+  name: 'plan' | 'retrieve' | 'grade' | 'rewrite' | 'answer' | 'verify'
+  sub_questions?: string[]
+  query?: string
+  passages?: number
+  best_score?: number
+  weak?: string[]
+  strong?: number
+  from?: string
+  to?: string
+}
+
+/** A claim from the agent's self-check, with its verified supporting quote. */
+export interface CheckedClaim {
+  text: string
+  cited?: number[]
+  supported: 'yes' | 'partial' | 'no' | 'n/a'
+  supported_raw?: string
+  evidence?: string
+  evidence_verified?: boolean
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -35,6 +59,10 @@ export interface ChatMessage {
   sources?: Source[]
   /** Agent mode: tools called while producing this answer, in order. */
   tools?: string[]
+  /** Agent mode: graph steps, in order. */
+  steps?: AgentStep[]
+  /** Agent mode: self-check verdicts (null = check failed, undefined = not yet) */
+  claims?: CheckedClaim[] | null
   status?: 'streaming' | 'done' | 'error' | 'stopped'
   mode?: ChatMode
 }

@@ -191,7 +191,7 @@ export default function ChatContent() {
           if (done) break
           buffer += decoder.decode(value, { stream: true })
           parsed = parseChatStream(buffer)
-          patch({ content: parsed.answer, tools: parsed.tools })
+          patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }) })
           if (parsed.complete) break
         }
         parsed = parseChatStream(buffer + decoder.decode())
@@ -201,6 +201,8 @@ export default function ChatContent() {
         patch({
           content: friendly || parsed.answer.trim(),
           tools: parsed.tools,
+          steps: parsed.steps,
+          ...(parsed.claims !== undefined && { claims: parsed.claims }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
