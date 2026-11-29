@@ -56,6 +56,36 @@ export interface SweepRow {
   vs_production?: Record<'hit@1' | 'mrr@5', Omit<Comparison, 'a' | 'b' | 'metric'>>
 }
 
+export interface JudgedClaim {
+  text: string
+  cited: number[]
+  supported: 'yes' | 'partial' | 'no'
+  supported_raw?: string
+  evidence?: string
+  evidence_verified?: boolean
+  citation_ok?: boolean | null
+}
+
+export interface AnswerReport {
+  config: string
+  judge_models: string[]
+  answer_models: string[]
+  summary: {
+    n_judged: number
+    groundedness: number | null
+    citation_accuracy: number | null
+    citation_coverage: number | null
+    correctness: number | null
+    abstention_rate: number | null
+    false_abstention_rate: number | null
+    n_unanswerable: number
+    n_answerable: number
+    claims_downgraded: number
+  }
+  ci95: Record<string, { lo: number; hi: number }>
+  details: { id: string; answer: string; claims: JudgedClaim[]; abstained: boolean | null; correct: string | null }[]
+}
+
 export interface Benchmark {
   n_questions: number
   n_unanswerable: number
@@ -68,6 +98,7 @@ export interface Benchmark {
   questions: BenchmarkQuestion[]
   comparisons?: Comparison[]
   sweep?: { n_questions: number; chunk_size: SweepRow[]; rerank_pool: SweepRow[] }
+  answers?: AnswerReport
 }
 
 /** Pipeline order: each row adds one stage to the one above (HyDE variants last). */

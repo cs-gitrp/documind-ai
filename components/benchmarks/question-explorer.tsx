@@ -1,9 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, CircleSlash, Search, SplitSquareHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { CONFIG_META, CONFIG_ORDER, TYPE_LABELS, type Benchmark } from '@/lib/benchmark'
+import { CONFIG_META, CONFIG_ORDER, TYPE_LABELS, type AnswerReport, type Benchmark } from '@/lib/benchmark'
 import { useReveal } from '@/lib/motion'
 
 /**
@@ -17,6 +17,7 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
   const [onlySplit, setOnlySplit] = useState(false)
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const answers = useMemo(() => Object.fromEntries((data.answers?.details ?? []).map((d) => [d.id, d])), [data.answers])
 
   const scores = useMemo(() => {
     const m: Record<string, Record<string, { hit: boolean; rank: number | null; recall: number }>> = {}
@@ -128,7 +129,7 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
               {isOpen && (
                 <div className="space-y-2 px-5 pb-4 pl-[4.25rem] text-sm animate-in fade-in-0 slide-in-from-top-1">
                   <p>
-                    <span className="label-mono mr-2">Answer</span>
+                    <span className="label-mono mr-2">Reference</span>
                     {x.answer}
                   </p>
                   {x.evidence.length > 0 ? (
@@ -138,10 +139,9 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
                       </p>
                     ))
                   ) : (
-                    <p className="text-[13px] text-muted-foreground">
-                      Not in the document by design: a good answer says so instead of inventing one. Scored later in the answer-quality eval.
-                    </p>
+                    <p className="text-[13px] text-muted-foreground">Not in the document by design: a good answer says so instead of inventing one.</p>
                   )}
+                  {answers[x.id] && <ClaimCheck detail={answers[x.id]} />}
                 </div>
               )}
             </li>
@@ -150,5 +150,46 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
         {list.length === 0 && <li className="px-5 py-10 text-center text-sm text-muted-foreground">No questions match.</li>}
       </ul>
     </section>
+  )
+}
+
+const VERDICT = {
+  yes: { label: 'Supported', icon: Check, cls: 'text-success' },
+  partial: { label: 'Partly supported', icon: SplitSquareHorizontal, cls: 'text-warning' },
+  no: { label: 'Unsupported', icon: CircleSlash, cls: 'text-destructive' },
+} as const
+
+/** DocuMind's real answer to a benchmark question, with every claim's verdict. */
+function ClaimCheck({ detail }: { detail: AnswerReport['details'][number] }) {
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-surface/60 p-3">
+      <p className="label-mono mb-1.5">DocuMind’s answer {detail.abstained ? '· declined' : ''}</p>
+      <p className="line-clamp-6 whitespace-pre-wrap text-[13px] leading-relaxed">{detail.answer || '(empty)'}</p>
+      {detail.claims.length > 0 && !detail.abstained && (
+        <ul className="mt-3 space-y-2 border-t border-border pt-3">
+          {detail.claims.map((c, i) => {
+            const v = VERDICT[c.supported] ?? VERDICT.no
+            return (
+              <li key={i} className="flex gap-2.5 text-[12.5px]">
+                <v.icon className={cn('mt-0.5 size-3.5 shrink-0', v.cls)} aria-hidden="true" />
+                <div className="min-w-0">
+                  <p>
+                    <span className={cn('mr-1.5 font-medium', v.cls)}>{v.label}</span>
+                    <span className="text-foreground/90">{c.text}</span>
+                    {c.cited?.length > 0 && <span className="ml-1 font-mono text-[10px] text-muted-foreground">[{c.cited.join(', ')}]</span>}
+                  </p>
+                  {c.evidence && c.evidence_verified && (
+                    <p className="mt-0.5 text-muted-foreground">
+                      <span className="mark-highlight text-foreground/80">“{c.evidence}”</span>
+                    </p>
+                  )}
+                  {c.supported_raw && <p className="mt-0.5 text-[11px] text-muted-foreground">Judge said “{c.supported_raw}”, but its quote isn’t in the passages, so it counts as unsupported.</p>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }

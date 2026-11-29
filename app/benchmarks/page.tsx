@@ -9,6 +9,7 @@ import { TypeHeatmap } from '@/components/benchmarks/type-heatmap'
 import { QuestionExplorer } from '@/components/benchmarks/question-explorer'
 import { SignificanceChart } from '@/components/benchmarks/significance-chart'
 import { SensitivityCard } from '@/components/benchmarks/sensitivity-card'
+import { AnswerQuality } from '@/components/benchmarks/answer-quality'
 import { CONFIG_META, fmt2, fmtMs, getBenchmark, signed, type Benchmark } from '@/lib/benchmark'
 import { useReveal } from '@/lib/motion'
 
@@ -150,6 +151,7 @@ export default function BenchmarksPage() {
 
           <AblationChart data={data} />
           <SignificanceChart data={data} />
+          <AnswerQuality data={data} />
           <TradeoffScatter data={data} />
           <SensitivityCard data={data} />
           <TypeHeatmap data={data} />
