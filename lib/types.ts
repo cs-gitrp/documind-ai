@@ -51,6 +51,18 @@ export interface CheckedClaim {
   evidence_verified?: boolean
 }
 
+/** Per-request performance, measured on the server (also sent to Langfuse when enabled). */
+export interface TraceSummary {
+  total_ms: number
+  retrieval_ms: number
+  llm_ms: number
+  llm_calls: number
+  tokens_in: number
+  tokens_out: number
+  models: string[]
+  traced: boolean
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -63,6 +75,7 @@ export interface ChatMessage {
   steps?: AgentStep[]
   /** Agent mode: self-check verdicts (null = check failed, undefined = not yet) */
   claims?: CheckedClaim[] | null
+  perf?: TraceSummary
   status?: 'streaming' | 'done' | 'error' | 'stopped'
   mode?: ChatMode
 }

@@ -9,12 +9,13 @@
  * whole buffer received so far.
  */
 
-import type { AgentStep, CheckedClaim } from './types'
+import type { AgentStep, CheckedClaim, TraceSummary } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
 const STEP_RE = /\n?⟦step (\{[\s\S]*?\})⟧\n?/g
 const CLAIMS_RE = /\n?⟦claims ([\s\S]*?)⟧\n?/g
+const TRACE_RE = /\n?⟦trace (\{[\s\S]*?\})⟧\n?/g
 
 export interface ParsedStream {
   answer: string
@@ -22,6 +23,8 @@ export interface ParsedStream {
   steps: AgentStep[]
   /** undefined: not received yet; null: the self-check ran but failed */
   claims: CheckedClaim[] | null | undefined
+  /** per-request performance summary, when the server sent one */
+  perf: TraceSummary | undefined
   sessionId: string | null
   rawSources: unknown[] | null
   complete: boolean
@@ -77,6 +80,16 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
+  let perf: TraceSummary | undefined
+  body = body.replace(TRACE_RE, (_, json: string) => {
+    try {
+      perf = JSON.parse(json)
+    } catch {
+      /* ignore a malformed summary */
+    }
+    return ''
+  })
+
   const tools: string[] = []
   body = body.replace(TOOL_RE, (_, names: string) => {
     names.split(',').map((n) => n.trim()).filter(Boolean).forEach((n) => tools.push(n))
@@ -85,7 +98,7 @@ export function parseChatStream(buffer: string): ParsedStream {
   // Hide a marker that is still arriving.
   body = body.replace(/\n?(⟦[^⟧]*|\[🔧[^\]]*)$/, '')
 
-  return { answer: body.trimStart(), tools, steps, claims, sessionId, rawSources, complete }
+  return { answer: body.trimStart(), tools, steps, claims, perf, sessionId, rawSources, complete }
 }
 
 /** Old backend error payload for a missing index → friendly message. */

@@ -9,6 +9,8 @@ import type { ChatMessage } from '@/lib/types'
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 
+const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
+
 const TOOL_LABELS: Record<string, string> = {
   search_document: 'Searched the document',
   search_all_documents: 'Searched all documents',
@@ -147,6 +149,15 @@ export function AssistantMessage({
                 </button>
               )}
               <span className="ml-1.5 font-mono text-[11px]">{formatTime(message.timestamp)}</span>
+              {message.perf && (
+                <span
+                  className="ml-2 hidden font-mono text-[11px] text-muted-foreground/80 md:inline"
+                  title={`${message.perf.models.join(', ')}${message.perf.traced ? ' · traced in Langfuse' : ''}`}
+                >
+                  · {secs(message.perf.total_ms)} total · retrieval {secs(message.perf.retrieval_ms)} · LLM {secs(message.perf.llm_ms)} ·{' '}
+                  {(message.perf.tokens_in + message.perf.tokens_out).toLocaleString()} tokens · {message.perf.llm_calls} call{message.perf.llm_calls === 1 ? '' : 's'}
+                </span>
+              )}
             </div>
           )}
         </div>
