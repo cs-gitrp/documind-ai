@@ -10,6 +10,7 @@ import { QuestionExplorer } from '@/components/benchmarks/question-explorer'
 import { SignificanceChart } from '@/components/benchmarks/significance-chart'
 import { SensitivityCard } from '@/components/benchmarks/sensitivity-card'
 import { AnswerQuality } from '@/components/benchmarks/answer-quality'
+import { AgentVsRag } from '@/components/benchmarks/agent-vs-rag'
 import { CONFIG_META, fmt2, fmtMs, getBenchmark, signed, type Benchmark } from '@/lib/benchmark'
 import { useReveal } from '@/lib/motion'
 
@@ -57,6 +58,7 @@ export default function BenchmarksPage() {
   const c = data?.configs
   const prod = data && c ? c[data.production_config] : null
   const hyb = c?.hybrid
+  const mh = data?.answers_compare?.by_type.find((t) => t.type === 'multi_hop')
   const bug = c?.hyde_rerank_hyde
   const dense = c?.dense
   const bm25 = c?.bm25
@@ -144,7 +146,11 @@ export default function BenchmarksPage() {
                 n="04"
                 title="Multi-hop questions are the weak spot"
                 body={<>When the answer needs two passages, reranking favours the single best one. Multi-hop recall drops from {fmt2(hyb.by_type.multi_hop?.['recall@5'] ?? 0)} to {fmt2(prod.by_type.multi_hop?.['recall@5'] ?? 0)}.</>}
-                action="Next: an agent that splits multi-part questions and retrieves for each part."
+                action={
+                  mh
+                    ? `Built: the agent splits multi-part questions and retrieves for each part. Multi-hop answers went from ${Math.round(mh.rag * 100)}% to ${Math.round(mh.agent * 100)}% correct${mh.significant ? '' : ' (within noise)'}.`
+                    : 'Next: an agent that splits multi-part questions and retrieves for each part.'
+                }
               />
             </ol>
           </section>
@@ -152,6 +158,7 @@ export default function BenchmarksPage() {
           <AblationChart data={data} />
           <SignificanceChart data={data} />
           <AnswerQuality data={data} />
+          <AgentVsRag data={data} />
           <TradeoffScatter data={data} />
           <SensitivityCard data={data} />
           <TypeHeatmap data={data} />

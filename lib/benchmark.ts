@@ -99,6 +99,28 @@ export interface Benchmark {
   comparisons?: Comparison[]
   sweep?: { n_questions: number; chunk_size: SweepRow[]; rerank_pool: SweepRow[] }
   answers?: AnswerReport
+  answers_compare?: AnswerCompare
+}
+
+/** Agent vs single-pass RAG, paired per question (evals/benchmark/compare_answers.py). */
+export interface PairedDelta {
+  n: number
+  rag: number
+  agent: number
+  delta: number
+  lo: number
+  hi: number
+  significant: boolean
+}
+
+export interface AnswerCompare {
+  pipeline: string
+  judge: string[]
+  n_questions: number
+  metrics: (PairedDelta & { metric: string; label: string })[]
+  by_type: (PairedDelta & { type: string })[]
+  correctness_changes: { agent_better: string[]; agent_worse: string[] }
+  unanswerable: { n: number; rag_abstained: number; agent_abstained: number }
 }
 
 /** Pipeline order: each row adds one stage to the one above (HyDE variants last). */
