@@ -41,12 +41,14 @@ export function LibraryView({ documents, loading }: { documents: DocumentItem[];
       if (filter === 'failed') return d.status === 'failed' || d.status === 'error'
       return d.status === filter
     })
+    // Your own documents always come before the shared samples; the chosen sort applies within each group.
     return [...list].sort((a, b) =>
-      sort === 'name'
+      Number(a.demo) - Number(b.demo) ||
+      (sort === 'name'
         ? a.filename.localeCompare(b.filename)
         : sort === 'size'
           ? b.sizeBytes - a.sizeBytes
-          : b.uploadedAt.getTime() - a.uploadedAt.getTime(),
+          : b.uploadedAt.getTime() - a.uploadedAt.getTime()),
     )
   }, [documents, q, filter, sort])
 

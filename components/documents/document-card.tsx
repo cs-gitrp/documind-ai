@@ -15,6 +15,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
+/** Marks a shared sample document (read-only, available to every visitor). */
+export function SampleBadge() {
+  return (
+    <span
+      className="inline-flex items-center rounded-[4px] border border-border bg-surface px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+      title="Sample document, available to every visitor. It can't be renamed or deleted."
+    >
+      Sample
+    </span>
+  )
+}
+
 export interface DocumentHandlers {
   onOpenDetails: (d: DocumentItem) => void
   onRename: (d: DocumentItem) => void
@@ -44,13 +56,17 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc.id), '_blank', 'noopener')}>
           <Download className="size-4" /> Download
         </DropdownMenuItem>
-        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => onRename(doc)}>
-          <Pencil className="size-4" /> Rename
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={() => onDelete(doc)}>
-          <Trash2 className="size-4" /> Delete
-        </DropdownMenuItem>
+        {!doc.demo && (
+          <>
+            <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => onRename(doc)}>
+              <Pencil className="size-4" /> Rename
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={() => onDelete(doc)}>
+              <Trash2 className="size-4" /> Delete
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -88,7 +104,7 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
             {doc.filename}
           </h3>
           <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-            <StatusPill status={doc.status} />
+            {doc.demo ? <SampleBadge /> : <StatusPill status={doc.status} />}
             <span className="text-border">/</span>
             <span className="tabular-nums">{ready ? `${plural(doc.pages, 'page')} · ${formatBytes(doc.sizeBytes)}` : formatBytes(doc.sizeBytes)}</span>
           </p>
@@ -124,7 +140,7 @@ export function DocumentRow({ doc, ...handlers }: DocumentHandlers & { doc: Docu
         </p>
       </div>
       <span className="hidden sm:block">
-        <StatusPill status={doc.status} />
+        {doc.demo ? <SampleBadge /> : <StatusPill status={doc.status} />}
       </span>
       <span className="hidden text-xs tabular-nums text-muted-foreground sm:block">
         {ready ? `${doc.pages}p · ${doc.chunks}c` : '·'}

@@ -132,7 +132,7 @@ export function DocumentSheet({
             {[
               { icon: ExternalLink, label: 'Open original', run: () => window.open(getDownloadUrl(doc.id, true), '_blank', 'noopener') },
               { icon: Download, label: 'Download', run: () => window.open(getDownloadUrl(doc.id), '_blank', 'noopener') },
-              { icon: Pencil, label: 'Rename', run: () => onRename(doc) },
+              ...(doc.demo ? [] : [{ icon: Pencil, label: 'Rename', run: () => onRename(doc) }]),
               {
                 icon: Copy,
                 label: 'Copy document ID',
@@ -147,12 +147,14 @@ export function DocumentSheet({
                 <a.icon className="size-4 text-muted-foreground" /> {a.label}
               </button>
             ))}
+            {!doc.demo && (
             <button
               onClick={() => onDelete(doc)}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
             >
               <Trash2 className="size-4" /> Delete document
             </button>
+            )}
           </section>
 
           <p className="font-mono text-[10px] text-muted-foreground/70">{doc.id}</p>

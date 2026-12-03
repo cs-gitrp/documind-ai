@@ -10,6 +10,8 @@ export interface DocumentItem {
   pages: number
   chunks: number
   summary: string
+  /** Shared sample document: visible to everyone, read-only. */
+  demo: boolean
 }
 
 /** A retrieved passage the answer was grounded on. */

@@ -164,7 +164,7 @@ export function UploadDropzone({
               </>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">PDF, DOCX or TXT · up to {formatBytes(MAX_BYTES)} each · multiple files welcome</p>
+          <p className="text-xs text-muted-foreground">PDF, DOCX or TXT · up to {formatBytes(MAX_BYTES)} each · multiple files welcome · uploads are deleted after 7 days</p>
         </div>
         <input
           ref={inputRef}
