@@ -69,6 +69,7 @@ export function toDocument(d: any): DocumentItem {
     pages: d.page_count ?? 0,
     chunks: d.chunk_count ?? 0,
     summary: d.summary ?? '',
+    demo: !!d.demo,
   }
 }
 
@@ -233,11 +234,16 @@ export async function getEvalSummary(docId: string): Promise<EvalSummary | null>
   }
 }
 
-export async function checkHealth(): Promise<boolean> {
+export async function checkHealth(timeoutMs = 8000): Promise<boolean> {
+  // A sleeping free-tier backend can hold the connection open while it boots; don't wait forever.
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const res = await fetch(`${API_BASE}/health`, { cache: 'no-store' })
+    const res = await fetch(`${API_BASE}/health`, { cache: 'no-store', signal: ctrl.signal })
     return res.ok
   } catch {
     return false
+  } finally {
+    clearTimeout(timer)
   }
 }

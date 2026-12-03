@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { AppWindow, ExternalLink, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, Sun, X } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import { useWorkspace } from '@/lib/workspace'
+import { useWorkspace, type ServerState } from '@/lib/workspace'
 import { useTheme, type Theme } from '@/lib/theme'
 import { GithubIcon, Kbd, LogoMark, Wordmark } from '@/components/shared/brand'
 import { NAV_ITEMS, isActive } from './nav'
@@ -19,6 +19,13 @@ interface SidebarProps {
   onOpenSearch: () => void
 }
 
+const SERVER_LABEL: Record<ServerState, string> = {
+  ready: 'Connected to server',
+  waking: 'Waking up the server…',
+  connecting: 'Connecting…',
+  down: 'Server unreachable',
+}
+
 const THEMES: { id: Theme; icon: typeof Sun; label: string }[] = [
   { id: 'light', icon: Sun, label: 'Light' },
   { id: 'dark', icon: Moon, label: 'Dark' },
@@ -28,7 +35,7 @@ const THEMES: { id: Theme; icon: typeof Sun; label: string }[] = [
 export function Sidebar({ mobileOpen, collapsed, onToggleCollapsed, onCloseMobile, onOpenSearch }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const { sessions, storage, online, documents } = useWorkspace()
+  const { sessions, storage, serverState, documents } = useWorkspace()
   const { theme, setTheme } = useTheme()
   const rail = collapsed && !mobileOpen
   const recent = sessions.slice(0, 8)
@@ -203,10 +210,18 @@ export function Sidebar({ mobileOpen, collapsed, onToggleCollapsed, onCloseMobil
 
           <span
             className={cn('flex size-8 items-center justify-center', !rail && 'ml-auto')}
-            title={online === false ? 'Server unreachable' : online ? 'Connected to server' : 'Connecting…'}
-            aria-label={online === false ? 'Server unreachable' : 'Connected'}
+            title={SERVER_LABEL[serverState]}
+            aria-label={SERVER_LABEL[serverState]}
           >
-            <span className={cn('size-1.5 rounded-full', online === false ? 'bg-destructive' : online ? 'bg-success' : 'bg-muted-foreground/40')} />
+            <span
+              className={cn(
+                'size-1.5 rounded-full',
+                serverState === 'ready' && 'bg-success',
+                serverState === 'down' && 'bg-destructive',
+                serverState === 'waking' && 'animate-pulse bg-brand',
+                serverState === 'connecting' && 'bg-muted-foreground/40',
+              )}
+            />
           </span>
           <SourceMenu side={rail ? 'right' : 'top'} />
           <button

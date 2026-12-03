@@ -9,6 +9,7 @@ import { ConfirmProvider } from '@/components/shared/confirm'
 import { Sidebar } from './sidebar'
 import { MobileBar } from './topbar'
 import { CommandPalette } from './command-palette'
+import { ServerWakeCard } from './server-status'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -102,6 +103,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileBar onMenuClick={() => setMobileOpen(true)} onSearchClick={() => setPaletteOpen(true)} />
         <main id="main" className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
+          <ServerWakeCard />
           <div key={pathname} className="page-enter h-full">
             {children}
           </div>
