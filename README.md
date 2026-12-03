@@ -161,7 +161,7 @@ The streaming chat response is consumed as a `ReadableStream` — tokens are app
 
 ## Notes
 
-- The backend is hosted on Render, with a migration to GCP planned (see the backend repo).
+- The backend runs free on a Hugging Face Space ([cs-hug-documind.hf.space](https://cs-hug-documind.hf.space)), deployed automatically from the backend repo; see its README for how.
 - Retrieval quality comes from the backend's 54-question ablation benchmark (production pipeline: Hit@1 0.88, Hit@5 0.98, MRR 0.92). The Benchmarks page reads it live from `GET /api/eval/benchmark`.
 - This project was built to understand the full lifecycle of a production-style RAG system: ingestion, hybrid retrieval, reranking, agentic tool use, evaluation and CI.
 
