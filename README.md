@@ -1,11 +1,60 @@
-# DocuMind AI — Frontend
+<div align="center">
 
-The frontend for **DocuMind AI**, a production-grade Retrieval-Augmented Generation (RAG) platform that turns your documents into a searchable, conversational knowledge base.
+# DocuMind
 
-This repo is the Next.js client — upload, chat, agent mode, history, and settings UI — that talks to the [DocuMind AI backend](https://github.com/cs-gitrp/documind-backend).
+**Ask your documents anything. Every answer cites its source, and every claim is checked.**
 
-**Live demo:** [documind-ai-ashy-ten.vercel.app](https://documind-ai-ashy-ten.vercel.app)
-**Backend repo:** [github.com/cs-gitrp/documind-backend](https://github.com/cs-gitrp/documind-backend)
+[![Live app](https://img.shields.io/badge/live_app-documind-1d1c1a?style=flat-square)](https://documind-ai-ashy-ten.vercel.app) [![API](https://img.shields.io/badge/API-Hugging_Face_Space-f5d76e?style=flat-square)](https://cs-hug-documind.hf.space/docs) [![CI](https://github.com/cs-gitrp/documind-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/cs-gitrp/documind-backend/actions/workflows/ci.yml) [![Case study](https://img.shields.io/badge/read-the_case_study-e2552b?style=flat-square)](https://github.com/cs-gitrp/documind-backend/blob/main/docs/CASE_STUDY.md)
+
+<img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/demo.gif" alt="DocuMind demo: a cited answer with evidence, then the agent answering a two-part question and verifying each claim" width="900">
+
+</div>
+
+This is the **web app** (Next.js): chat with streamed, cited answers, a live agent trace, an evidence rail, the
+benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
+[documind-backend](https://github.com/cs-gitrp/documind-backend).
+**[Read the case study →](https://github.com/cs-gitrp/documind-backend/blob/main/docs/CASE_STUDY.md)**
+
+## Highlights
+
+- **Measured, not guessed.** A public 54-question benchmark with paired-bootstrap 95% confidence intervals on
+  every comparison. Production retrieval: **Hit@1 0.88 · Hit@5 0.98 · MRR 0.92**. The ablation found a real bug
+  (reranking on the HyDE draft cost −0.23 Hit@1) and corrected an overclaim (hybrid vs BM25 is within noise).
+- **Answers that are checked, not just generated.** Claim-level judging where every accepted claim must quote its
+  passage word for word: **88% correct, 93% of claims grounded, 6/6 unanswerable questions declined.**
+- **An agent that earns its cost where it matters.** LangGraph plan → retrieve → grade → rewrite → answer →
+  verify. Multi-hop correctness **67% → 100%** (+33 pts, 95% CI +8..+67); elsewhere within noise, so RAG stays
+  the default.
+- **Prompt-injection defense, red-teamed.** Detection, fenced prompts and an output guard cut attack success
+  **38% → 17%** with no loss in answer quality; residual attacks are reported, not hidden.
+- **MCP server.** Your library inside Claude, Cursor or VS Code: search, ask, and `verify_answer` to fact-check
+  any model's draft. Elicitation, progress, both protocol versions.
+- **Production on free tiers.** Langfuse tracing with quality scores, LLM failover across Groq, Gemini and
+  OpenRouter, data mirrored across restarts, daily fair-use limits, CI-gated deploys. Profiling cut retrieval
+  from **9.5 s to 0.9 s** (thread pools vs the container's real CPU quota) and memory by half (ONNX, no PyTorch).
+
+## See it
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/chat-rag.png" alt="Cited answer with the evidence rail: where each passage sits in the document"><br><sub>Cited answer with the evidence rail: where each passage sits in the document</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/chat-agent.png" alt="Agent mode: live plan and searches, then a claim-by-claim self-check with quotes"><br><sub>Agent mode: live plan and searches, then a claim-by-claim self-check with quotes</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/chat-guard.png" alt="Prompt-injection guard: a poisoned document's link disabled, the passage flagged"><br><sub>Prompt-injection guard: a poisoned document's link disabled, the passage flagged</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/settings-mcp.png" alt="Connect Claude, Cursor or VS Code over MCP with copy-ready setup"><br><sub>Connect Claude, Cursor or VS Code over MCP with copy-ready setup</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/bench-agent-vs-rag.png" alt="Agent vs RAG with 95% intervals: only the multi-hop gain is real"><br><sub>Agent vs RAG with 95% intervals: only the multi-hop gain is real</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/bench-significance.png" alt="Which pipeline steps survive a significance test"><br><sub>Which pipeline steps survive a significance test</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/library.png" alt="Library with shared sample documents, ready to try"><br><sub>Library with shared sample documents, ready to try</sub></td>
+    <td width="50%" valign="top"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/wake-up.png" alt="Free hosting sleeps when idle: the app explains the one-minute wake-up"><br><sub>Free hosting sleeps when idle: the app explains the one-minute wake-up</sub></td>
+  </tr>
+</table>
+
+<p align="center"><img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/home-light.png" alt="Home page" width="49%"> <img src="https://raw.githubusercontent.com/cs-gitrp/documind-backend/main/docs/media/home-dark.png" alt="Home page in dark mode" width="49%"></p>
 
 ---
 
