@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertCircle, Check, ChevronRight, Copy, RotateCcw, ShieldAlert, Square } from 'lucide-react'
+import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, ShieldAlert, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
@@ -31,6 +31,18 @@ function GuardNote({ guard }: { guard: GuardNotice }) {
       </span>
     </p>
   )
+}
+
+/** The backend labels opinion sections with this line (services/conversation.py REASONING_HEADING). */
+const REASONING_HEADING = 'My reasoning (not stated in the document)'
+
+/** Split an answer into its cited facts and the labelled reasoning section, if any. */
+export function splitReasoning(content: string): [string, string] {
+  const i = content.indexOf(REASONING_HEADING)
+  if (i < 0) return [content, '']
+  const lineStart = content.lastIndexOf('\n', i) + 1
+  const lineEnd = content.indexOf('\n', i)
+  return [content.slice(0, lineStart).trimEnd(), lineEnd < 0 ? '' : content.slice(lineEnd + 1).trim()]
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -120,7 +132,23 @@ export function AssistantMessage({
               '[&_.prose-answer>*:last-child]:after:ml-0.5 [&_.prose-answer>*:last-child]:after:inline-block [&_.prose-answer>*:last-child]:after:h-[1.05em] [&_.prose-answer>*:last-child]:after:w-[2px] [&_.prose-answer>*:last-child]:after:translate-y-[3px] [&_.prose-answer>*:last-child]:after:bg-brand [&_.prose-answer>*:last-child]:after:animate-caret [&_.prose-answer>*:last-child]:after:content-[""]',
           )}
         >
-          <Markdown content={message.content} sources={sources} onCite={onCite} citeCount={sources.length || (streaming ? 10 : 0)} />
+          {(() => {
+            const [facts, reasoning] = splitReasoning(message.content)
+            const cites = sources.length || (streaming ? 10 : 0)
+            return (
+              <>
+                {facts && <Markdown content={facts} sources={sources} onCite={onCite} citeCount={cites} />}
+                {facts !== message.content && (
+                  <div className="mt-4 rounded-lg border border-dashed border-border bg-surface/60 px-4 py-3">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Lightbulb className="size-3.5" /> DocuMind’s reasoning · not stated in the document
+                    </p>
+                    {reasoning && <Markdown content={reasoning} sources={sources} onCite={onCite} citeCount={cites} />}
+                  </div>
+                )}
+              </>
+            )
+          })()}
         </div>
       )}
 
