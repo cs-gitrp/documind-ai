@@ -440,6 +440,7 @@ export default function ChatContent() {
         <EvidencePanel
           sources={evidenceSources}
           question={evidenceQuestion}
+          answer={evidenceMsg?.content ?? ''}
           focus={focus}
           totalChunks={doc?.chunks ?? 0}
           docId={docId}
@@ -461,7 +462,7 @@ export default function ChatContent() {
             {evidenceSources.length ? (
               <>
                 <SourceMap sources={evidenceSources.filter((s) => !s.docId || s.docId === docId)} totalChunks={doc?.chunks ?? 0} onPick={(n) => setFocus({ n, nonce: Date.now() })} />
-                <EvidenceList sources={evidenceSources} question={evidenceQuestion} focus={focus} />
+                <EvidenceList sources={evidenceSources} question={evidenceQuestion} answer={evidenceMsg?.content ?? ''} focus={focus} />
               </>
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">No passages yet. Ask a question first.</p>

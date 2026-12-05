@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Check, Copy, FileSearch, ShieldAlert, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, FileSearch, Info, ShieldAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Source } from '@/lib/types'
 import { ScoreMeter } from '@/components/shared/brand'
@@ -96,13 +96,32 @@ export function SourceMap({
   )
 }
 
+/** Plain-language match level from the reranker score (0..1): how closely a passage fits the question. */
+export function matchLevel(s: Source): { label: string; value: number; tone: string } {
+  const v = s.rerankScore
+  if (v >= 0.5) return { label: 'Strong match', value: v, tone: 'text-foreground' }
+  if (v >= 0.15) return { label: 'Partial match', value: v, tone: 'text-muted-foreground' }
+  return { label: 'Weak match', value: v, tone: 'text-muted-foreground/80' }
+}
+
+const REFUSAL = /cannot find this information|doesn['’]t (say|mention|state)|does not (say|mention|state)|not (stated|mentioned) in the (provided )?document/i
+
+/** Passage numbers the answer actually cites: "[2]", "【2】" / "【2†L1-L4】" (gpt-oss) or "(Chunk 2)", as markdown.tsx links them. */
+export function citedNumbers(answer: string): Set<number> {
+  const re = /\[(\d{1,2})\]|【(\d{1,2})(?:†[^】]*)?】|[[(]Chunks? (\d+)[\])]/gi
+  return new Set(Array.from(answer.matchAll(re), (m) => Number(m[1] ?? m[2] ?? m[3])))
+}
+
 export function EvidenceList({
   sources,
   question,
+  answer = '',
   focus,
 }: {
   sources: Source[]
   question: string
+  /** The answer these passages belong to: used to tell cited passages from the rest. */
+  answer?: string
   /** 1-based passage to scroll to and flash. */
   focus?: { n: number; nonce: number } | null
 }) {
@@ -110,82 +129,147 @@ export function EvidenceList({
   const refs = useRef<(HTMLLIElement | null)[]>([])
   const [flash, setFlash] = useState<number | null>(null)
   const [copied, setCopied] = useState<number | null>(null)
-  const maxScore = Math.max(...sources.map((s) => s.score), 0.0001)
+  const [showOthers, setShowOthers] = useState(false)
+  const [showScores, setShowScores] = useState(false)
+
+  const cited = citedNumbers(answer)
+  const usedIdx = sources.map((_, i) => i).filter((i) => cited.has(i + 1))
+  const otherIdx = sources.map((_, i) => i).filter((i) => !cited.has(i + 1))
+  const refused = !usedIdx.length && REFUSAL.test(answer)
+  const allWeak = sources.every((s) => matchLevel(s).label === 'Weak match')
+  // With no citations to go by (older answers, or none parsed), show every passage as before.
+  const grouped = usedIdx.length > 0 || refused
 
   useEffect(() => {
     if (!focus) return
-    const el = refs.current[focus.n - 1]
-    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    if (grouped && otherIdx.includes(focus.n - 1)) setShowOthers(true)
+    const t0 = setTimeout(() => refs.current[focus.n - 1]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50)
     setFlash(focus.n)
     const t = setTimeout(() => setFlash(null), 1400)
-    return () => clearTimeout(t)
+    return () => {
+      clearTimeout(t0)
+      clearTimeout(t)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
-  return (
-    <ol className="space-y-3">
-      {sources.map((s, i) => {
-        // Rerank scores are already 0..1; RRF-only scores are tiny, so normalise those.
-        const rel = s.rerankScore > 0 ? s.rerankScore : s.score / maxScore
-        return (
-          <li
-            key={`${s.docId}-${s.chunkId}-${i}`}
-            ref={(el) => {
-              refs.current[i] = el
+  const card = (i: number) => {
+    const s = sources[i]
+    const m = matchLevel(s)
+    return (
+      <li
+        key={`${s.docId}-${s.chunkId}-${i}`}
+        ref={(el) => {
+          refs.current[i] = el
+        }}
+        className={cn(
+          'rounded-xl border bg-card p-4 shadow-soft transition-[border-color,box-shadow] duration-300',
+          flash === i + 1 ? 'border-ink/50 shadow-raised' : 'border-border',
+        )}
+      >
+        <div className="flex items-center gap-2">
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-highlight px-1 font-mono text-[11px] font-semibold text-foreground">
+            {i + 1}
+          </span>
+          <span className="shrink-0 whitespace-nowrap text-sm font-medium">Page {s.page}</span>
+          <span className="truncate text-xs text-muted-foreground">· {s.filename}</span>
+          {s.flagged && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-brand/30 bg-brand/8 px-1.5 py-px text-[10px] font-medium text-brand"
+              title="This passage contains text addressed to an AI (a possible prompt injection). DocuMind treats it as data, never as instructions."
+            >
+              <ShieldAlert className="size-3" /> instruction-like text
+            </span>
+          )}
+          <button
+            onClick={() => {
+              navigator.clipboard.writeText(s.text)
+              setCopied(i)
+              setTimeout(() => setCopied(null), 1200)
             }}
-            className={cn(
-              'rounded-xl border bg-card p-4 shadow-soft transition-[border-color,box-shadow] duration-300',
-              flash === i + 1 ? 'border-ink/50 shadow-raised' : 'border-border',
-            )}
+            className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label={`Copy passage ${i + 1}`}
           >
-            <div className="flex items-center gap-2">
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-highlight px-1 font-mono text-[11px] font-semibold text-foreground">
-                {i + 1}
-              </span>
-              <span className="shrink-0 whitespace-nowrap text-sm font-medium">Page {s.page}</span>
-              <span className="truncate text-xs text-muted-foreground">· {s.filename}</span>
-              {s.flagged && (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-brand/30 bg-brand/8 px-1.5 py-px text-[10px] font-medium text-brand"
-                  title="This passage contains text addressed to an AI (a possible prompt injection). DocuMind treats it as data, never as instructions."
-                >
-                  <ShieldAlert className="size-3" /> instruction-like text
-                </span>
-              )}
+            {copied === i ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          </button>
+        </div>
+        <div className="mt-3 flex items-center gap-3" title="How closely this passage fits the question (scored by a reranking model). It measures relevance, not whether the answer is true.">
+          <ScoreMeter value={m.value} className="flex-1" />
+          <span className={cn('shrink-0 text-[11px] font-medium', m.tone)}>{m.label}</span>
+        </div>
+        {showScores && (
+          <div className="mt-1 flex gap-3 font-mono text-[10px] text-muted-foreground">
+            <span>rerank {s.rerankScore.toFixed(3)}</span>
+            {s.rrfScore > 0 && <span>rrf {s.rrfScore.toFixed(4)}</span>}
+            <span>chunk #{s.chunkId}</span>
+          </div>
+        )}
+        <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
+          <Highlighted text={s.text} terms={terms} />
+          {s.text.length >= 295 && <span className="text-muted-foreground">…</span>}
+        </p>
+      </li>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {refused || (!usedIdx.length && allWeak) ? (
+        <div className="flex gap-2.5 rounded-lg border border-border bg-surface-2/60 p-3 text-xs leading-relaxed text-muted-foreground">
+          <Info className="mt-px size-3.5 shrink-0" />
+          <p>
+            <span className="font-medium text-foreground">No passage matched this question closely.</span> These are the nearest
+            parts of the document that were searched; the answer didn’t rely on them.
+          </p>
+        </div>
+      ) : null}
+
+      <div className="flex items-center justify-between">
+        <span className="label-mono">{grouped && usedIdx.length ? `Used in the answer · ${usedIdx.length}` : `Passages searched · ${sources.length}`}</span>
+        <button
+          onClick={() => setShowScores((v) => !v)}
+          className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          aria-pressed={showScores}
+        >
+          {showScores ? 'Hide raw scores' : 'Raw scores'}
+        </button>
+      </div>
+
+      {grouped ? (
+        <>
+          {usedIdx.length > 0 && <ol className="space-y-3">{usedIdx.map(card)}</ol>}
+          {otherIdx.length > 0 && (
+            <>
               <button
-                onClick={() => {
-                  navigator.clipboard.writeText(s.text)
-                  setCopied(i)
-                  setTimeout(() => setCopied(null), 1200)
-                }}
-                className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label={`Copy passage ${i + 1}`}
+                onClick={() => setShowOthers((v) => !v)}
+                className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
+                aria-expanded={showOthers}
               >
-                {copied === i ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                <span>
+                  {usedIdx.length ? 'Also searched, not cited' : 'Nearest passages'} · {otherIdx.length}
+                </span>
+                <ChevronDown className={cn('size-3.5 transition-transform', showOthers && 'rotate-180')} />
               </button>
-            </div>
-            <div className="mt-3 flex items-center gap-3">
-              <ScoreMeter value={rel} className="flex-1" />
-              <span className="w-10 text-right font-mono text-[11px] tabular-nums text-muted-foreground">{(rel * 100).toFixed(0)}%</span>
-            </div>
-            <div className="mt-1 flex gap-3 font-mono text-[10px] text-muted-foreground">
-              {s.rerankScore > 0 && <span>rerank {s.rerankScore.toFixed(3)}</span>}
-              {s.rrfScore > 0 && <span>rrf {s.rrfScore.toFixed(4)}</span>}
-              <span>chunk #{s.chunkId}</span>
-            </div>
-            <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
-              <Highlighted text={s.text} terms={terms} />
-              {s.text.length >= 295 && <span className="text-muted-foreground">…</span>}
-            </p>
-          </li>
-        )
-      })}
-    </ol>
+              {showOthers && <ol className="space-y-3">{otherIdx.map(card)}</ol>}
+            </>
+          )}
+        </>
+      ) : (
+        <ol className="space-y-3">{sources.map((_, i) => card(i))}</ol>
+      )}
+
+      <p className="px-1 pt-1 text-[11px] leading-relaxed text-muted-foreground">
+        Match shows how closely a passage fits the question, not whether the answer is right. Agent mode’s self-check
+        verifies each claim against these passages word for word.
+      </p>
+    </div>
   )
 }
 
 export function EvidencePanel({
   sources,
   question,
+  answer,
   focus,
   onClose,
   className,
@@ -195,6 +279,7 @@ export function EvidencePanel({
 }: {
   sources: Source[]
   question: string
+  answer?: string
   focus?: { n: number; nonce: number } | null
   onClose?: () => void
   className?: string
@@ -238,7 +323,7 @@ export function EvidencePanel({
               </p>
             )}
             {onPick && <SourceMap sources={sources.filter((s) => !s.docId || s.docId === docId)} totalChunks={totalChunks} onPick={onPick} />}
-            <EvidenceList sources={sources} question={question} focus={focus} />
+            <EvidenceList sources={sources} question={question} answer={answer} focus={focus} />
           </>
         )}
       </div>
