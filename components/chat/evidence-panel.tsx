@@ -97,11 +97,21 @@ export function SourceMap({
 }
 
 /** Plain-language match level from the reranker score (0..1): how closely a passage fits the question. */
-export function matchLevel(s: Source): { label: string; value: number; tone: string } {
+export function matchLevel(s: Source): { label: string; value: number; tone: string; dot: string } {
   const v = s.rerankScore
-  if (v >= 0.5) return { label: 'Strong match', value: v, tone: 'text-foreground' }
-  if (v >= 0.15) return { label: 'Partial match', value: v, tone: 'text-muted-foreground' }
-  return { label: 'Weak match', value: v, tone: 'text-muted-foreground/80' }
+  if (v >= 0.5) return { label: 'Strong match', value: v, tone: 'border-evidence/40 bg-evidence/10 text-foreground', dot: 'bg-evidence' }
+  if (v >= 0.15) return { label: 'Partial match', value: v, tone: 'border-border bg-surface-2 text-foreground/80', dot: 'bg-evidence/60' }
+  return { label: 'Weak match', value: v, tone: 'border-border bg-transparent text-muted-foreground', dot: 'bg-muted-foreground/40' }
+}
+
+/** One labelled number in a passage's retrieval strip. */
+function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <span className="inline-flex items-baseline gap-1" title={hint}>
+      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">{label}</span>
+      <span className="tabular-nums text-foreground/75">{value}</span>
+    </span>
+  )
 }
 
 const REFUSAL = /cannot find this information|doesn['’]t (say|mention|state)|does not (say|mention|state)|not (stated|mentioned) in the (provided )?document/i
@@ -130,7 +140,6 @@ export function EvidenceList({
   const [flash, setFlash] = useState<number | null>(null)
   const [copied, setCopied] = useState<number | null>(null)
   const [showOthers, setShowOthers] = useState(false)
-  const [showScores, setShowScores] = useState(false)
 
   const cited = citedNumbers(answer)
   const usedIdx = sources.map((_, i) => i).filter((i) => cited.has(i + 1))
@@ -193,17 +202,27 @@ export function EvidenceList({
             {copied === i ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           </button>
         </div>
-        <div className="mt-3 flex items-center gap-3" title="How closely this passage fits the question (scored by a reranking model). It measures relevance, not whether the answer is true.">
+        <div className="mt-3 flex items-center gap-3">
           <ScoreMeter value={m.value} className="flex-1" />
-          <span className={cn('shrink-0 text-[11px] font-medium', m.tone)}>{m.label}</span>
+          <span
+            className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-medium', m.tone)}
+            title="From the rerank score: 0.50 and up is strong, 0.15 and up is partial. It measures relevance, not whether the answer is true."
+          >
+            <span className={cn('size-1.5 rounded-full', m.dot)} />
+            {m.label}
+          </span>
         </div>
-        {showScores && (
-          <div className="mt-1 flex gap-3 font-mono text-[10px] text-muted-foreground">
-            <span>rerank {s.rerankScore.toFixed(3)}</span>
-            {s.rrfScore > 0 && <span>rrf {s.rrfScore.toFixed(4)}</span>}
-            <span>chunk #{s.chunkId}</span>
-          </div>
-        )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-surface-2/60 px-2 py-1 font-mono text-[10.5px]">
+          <Stat label="rerank" value={s.rerankScore.toFixed(3)} hint="Cross-encoder relevance to the question, 0 to 1. The match label comes from this." />
+          {s.rrfScore > 0 && (
+            <>
+              <span className="text-border">│</span>
+              <Stat label="rrf" value={s.rrfScore.toFixed(4)} hint="Reciprocal rank fusion of keyword (BM25) and vector search: how high it ranked before reranking." />
+            </>
+          )}
+          <span className="text-border">│</span>
+          <Stat label="chunk" value={`#${s.chunkId}`} hint="Passage number in reading order (where it sits in the document)." />
+        </div>
         <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
           <Highlighted text={s.text} terms={terms} />
           {s.text.length >= 295 && <span className="text-muted-foreground">…</span>}
@@ -226,13 +245,9 @@ export function EvidenceList({
 
       <div className="flex items-center justify-between">
         <span className="label-mono">{grouped && usedIdx.length ? `Used in the answer · ${usedIdx.length}` : `Passages searched · ${sources.length}`}</span>
-        <button
-          onClick={() => setShowScores((v) => !v)}
-          className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-          aria-pressed={showScores}
-        >
-          {showScores ? 'Hide raw scores' : 'Raw scores'}
-        </button>
+        <span className="font-mono text-[10px] text-muted-foreground" title="Hybrid search (BM25 + vectors, fused with RRF), then a cross-encoder rerank">
+          hybrid → rerank
+        </span>
       </div>
 
       {grouped ? (
@@ -259,8 +274,9 @@ export function EvidenceList({
       )}
 
       <p className="px-1 pt-1 text-[11px] leading-relaxed text-muted-foreground">
-        Match shows how closely a passage fits the question, not whether the answer is right. Agent mode’s self-check
-        verifies each claim against these passages word for word.
+        <span className="font-mono">rerank</span> is the cross-encoder score the match label comes from (0.50+ strong, 0.15+
+        partial); <span className="font-mono">rrf</span> is the hybrid-search fusion score before reranking. Both measure
+        relevance, not truth: Agent mode’s self-check verifies each claim against these passages.
       </p>
     </div>
   )
