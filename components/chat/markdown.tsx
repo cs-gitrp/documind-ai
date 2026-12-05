@@ -4,6 +4,7 @@ import { memo } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Source } from '@/lib/types'
+import { matchLevel } from './evidence-panel'
 
 /**
  * Turn inline citations into links the renderer can style:
@@ -40,7 +41,10 @@ function CitationChip({ n, source, onClick }: { n: number; source?: Source; onCl
             <span className="label-mono !text-foreground">
               [{n}] · page {source.page}
             </span>
-            <span className="font-mono text-[11px] text-muted-foreground">{(source.score * 100).toFixed(0)}% match</span>
+            {/* Same plain-language label + raw score as the evidence panel (a bare "0% match" confused readers). */}
+            <span className="font-mono text-[11px] text-muted-foreground">
+              {matchLevel(source).label} · rerank {source.rerankScore.toFixed(2)}
+            </span>
           </span>
           <span className="line-clamp-4 border-l-2 border-evidence pl-2 text-muted-foreground">{source.text}</span>
         </span>
