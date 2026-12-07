@@ -3,6 +3,9 @@ import type {
   ChatMode,
   DocumentItem,
   EvalSummary,
+  FeatureInfo,
+  FeedbackReason,
+  QualityReport,
   RagSettings,
   SessionItem,
   Source,
@@ -188,6 +191,33 @@ export async function getChatSession(id: string): Promise<any[] | null> {
 
 export function deleteChatSession(id: string) {
   return request<{ success: boolean }>(`/api/chat/sessions/${id}`, { method: 'DELETE' })
+}
+
+// ── Feedback & quality ─────────────────────────────────
+
+export function sendFeedback(messageId: string, rating: 1 | -1, reason?: FeedbackReason | null, comment?: string) {
+  return request<{ message_id: string; rating: 1 | -1; reason: FeedbackReason | null }>('/api/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message_id: messageId, rating, reason: reason ?? null, comment: comment?.trim() || null }),
+  })
+}
+
+export function removeFeedback(messageId: string) {
+  return request<{ success: boolean }>(`/api/feedback/${messageId}`, { method: 'DELETE' })
+}
+
+export function getQuality(days = 30) {
+  return request<QualityReport>(`/api/quality?days=${days}`)
+}
+
+/** What the backend can serve. Older backends have no /api/features: treat everything new as off. */
+export async function getFeatures(): Promise<FeatureInfo | null> {
+  try {
+    return await request<FeatureInfo>('/api/features')
+  } catch {
+    return null
+  }
 }
 
 // ── Settings & storage ─────────────────────────────────

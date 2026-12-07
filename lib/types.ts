@@ -65,6 +65,8 @@ export interface TraceSummary {
   tokens_out: number
   models: string[]
   traced: boolean
+  /** id of the saved answer (newer backends), used for feedback */
+  message_id?: string
 }
 
 export interface GuardNotice {
@@ -92,6 +94,43 @@ export interface ChatMessage {
   guard?: GuardNotice
   status?: 'streaming' | 'done' | 'error' | 'stopped'
   mode?: ChatMode
+  /** The answer's id on the server (needed to rate it). */
+  serverId?: string
+  /** This browser's rating of the answer. */
+  feedback?: Feedback | null
+}
+
+export type FeedbackReason = 'wrong' | 'not_cited' | 'incomplete' | 'other'
+
+export interface Feedback {
+  rating: 1 | -1
+  reason?: FeedbackReason | null
+}
+
+export interface QualityReport {
+  days: number
+  total: number
+  up: number
+  down: number
+  satisfaction: number | null
+  reasons: Record<FeedbackReason | 'unspecified', number>
+  by_mode: Record<string, { up: number; down: number }>
+  daily: { day: string; up: number; down: number }[]
+  my_thumbs_down: {
+    message_id: string
+    session_id: string
+    question: string
+    answer: string
+    reason: FeedbackReason | null
+    comment: string | null
+    mode: string | null
+  }[]
+}
+
+export interface FeatureInfo {
+  features: Record<string, boolean>
+  quota: Record<string, { used: number; budget: number | null; left_pct: number | null }>
+  gpu: { zerogpu: boolean; enabled: boolean }
 }
 
 export interface SessionItem {

@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, ShieldAlert, Square } from 'lucide-react'
+import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, ShieldAlert, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
-import type { ChatMessage, GuardNotice } from '@/lib/types'
+import { removeFeedback, sendFeedback } from '@/lib/api'
+import { useFeature } from '@/lib/features'
+import type { ChatMessage, Feedback, FeedbackReason, GuardNotice } from '@/lib/types'
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 
@@ -43,6 +45,92 @@ export function splitReasoning(content: string): [string, string] {
   const lineStart = content.lastIndexOf('\n', i) + 1
   const lineEnd = content.indexOf('\n', i)
   return [content.slice(0, lineStart).trimEnd(), lineEnd < 0 ? '' : content.slice(lineEnd + 1).trim()]
+}
+
+const REASONS: { id: FeedbackReason; label: string }[] = [
+  { id: 'wrong', label: 'Wrong' },
+  { id: 'not_cited', label: 'Not backed by a source' },
+  { id: 'incomplete', label: 'Incomplete' },
+  { id: 'other', label: 'Something else' },
+]
+
+/** Optional detail after a thumbs-down: why, plus a short note. The vote itself is already saved. */
+function FeedbackDetails({
+  message,
+  onDone,
+  onSaved,
+}: {
+  message: ChatMessage
+  onDone: () => void
+  onSaved: (fb: Feedback) => void
+}) {
+  const [reason, setReason] = useState<FeedbackReason | null>(message.feedback?.reason ?? null)
+  const [comment, setComment] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const submit = async () => {
+    if (!message.serverId) return
+    setSaving(true)
+    try {
+      await sendFeedback(message.serverId, -1, reason, comment)
+      onSaved({ rating: -1, reason })
+      toast.success('Thanks, that helps improve DocuMind')
+      onDone()
+    } catch {
+      toast.error('Could not save your feedback')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-card p-3 shadow-soft animate-in fade-in-0 slide-in-from-top-1 duration-200">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium">What went wrong?</p>
+        <button onClick={onDone} className="rounded p-0.5 text-muted-foreground hover:text-foreground" aria-label="Close">
+          <X className="size-3.5" />
+        </button>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Reason">
+        {REASONS.map((r) => (
+          <button
+            key={r.id}
+            role="radio"
+            aria-checked={reason === r.id}
+            onClick={() => setReason(reason === r.id ? null : r.id)}
+            className={cn(
+              'rounded-full border px-2.5 py-1 text-xs transition-colors',
+              reason === r.id ? 'border-ink/40 bg-surface-2 text-foreground' : 'border-border text-muted-foreground hover:border-ink/25 hover:text-foreground',
+            )}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={comment}
+        onChange={(e) => setComment(e.target.value.slice(0, 500))}
+        placeholder="Optional: what should it have said?"
+        rows={2}
+        className="mt-2 w-full resize-none rounded-md border border-border bg-background px-2.5 py-1.5 text-xs outline-none placeholder:text-muted-foreground focus:border-ink/30"
+      />
+      <div className="mt-2 flex items-center justify-between">
+        <span className="text-[11px] text-muted-foreground">Your note is deleted with the chat after 7 days.</span>
+        <div className="flex gap-1.5">
+          <button onClick={onDone} className="rounded-md px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground">
+            Skip
+          </button>
+          <button
+            onClick={submit}
+            disabled={saving || (!reason && !comment.trim())}
+            className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-opacity disabled:opacity-40"
+          >
+            Send
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -87,6 +175,7 @@ export function AssistantMessage({
   onShowSources,
   onCite,
   onRegenerate,
+  onFeedback,
   isLast,
 }: {
   message: ChatMessage
@@ -94,9 +183,41 @@ export function AssistantMessage({
   onShowSources: () => void
   onCite: (n: number) => void
   onRegenerate?: () => void
+  /** Update this answer's rating in the conversation state. */
+  onFeedback?: (fb: Feedback | null) => void
   isLast: boolean
 }) {
   const [copied, setCopied] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const feedbackOn = useFeature('feedback')
+  const canRate = feedbackOn && !!message.serverId && !!onFeedback && message.status === 'done'
+  const rating = message.feedback?.rating
+
+  // Optimistic: the icon flips at once; on failure it flips back.
+  const vote = async (value: 1 | -1) => {
+    if (!message.serverId || !onFeedback) return
+    const before = message.feedback ?? null
+    if (rating === value) {
+      onFeedback(null)
+      setAsking(false)
+      try {
+        await removeFeedback(message.serverId)
+      } catch {
+        onFeedback(before)
+        toast.error('Could not remove your feedback')
+      }
+      return
+    }
+    onFeedback({ rating: value, reason: null })
+    setAsking(value === -1)
+    try {
+      await sendFeedback(message.serverId, value)
+    } catch {
+      onFeedback(before)
+      setAsking(false)
+      toast.error('Could not save your feedback')
+    }
+  }
   const streaming = message.status === 'streaming'
   const sources = message.sources || []
   const pages = Array.from(new Set(sources.map((s) => s.page))).sort((a, b) => a - b)
@@ -191,10 +312,37 @@ export function AssistantMessage({
             </button>
           )}
           {message.content && (
-            <div className="flex items-center gap-0.5 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+            <div
+              className={cn(
+                'flex items-center gap-0.5 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100',
+                (rating || asking) && 'sm:opacity-100',
+              )}
+            >
               <button onClick={copy} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Copy answer" title="Copy">
                 {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
               </button>
+              {canRate && (
+                <>
+                  <button
+                    onClick={() => vote(1)}
+                    className={cn('inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', rating === 1 && 'bg-accent text-foreground')}
+                    aria-label="Good answer"
+                    aria-pressed={rating === 1}
+                    title="Good answer"
+                  >
+                    <ThumbsUp className={cn('size-3.5', rating === 1 && 'fill-current')} />
+                  </button>
+                  <button
+                    onClick={() => vote(-1)}
+                    className={cn('inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', rating === -1 && 'bg-accent text-foreground')}
+                    aria-label="Bad answer"
+                    aria-pressed={rating === -1}
+                    title="Bad answer"
+                  >
+                    <ThumbsDown className={cn('size-3.5', rating === -1 && 'fill-current')} />
+                  </button>
+                </>
+              )}
               {isLast && onRegenerate && (
                 <button onClick={onRegenerate} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Regenerate" title="Regenerate">
                   <RotateCcw className="size-3.5" />
@@ -213,6 +361,10 @@ export function AssistantMessage({
             </div>
           )}
         </div>
+      )}
+
+      {asking && canRate && rating === -1 && (
+        <FeedbackDetails message={message} onDone={() => setAsking(false)} onSaved={(fb) => onFeedback?.(fb)} />
       )}
     </article>
   )

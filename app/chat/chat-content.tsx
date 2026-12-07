@@ -128,6 +128,11 @@ export default function ChatContent() {
           timestamp: parseDate(m.created_at),
           sources: m.role === 'assistant' ? mapSources(m.sources, target) : undefined,
           status: 'done',
+          ...(m.role === 'assistant' && {
+            serverId: m.id,
+            feedback: m.feedback ?? null,
+            ...((m.mode === 'rag' || m.mode === 'agent') && { mode: m.mode }),
+          }),
         }))
         setMessages(restored)
         const lastWithSources = [...restored].reverse().find((m) => m.sources?.length)
@@ -205,6 +210,7 @@ export default function ChatContent() {
           ...(parsed.claims !== undefined && { claims: parsed.claims }),
           ...(parsed.perf && { perf: parsed.perf }),
           ...(parsed.guard && { guard: parsed.guard }),
+          ...(parsed.perf?.message_id && { serverId: parsed.perf.message_id }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
@@ -401,6 +407,7 @@ export default function ChatContent() {
                     onShowSources={() => showEvidence(m.id)}
                     onCite={(n) => showEvidence(m.id, n)}
                     onRegenerate={!busy ? regenerate : undefined}
+                    onFeedback={(fb) => setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, feedback: fb } : x)))}
                   />
                 ),
               )}
