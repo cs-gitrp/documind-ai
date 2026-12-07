@@ -144,6 +144,9 @@
   --viz-seq-4: #645317;
   --viz-seq-5: #43380f;
   --viz-grid: oklch(0.2 0.008 70 / 9%);
+  /* Two-series pair (helpful / not helpful). Validated: CVD ΔE 26.6, normal 35.2; orange < 3:1 so always labelled + table */
+  --viz-pos: #257de0;
+  --viz-neg: #f47230;
   --field-hit: oklch(0.86 0.15 95 / 85%);
 }
 
@@ -204,6 +207,8 @@
   --viz-seq-4: #cfb64b;
   --viz-seq-5: #efd97f;
   --viz-grid: oklch(0.93 0.006 85 / 9%);
+  --viz-pos: #338ced;
+  --viz-neg: #e76624;
   --field-hit: oklch(0.82 0.13 92 / 55%);
 }
 
