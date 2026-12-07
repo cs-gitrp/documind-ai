@@ -50,10 +50,10 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => onOpenDetails(doc)}>
           <Info className="size-4" /> Details
         </DropdownMenuItem>
-        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc.id, true), '_blank', 'noopener')}>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc, true), '_blank', 'noopener')}>
           <ExternalLink className="size-4" /> Open original
         </DropdownMenuItem>
-        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc.id), '_blank', 'noopener')}>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc), '_blank', 'noopener')}>
           <Download className="size-4" /> Download
         </DropdownMenuItem>
         {!doc.demo && (

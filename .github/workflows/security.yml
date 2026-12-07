@@ -1,0 +1,25 @@
+# Known vulnerabilities in what ships to production (dev tools excluded), on every pull request, on main,
+# and weekly (new advisories appear for code that hasn't changed). High or critical fails the check.
+name: Security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high

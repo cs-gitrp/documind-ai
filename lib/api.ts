@@ -73,6 +73,7 @@ export function toDocument(d: any): DocumentItem {
     chunks: d.chunk_count ?? 0,
     summary: d.summary ?? '',
     demo: !!d.demo,
+    ...(d.download_token && { downloadToken: d.download_token }),
   }
 }
 
@@ -138,8 +139,13 @@ export function renameDocument(id: string, filename: string) {
   })
 }
 
-export function getDownloadUrl(docId: string, inline = false) {
-  return `${API_BASE}/api/documents/${docId}/download${inline ? '?inline=true' : ''}`
+/** The original file. The API opens it only with the document's signed token (from the document list). */
+export function getDownloadUrl(doc: Pick<DocumentItem, 'id' | 'downloadToken'>, inline = false) {
+  const q = new URLSearchParams()
+  if (inline) q.set('inline', 'true')
+  if (doc.downloadToken) q.set('t', doc.downloadToken)
+  const qs = q.toString()
+  return `${API_BASE}/api/documents/${doc.id}/download${qs ? `?${qs}` : ''}`
 }
 
 // ── Chat ───────────────────────────────────────────────

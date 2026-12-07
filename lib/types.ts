@@ -12,6 +12,8 @@ export interface DocumentItem {
   summary: string
   /** Shared sample document: visible to everyone, read-only. */
   demo: boolean
+  /** Signed, expiring token that opens the original file (the API gives one per listed document). */
+  downloadToken?: string
 }
 
 /** A retrieved passage the answer was grounded on. */

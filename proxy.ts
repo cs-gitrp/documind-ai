@@ -1,0 +1,69 @@
+import { NextRequest, NextResponse } from 'next/server'
+
+/**
+ * Content-Security-Policy with a fresh nonce per request (Next.js 16 proxy; docs/security.md explains it).
+ *
+ * Scripts run only if Next.js emitted them for this response (nonce + 'strict-dynamic'), so an injected
+ * script can't run, nor read the visitor's library id from localStorage. The page may talk only to this site
+ * and the DocuMind API. A feature that needs another origin (sign-in, Drive, Dropbox, voice models) adds it
+ * to EXTRA below in the PR that ships it.
+ */
+const API = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').origin
+  } catch {
+    return ''
+  }
+})()
+
+const EXTRA: Record<string, string[]> = {
+  'connect-src': [],
+  'img-src': [],
+  'frame-src': [],
+}
+
+export function csp(nonce: string, dev = process.env.NODE_ENV === 'development'): string {
+  const directives: Record<string, string[]> = {
+    'default-src': ["'self'"],
+    // 'strict-dynamic': scripts loaded by a trusted script (Vercel Analytics) are trusted too; host lists are ignored
+    'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
+    // React style={{}} attributes can't carry a nonce; injected CSS is a far smaller risk than script
+    'style-src': ["'self'", "'unsafe-inline'"],
+    'img-src': ["'self'", 'blob:', 'data:', ...EXTRA['img-src']],
+    'font-src': ["'self'"],
+    'connect-src': ["'self'", API, ...(dev ? ['ws:'] : []), ...EXTRA['connect-src']].filter(Boolean),
+    'frame-src': ["'none'", ...EXTRA['frame-src']].filter((v, _i, all) => v !== "'none'" || all.length === 1),
+    'object-src': ["'none'"],
+    'base-uri': ["'self'"],
+    'form-action': ["'self'"],
+    'frame-ancestors': ["'none'"],
+    ...(dev ? {} : { 'upgrade-insecure-requests': [] }),
+  }
+  return Object.entries(directives)
+    .map(([k, v]) => [k, ...v].join(' '))
+    .join('; ')
+}
+
+export function proxy(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
+  const policy = csp(nonce)
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('x-nonce', nonce)
+  requestHeaders.set('Content-Security-Policy', policy)   // Next.js reads the nonce from here while rendering
+  const response = NextResponse.next({ request: { headers: requestHeaders } })
+  response.headers.set('Content-Security-Policy', policy)
+  return response
+}
+
+export const config = {
+  matcher: [
+    {
+      // pages only: static files and prefetches don't need a policy of their own
+      source: '/((?!api|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)',
+      missing: [
+        { type: 'header', key: 'next-router-prefetch' },
+        { type: 'header', key: 'purpose', value: 'prefetch' },
+      ],
+    },
+  ],
+}
