@@ -130,8 +130,8 @@ export function DocumentSheet({
           <section className="space-y-1">
             <h3 className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Actions</h3>
             {[
-              { icon: ExternalLink, label: 'Open original', run: () => window.open(getDownloadUrl(doc.id, true), '_blank', 'noopener') },
-              { icon: Download, label: 'Download', run: () => window.open(getDownloadUrl(doc.id), '_blank', 'noopener') },
+              { icon: ExternalLink, label: 'Open original', run: () => window.open(getDownloadUrl(doc, true), '_blank', 'noopener') },
+              { icon: Download, label: 'Download', run: () => window.open(getDownloadUrl(doc), '_blank', 'noopener') },
               ...(doc.demo ? [] : [{ icon: Pencil, label: 'Rename', run: () => onRename(doc) }]),
               {
                 icon: Copy,
