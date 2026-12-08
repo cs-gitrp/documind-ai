@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, FileText, X } from 'lucide-rea
 import { cn } from '@/lib/utils'
 import { getChunk, getDownloadUrl, getPageText } from '@/lib/api'
 import { matchPassage, type MatchQuality } from '@/lib/pdf-match'
+import { useFeature } from '@/lib/features'
 import type { DocumentItem } from '@/lib/types'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 
@@ -22,8 +23,10 @@ export const useOpenSource = () => useContext(ViewerContext)
 export function SourceViewerProvider({ doc, children }: { doc?: DocumentItem; children: React.ReactNode }) {
   const [target, setTarget] = useState<SourceTarget | null>(null)
   const open = useCallback((t: SourceTarget) => setTarget(t), [])
+  // Older backends have no passage/page endpoints: without the flag, links fall back to opening the file.
+  const enabled = useFeature('viewer')
   return (
-    <ViewerContext.Provider value={{ open, docId: doc?.id }}>
+    <ViewerContext.Provider value={enabled ? { open, docId: doc?.id } : null}>
       {children}
       <Sheet open={!!target && !!doc} onOpenChange={(o) => !o && setTarget(null)}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,92vw)]" showCloseButton={false}>
