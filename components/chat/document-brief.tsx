@@ -6,13 +6,27 @@ import { cn } from '@/lib/utils'
 import { getDownloadUrl } from '@/lib/api'
 import type { ArtifactState } from '@/lib/use-artifact'
 import type { ChunkRef, DocBrief, DocumentItem } from '@/lib/types'
+import { useOpenSource } from './source-viewer'
 
-/** A page reference. PDFs open at that page; S2's viewer will replace this with an in-app highlight. */
+/** A page reference: opens the source viewer with the passage highlighted (S2), else the file at that page. */
 function PageRef({ doc, refs }: { doc: DocumentItem; refs: ChunkRef[] }) {
+  const viewer = useOpenSource()
   const pages = Array.from(new Set(refs.map((r) => r.page))).sort((a, b) => a - b)
   if (!pages.length) return null
   const label = `p.${pages.slice(0, 3).join(', ')}${pages.length > 3 ? '…' : ''}`
   const cls = 'ml-1 inline-flex -translate-y-px items-center rounded-[4px] bg-highlight/70 px-1 font-mono text-[10px] font-medium text-foreground/80 align-baseline'
+  if (viewer) {
+    return (
+      <button
+        type="button"
+        onClick={() => viewer.open({ page: refs[0].page, chunkId: refs[0].chunk_id })}
+        className={cn(cls, 'hover:bg-ink hover:text-ink-foreground')}
+        title={`See it on page ${refs[0].page}`}
+      >
+        {label}
+      </button>
+    )
+  }
   if (doc.fileType !== 'pdf') return <span className={cls} title={`Page ${pages[0]}`}>{label}</span>
   return (
     <a href={`${getDownloadUrl(doc, true)}#page=${pages[0]}`} target="_blank" rel="noopener noreferrer" className={cn(cls, 'hover:bg-ink hover:text-ink-foreground')} title={`Open page ${pages[0]}`}>
@@ -76,6 +90,7 @@ function KeyNumbers({ brief, doc }: { brief: DocBrief; doc: DocumentItem }) {
 
 function Outline({ brief, doc }: { brief: DocBrief; doc: DocumentItem }) {
   const [all, setAll] = useState(false)
+  const viewer = useOpenSource()
   if (!brief.outline.length) return null
   const items = all ? brief.outline : brief.outline.slice(0, 8)
   return (
@@ -91,7 +106,11 @@ function Outline({ brief, doc }: { brief: DocBrief; doc: DocumentItem }) {
           const cls = 'flex items-center gap-3 px-3 py-2 text-sm'
           return (
             <li key={i}>
-              {doc.fileType === 'pdf' ? (
+              {viewer ? (
+                <button type="button" onClick={() => viewer.open({ page: o.page })} className={cn(cls, 'w-full text-left hover:bg-surface')}>
+                  {body}
+                </button>
+              ) : doc.fileType === 'pdf' ? (
                 <a href={`${getDownloadUrl(doc, true)}#page=${o.page}`} target="_blank" rel="noopener noreferrer" className={cn(cls, 'hover:bg-surface')}>
                   {body}
                 </a>

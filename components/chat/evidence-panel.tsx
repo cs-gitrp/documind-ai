@@ -1,10 +1,11 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, FileSearch, Info, ShieldAlert, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, FileSearch, Info, ScanText, ShieldAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Source } from '@/lib/types'
 import { ScoreMeter } from '@/components/shared/brand'
+import { useOpenSource } from './source-viewer'
 
 const STOP = new Set(
   'the a an and or of to in on for with what which who whom is are was were be been how why when where does do did this that these those about from into than then them they it its as at by can could should would will your you our'.split(
@@ -136,6 +137,7 @@ export function EvidenceList({
   focus?: { n: number; nonce: number } | null
 }) {
   const terms = keywords(question)
+  const viewer = useOpenSource()
   const refs = useRef<(HTMLLIElement | null)[]>([])
   const [flash, setFlash] = useState<number | null>(null)
   const [copied, setCopied] = useState<number | null>(null)
@@ -190,13 +192,23 @@ export function EvidenceList({
               <ShieldAlert className="size-3" /> instruction-like text
             </span>
           )}
+          {viewer && (!s.docId || s.docId === viewer.docId) && (
+            <button
+              onClick={() => viewer.open({ page: s.page, chunkId: s.chunkId })}
+              className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={`View passage ${i + 1} on page ${s.page}`}
+              title="See it highlighted on the original page"
+            >
+              <ScanText className="size-3.5" /> View on page
+            </button>
+          )}
           <button
             onClick={() => {
               navigator.clipboard.writeText(s.text)
               setCopied(i)
               setTimeout(() => setCopied(null), 1200)
             }}
-            className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={cn('rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground', !viewer && 'ml-auto')}
             aria-label={`Copy passage ${i + 1}`}
           >
             {copied === i ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
