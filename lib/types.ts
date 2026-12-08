@@ -102,6 +102,12 @@ export interface ChatMessage {
   feedback?: Feedback | null
 }
 
+/** C1: suggested next questions for one answer ("recovery" = after a refusal). */
+export interface FollowUps {
+  kind: 'next' | 'recovery'
+  questions: string[]
+}
+
 export type FeedbackReason = 'wrong' | 'not_cited' | 'incomplete' | 'other'
 
 export interface Feedback {

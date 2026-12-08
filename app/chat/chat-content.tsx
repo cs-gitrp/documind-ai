@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { AssistantMessage, UserMessage } from '@/components/chat/message'
+import { FollowUps } from '@/components/chat/follow-ups'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
 import { Composer, type ComposerHandle } from '@/components/chat/composer'
 
@@ -411,6 +412,12 @@ export default function ChatContent() {
                   />
                 ),
               )}
+              {(() => {
+                const last = messages[messages.length - 1]
+                return last?.role === 'assistant' && last.status === 'done' && last.serverId && !busy ? (
+                  <FollowUps key={last.serverId} messageId={last.serverId} onPick={(q) => send(q)} stick={atBottom} />
+                ) : null
+              })()}
             </div>
           )}
 
