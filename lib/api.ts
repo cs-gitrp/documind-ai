@@ -1,5 +1,6 @@
 import { parseDate } from './format'
 import type {
+  Artifact,
   ChatMode,
   DocumentItem,
   EvalSummary,
@@ -212,6 +213,30 @@ export function sendFeedback(messageId: string, rating: 1 | -1, reason?: Feedbac
 
 export function removeFeedback(messageId: string) {
   return request<{ success: boolean }>(`/api/feedback/${messageId}`, { method: 'DELETE' })
+}
+
+// ── Artifacts (generated views: brief, map, …) ─────────
+
+/** The cached artifact for a document, or null if it was never generated. */
+export async function getArtifact<P>(docId: string, kind: string): Promise<Artifact<P> | null> {
+  try {
+    return await request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}`)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
+  }
+}
+
+export function createArtifact<P>(docId: string, kind: string, force = false) {
+  return request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}${force ? '?force=true' : ''}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+}
+
+export function getArtifactById<P>(id: string) {
+  return request<Artifact<P>>(`/api/artifacts/${id}`)
 }
 
 export function getFollowups(messageId: string) {
