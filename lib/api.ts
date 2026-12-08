@@ -5,6 +5,7 @@ import type {
   EvalSummary,
   FeatureInfo,
   FeedbackReason,
+  FollowUps,
   QualityReport,
   RagSettings,
   SessionItem,
@@ -211,6 +212,10 @@ export function sendFeedback(messageId: string, rating: 1 | -1, reason?: Feedbac
 
 export function removeFeedback(messageId: string) {
   return request<{ success: boolean }>(`/api/feedback/${messageId}`, { method: 'DELETE' })
+}
+
+export function getFollowups(messageId: string) {
+  return request<FollowUps & { message_id: string }>(`/api/chat/messages/${messageId}/followups`)
 }
 
 export function getQuality(days = 30) {
