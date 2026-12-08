@@ -1,0 +1,27 @@
+{
+  "summary": {
+    "passages": 228,
+    "exact": 228,
+    "anchors": 0,
+    "partial": 0,
+    "none": 0,
+    "located_rate": 1,
+    "with_partial_rate": 1,
+    "target": 0.95
+  },
+  "perDoc": {
+    "nist-ai-rmf-1.0.pdf": {
+      "exact": 136,
+      "anchors": 0,
+      "partial": 0,
+      "none": 0
+    },
+    "nist-csf-2.0.pdf": {
+      "exact": 92,
+      "anchors": 0,
+      "partial": 0,
+      "none": 0
+    }
+  },
+  "misses": []
+}
