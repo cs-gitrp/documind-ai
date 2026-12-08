@@ -102,6 +102,35 @@ export interface ChatMessage {
   feedback?: Feedback | null
 }
 
+/** Where a generated item came from in the document. */
+export interface ChunkRef {
+  chunk_id: number
+  page: number
+}
+
+/** S1: the document brief (services/brief.py). Every item cites the passages it came from. */
+export interface DocBrief {
+  title: string
+  summary: { text: string; cites: ChunkRef[]; support?: string | null }[]
+  key_numbers: { label: string; value: string; cites: ChunkRef[] }[]
+  outline: { title: string; level: number; page: number; source: 'bookmarks' | 'derived' }[]
+  glossary: { term: string; definition: string; cites: ChunkRef[] }[]
+  questions: string[]
+  stats: Record<string, number | boolean>
+}
+
+/** A generated view of a document (brief, map, …), built in the background. */
+export interface Artifact<P = unknown> {
+  id: string
+  doc_id: string
+  kind: string
+  status: 'queued' | 'running' | 'ready' | 'failed'
+  payload: P | null
+  error: string | null
+  models: string[]
+  progress: { message: string; pct?: number } | null
+}
+
 /** C1: suggested next questions for one answer ("recovery" = after a refusal). */
 export interface FollowUps {
   kind: 'next' | 'recovery'

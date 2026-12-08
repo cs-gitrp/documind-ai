@@ -1,0 +1,61 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, createArtifact, getArtifact, getArtifactById } from './api'
+import type { Artifact } from './types'
+
+export type ArtifactState<P> =
+  | { status: 'idle' | 'loading' }
+  | { status: 'working'; artifact: Artifact<P> }
+  | { status: 'ready'; artifact: Artifact<P> & { payload: P } }
+  | { status: 'failed'; message: string }
+
+const POLL_MS = 1500
+
+/**
+ * A generated view of a document (brief, map, …): fetch the cached one, or start it and follow its
+ * progress by polling (EventSource can't send the client-id header private documents need).
+ */
+export function useArtifact<P>(docId: string | undefined, kind: string, enabled: boolean) {
+  const [state, setState] = useState<ArtifactState<P>>({ status: 'idle' })
+  const run = useRef(0)
+
+  const follow = useCallback(async (start: Artifact<P>, token: number) => {
+    let a = start
+    while (run.current === token && (a.status === 'queued' || a.status === 'running')) {
+      setState({ status: 'working', artifact: a })
+      await new Promise((r) => setTimeout(r, POLL_MS))
+      if (run.current !== token) return
+      a = await getArtifactById<P>(a.id)
+    }
+    if (run.current !== token) return
+    if (a.status === 'ready' && a.payload) setState({ status: 'ready', artifact: a as Artifact<P> & { payload: P } })
+    else setState({ status: 'failed', message: a.error || 'Could not generate this view.' })
+  }, [])
+
+  const load = useCallback(
+    async (opts: { retry?: boolean } = {}) => {
+      if (!docId || !enabled) return
+      const token = ++run.current
+      setState({ status: 'loading' })
+      try {
+        let a = opts.retry ? null : await getArtifact<P>(docId, kind)
+        if (!a || a.status === 'failed') a = await createArtifact<P>(docId, kind)
+        await follow(a, token)
+      } catch (e) {
+        if (run.current !== token) return
+        setState({ status: 'failed', message: e instanceof ApiError ? e.message : 'Could not reach the server.' })
+      }
+    },
+    [docId, kind, enabled, follow],
+  )
+
+  useEffect(() => {
+    load()
+    return () => {
+      run.current++ // stop polling for the old document
+    }
+  }, [load])
+
+  return { state, retry: () => load({ retry: true }) }
+}
