@@ -14,8 +14,9 @@ function SheetContent({
   className,
   children,
   side = 'right',
+  showCloseButton = true,
   ...props
-}: DialogPrimitive.Popup.Props & { side?: 'right' | 'bottom' }) {
+}: DialogPrimitive.Popup.Props & { side?: 'right' | 'bottom'; showCloseButton?: boolean }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/30 duration-200 supports-backdrop-filter:backdrop-blur-sm data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 dark:bg-black/60" />
@@ -31,12 +32,14 @@ function SheetContent({
         {...props}
       >
         {children}
+        {showCloseButton && (
         <DialogPrimitive.Close
           className="absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label="Close"
         >
           <XIcon className="size-4" />
         </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
   )

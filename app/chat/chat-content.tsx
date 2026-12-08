@@ -22,6 +22,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { AssistantMessage, UserMessage } from '@/components/chat/message'
 import { FollowUps } from '@/components/chat/follow-ups'
 import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-brief'
+import { SourceViewerProvider } from '@/components/chat/source-viewer'
 import { useFeature } from '@/lib/features'
 import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
@@ -322,6 +323,7 @@ export default function ChatContent() {
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
 
   return (
+    <SourceViewerProvider doc={doc}>
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Chat header */}
@@ -498,6 +500,7 @@ export default function ChatContent() {
         </SheetContent>
       </Sheet>
     </div>
+    </SourceViewerProvider>
   )
 }
 

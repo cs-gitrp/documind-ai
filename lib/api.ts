@@ -239,6 +239,18 @@ export function getArtifactById<P>(id: string) {
   return request<Artifact<P>>(`/api/artifacts/${id}`)
 }
 
+// ── Source viewer (S2) ─────────────────────────────────
+
+export function getChunk(docId: string, chunkId: number) {
+  return request<{ chunk_id: number; page: number; text: string; span: [number, number] | null }>(
+    `/api/documents/${docId}/chunks/${chunkId}`,
+  )
+}
+
+export function getPageText(docId: string, page: number) {
+  return request<{ page: number; text: string }>(`/api/documents/${docId}/pages/${page}/text`)
+}
+
 export function getFollowups(messageId: string) {
   return request<FollowUps & { message_id: string }>(`/api/chat/messages/${messageId}/followups`)
 }
