@@ -10,7 +10,7 @@ import { useWorkspace } from '@/lib/workspace'
 import { getChatSession, sendMessage, toSource } from '@/lib/api'
 import { friendlyStreamError, parseChatStream } from '@/lib/chat-stream'
 import { parseDate, plural, stripExt } from '@/lib/format'
-import type { ChatMessage, ChatMode, DocumentItem, Source } from '@/lib/types'
+import type { ChatMessage, ChatMode, DocBrief, DocumentItem, Source } from '@/lib/types'
 import { FileBadge, btn } from '@/components/shared/brand'
 import {
   DropdownMenu,
@@ -21,6 +21,9 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { AssistantMessage, UserMessage } from '@/components/chat/message'
 import { FollowUps } from '@/components/chat/follow-ups'
+import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-brief'
+import { useFeature } from '@/lib/features'
+import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
 import { Composer, type ComposerHandle } from '@/components/chat/composer'
 
@@ -59,6 +62,9 @@ export default function ChatContent() {
   const pendingQuestion = useRef<string | null>(null)
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
+  // S1: the brief replaces the empty chat, then waits as a card at the top of the conversation.
+  const briefOn = useFeature('brief')
+  const { state: briefState, retry: retryBrief } = useArtifact<DocBrief>(doc?.id, 'brief', briefOn && !!doc)
 
   useEffect(() => {
     const saved = localStorage.getItem('documind_mode') as ChatMode | null
@@ -393,9 +399,16 @@ export default function ChatContent() {
               ))}
             </div>
           ) : messages.length === 0 ? (
-            <EmptyChat doc={doc} onPick={(p) => send(p)} onFill={(p) => composerRef.current?.setValue(p)} />
+            <EmptyChat
+              doc={doc}
+              onPick={(p) => send(p)}
+              onFill={(p) => composerRef.current?.setValue(p)}
+              brief={briefOn ? briefState : null}
+              onRetryBrief={retryBrief}
+            />
           ) : (
             <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
+              {briefState.status === 'ready' && doc && <BriefCard brief={briefState.artifact.payload} doc={doc} />}
               {messages.map((m) =>
                 m.role === 'user' ? (
                   <UserMessage key={m.id} message={m} />
@@ -488,51 +501,93 @@ export default function ChatContent() {
   )
 }
 
-function EmptyChat({ doc, onPick, onFill }: { doc?: DocumentItem; onPick: (p: string) => void; onFill: (p: string) => void }) {
+function EmptyChat({
+  doc,
+  onPick,
+  onFill,
+  brief,
+  onRetryBrief,
+}: {
+  doc?: DocumentItem
+  onPick: (p: string) => void
+  onFill: (p: string) => void
+  /** null when the backend has no briefs (older API): the generic starters show instead. */
+  brief: ArtifactState<DocBrief> | null
+  onRetryBrief: () => void
+}) {
+  const briefReady = brief?.status === 'ready' && doc
+  if (briefReady) {
+    return (
+      <div className="px-5 py-12 sm:px-8">
+        <div className="mx-auto w-full max-w-2xl">
+          <EmptyChatHeader doc={doc} />
+          <BriefBody brief={brief.artifact.payload} doc={doc} onAsk={onPick} onFill={onFill} />
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex min-h-full flex-col justify-center px-5 py-12 sm:px-8">
       <div className="mx-auto w-full max-w-2xl">
-        <p className="label-mono">Asking</p>
-        {doc ? (
-          <div className="mt-3 flex items-start gap-4">
-            <FileBadge filename={doc.filename} type={doc.fileType} size="lg" />
-            <div className="min-w-0">
-              <h1 className="truncate font-display text-[clamp(1.5rem,1.1rem+1.3vw,2.1rem)]">{stripExt(doc.filename)}</h1>
-              <p className="mt-1.5 text-sm text-muted-foreground">
-                {plural(doc.pages, 'page')} · {plural(doc.chunks, 'passage')} indexed · answers cite their passages
-              </p>
-            </div>
-          </div>
+        <EmptyChatHeader doc={doc} />
+        {brief && brief.status !== 'idle' ? (
+          <BriefProgress state={brief} onRetry={onRetryBrief} />
         ) : (
-          <div className="mt-3 h-14 w-2/3 animate-pulse rounded-lg bg-muted" />
+          doc?.summary && (
+            <blockquote className="mt-7 border-l-2 border-evidence pl-4 text-[14px] leading-relaxed text-muted-foreground">
+              <span className="line-clamp-3">{doc.summary}</span>
+            </blockquote>
+          )
         )}
-
-        {doc?.summary && (
-          <blockquote className="mt-7 border-l-2 border-evidence pl-4 text-[14px] leading-relaxed text-muted-foreground">
-            <span className="line-clamp-3">{doc.summary}</span>
-          </blockquote>
-        )}
-
-        <p className="label-mono mt-10">Start with</p>
-        <ul className="mt-3 divide-y divide-border border-y border-border">
-          {SUGGESTIONS.map((s, i) => (
-            <li key={s.title} className="group flex items-center animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both" style={{ animationDelay: `${i * 50}ms` }}>
-              <button onClick={() => onPick(s.prompt)} className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 text-left sm:flex-row sm:items-baseline sm:gap-4">
-                <span className="shrink-0 text-sm font-medium sm:w-28">{s.title}</span>
-                <span className="text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:truncate">{s.prompt}</span>
-              </button>
-              <button
-                onClick={() => onFill(s.prompt)}
-                className="ml-2 shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-                title="Edit before asking"
-              >
-                Edit
-              </button>
-            </li>
-          ))}
-        </ul>
+        <GenericStarters onPick={onPick} onFill={onFill} />
       </div>
     </div>
+  )
+}
+
+function EmptyChatHeader({ doc }: { doc?: DocumentItem }) {
+  return (
+    <>
+      <p className="label-mono">Asking</p>
+      {doc ? (
+        <div className="mt-3 flex items-start gap-4">
+          <FileBadge filename={doc.filename} type={doc.fileType} size="lg" />
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-[clamp(1.5rem,1.1rem+1.3vw,2.1rem)]">{stripExt(doc.filename)}</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {plural(doc.pages, 'page')} · {plural(doc.chunks, 'passage')} indexed · answers cite their passages
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 h-14 w-2/3 animate-pulse rounded-lg bg-muted" />
+      )}
+    </>
+  )
+}
+
+function GenericStarters({ onPick, onFill }: { onPick: (p: string) => void; onFill: (p: string) => void }) {
+  return (
+    <>
+      <p className="label-mono mt-10">Start with</p>
+      <ul className="mt-3 divide-y divide-border border-y border-border">
+        {SUGGESTIONS.map((s, i) => (
+          <li key={s.title} className="group flex items-center animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both" style={{ animationDelay: `${i * 50}ms` }}>
+            <button onClick={() => onPick(s.prompt)} className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 text-left sm:flex-row sm:items-baseline sm:gap-4">
+              <span className="shrink-0 text-sm font-medium sm:w-28">{s.title}</span>
+              <span className="text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:truncate">{s.prompt}</span>
+            </button>
+            <button
+              onClick={() => onFill(s.prompt)}
+              className="ml-2 shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+              title="Edit before asking"
+            >
+              Edit
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
