@@ -57,3 +57,8 @@ export function pct(n: number, digits = 0): string {
 export function plural(n: number, word: string): string {
   return `${n} ${n === 1 ? word : `${word}s`}`
 }
+
+/** "4 Dec 2026" */
+export function formatDay(date: Date): string {
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}

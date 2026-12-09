@@ -239,6 +239,61 @@ export function getArtifactById<P>(id: string) {
   return request<Artifact<P>>(`/api/artifacts/${id}`)
 }
 
+// ── Export & share (D3) ────────────────────────────────
+
+export interface ShareLinkInfo {
+  id: string
+  path: string
+  created_at: string | null
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export interface SharedConversation {
+  title: string
+  document: { id: string; filename: string; file_type: string; pages: number } | null
+  created_at: string | null
+  messages: { role: 'user' | 'assistant'; content: string; mode: string | null; sources: any[]; created_at: string | null }[]
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export function createShareLink(sessionId: string) {
+  return request<ShareLinkInfo>('/api/share', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sessionId }),
+  })
+}
+
+export function findShareLink(sessionId: string) {
+  return request<ShareLinkInfo | null>(`/api/share?session_id=${encodeURIComponent(sessionId)}`)
+}
+
+export function revokeShareLink(id: string) {
+  return request<{ success: boolean }>(`/api/share/${id}`, { method: 'DELETE' })
+}
+
+export function getSharedConversation(id: string) {
+  return request<SharedConversation>(`/api/share/${id}`)
+}
+
+/** Download the conversation as Markdown (a fetch, because the owner check needs the client-id header). */
+export async function downloadMarkdown(sessionId: string) {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/export/${sessionId}.md`, { headers: headers() })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) throw new ApiError(res.status, 'Could not export this conversation')
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'conversation.md'
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 // ── Source viewer (S2) ─────────────────────────────────
 
 export function getChunk(docId: string, chunkId: number) {

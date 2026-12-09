@@ -23,6 +23,7 @@ import { AssistantMessage, UserMessage } from '@/components/chat/message'
 import { FollowUps } from '@/components/chat/follow-ups'
 import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-brief'
 import { SourceViewerProvider } from '@/components/chat/source-viewer'
+import { ShareButton } from '@/components/chat/share-dialog'
 import { useFeature } from '@/lib/features'
 import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
@@ -368,6 +369,7 @@ export default function ChatContent() {
           </DropdownMenu>
 
           <div className="ml-auto flex items-center gap-1">
+            <ShareButton sessionId={sessionId} />
             <button
               onClick={newChat}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
