@@ -75,6 +75,15 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Shared conversations and print views stand alone: no sidebar, palette or app chrome, page scrolls normally.
+  if (pathname?.startsWith('/share/') || pathname?.startsWith('/print/')) {
+    return (
+      <main id="main" className="min-h-dvh bg-background print:bg-white">
+        {children}
+      </main>
+    )
+  }
+
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
       <a
