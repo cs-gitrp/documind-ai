@@ -465,6 +465,11 @@ input[type='range'].range::-moz-range-thumb {
   .reveal { opacity: 1; transform: none; }
 }
 
+/* ── D3 print / save as PDF: paper margins; the conversation document hides app chrome itself ── */
+@page {
+  margin: 16mm 14mm;
+}
+
 /* ── S2 source viewer: the pdf.js text layer (minimal rules from pdfjs-dist/web/pdf_viewer.css) ── */
 .textLayer {
   position: absolute;
