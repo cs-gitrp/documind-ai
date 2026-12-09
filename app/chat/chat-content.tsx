@@ -28,6 +28,7 @@ import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
 import { Speaker, type SpeakerState } from '@/lib/voice/speech'
 import { startHandsFree, type HandsFree } from '@/lib/voice/hands-free'
+import { getVoiceEngine, kokoro } from '@/lib/voice/kokoro'
 import { useFeature } from '@/lib/features'
 import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
@@ -200,6 +201,7 @@ export default function ChatContent() {
             setSpeech,
             (at) => patch({ voice: { lang: voice.lang, heardMs: voice.heardMs, firstAudioMs: Math.round(at - voice.t0) } }),
             () => toast.message('This device has no Hindi voice', { description: 'The answer is on screen. Chrome and Edge include Hindi voices.' }),
+            true,
           )
         : null
       speakerRef.current = speaker
@@ -378,6 +380,12 @@ export default function ChatContent() {
   }, [speech, busy, handsFree])
 
   useEffect(() => () => endHandsFree(), [endHandsFree])
+
+  // Natural voice chosen in Settings: load it in the background (cached after the first time); until it is
+  // ready, answers use the system voice.
+  useEffect(() => {
+    if (getVoiceEngine() === 'natural') kokoro.load().catch(() => {})
+  }, [])
 
   const regenerate = () => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')

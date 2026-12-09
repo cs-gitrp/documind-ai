@@ -6,6 +6,8 @@
  * voice can be swapped in later behind the same `Speaker` interface (TRD §6 T1, decision of 4 Dec 2026).
  */
 
+import { getVoiceEngine, kokoro } from './kokoro'
+
 const REASONING = 'My reasoning (not stated in the document)'
 
 /** Markdown answer -> what should be said: no citations, symbols, list markers or links. */
@@ -68,6 +70,8 @@ export class Speaker {
     private onFirstAudio?: (at: number) => void,
     /** Called once if this device has no voice for the language (we show the answer instead of misreading it). */
     private onUnavailable?: () => void,
+    /** A live spoken answer: the natural voice is used only if it runs faster than real time (WebGPU). */
+    private live = false,
   ) {}
 
   /** Give the answer so far; complete sentences not yet spoken are queued. `final` speaks the rest. */
@@ -81,7 +85,64 @@ export class Speaker {
     if (chunk) this.say(chunk)
   }
 
+  // ── Natural voice (Kokoro): sentences are synthesised in a worker and played in order via Web Audio ──
+  private chain: Promise<void> = Promise.resolve()
+  private source: AudioBufferSourceNode | null = null
+  private static ctx: AudioContext | null = null
+
+  private started() {
+    if (this.firstStart === null) {
+      this.firstStart = performance.now()
+      this.onFirstAudio?.(this.firstStart)
+    }
+    this.onState?.('speaking')
+  }
+
+  private finished() {
+    this.pending = Math.max(0, this.pending - 1)
+    if (!this.pending) this.onState?.('idle')
+  }
+
+  private sayNatural(sentence: string) {
+    this.pending++
+    const audio = kokoro.synth(sentence) // starts now; the worker renders while earlier sentences play
+    this.chain = this.chain.then(async () => {
+      if (this.stopped) return this.finished()
+      let clip: { samples: Float32Array; rate: number }
+      try {
+        clip = await audio
+      } catch {
+        this.pending = Math.max(0, this.pending - 1)
+        return this.saySystem(sentence) // one bad sentence falls back to the system voice
+      }
+      if (this.stopped) return this.finished()
+      const ctx = (Speaker.ctx ??= new AudioContext())
+      await ctx.resume().catch(() => {})
+      const buffer = ctx.createBuffer(1, clip.samples.length, clip.rate)
+      buffer.copyToChannel(clip.samples as Float32Array<ArrayBuffer>, 0)
+      const src = ctx.createBufferSource()
+      src.buffer = buffer
+      src.connect(ctx.destination)
+      this.source = src
+      await new Promise<void>((resolve) => {
+        src.onended = () => resolve()
+        this.started()
+        src.start()
+      })
+      this.source = null
+      this.finished()
+    })
+  }
+
   private say(sentence: string) {
+    // On the CPU (WebAssembly) Kokoro is about real time or slower: fine for Read aloud, too slow to start a
+    // live answer within ~2 s, so live answers keep the instant system voice there (measured 4 Dec 2026).
+    const fastEnough = kokoro?.device === 'webgpu' || !this.live
+    if (this.lang === 'en' && getVoiceEngine() === 'natural' && kokoro?.loaded && fastEnough) return this.sayNatural(sentence)
+    this.saySystem(sentence)
+  }
+
+  private saySystem(sentence: string) {
     // An English voice reading Devanagari is gibberish. The voice list loads asynchronously, so an empty
     // list means "not known yet" (try; the browser picks its hi-IN default); a loaded list without Hindi means no.
     if (this.lang !== 'en' && speechSynthesis.getVoices().length > 0 && !pickVoice(this.lang)) {
@@ -96,17 +157,8 @@ export class Speaker {
     const voice = pickVoice(this.lang)
     if (voice) u.voice = voice
     u.rate = 1.02
-    u.onstart = () => {
-      if (this.firstStart === null) {
-        this.firstStart = performance.now()
-        this.onFirstAudio?.(this.firstStart)
-      }
-      this.onState?.('speaking')
-    }
-    u.onend = u.onerror = () => {
-      this.pending = Math.max(0, this.pending - 1)
-      if (!this.pending) this.onState?.('idle')
-    }
+    u.onstart = () => this.started()
+    u.onend = u.onerror = () => this.finished()
     this.pending++
     speechSynthesis.speak(u)
   }
@@ -116,6 +168,11 @@ export class Speaker {
     this.stopped = true
     this.pending = 0
     if (canSpeak()) speechSynthesis.cancel()
+    try {
+      this.source?.stop()
+    } catch {
+      /* already stopped */
+    }
     this.onState?.('idle')
   }
 

@@ -11,6 +11,7 @@ import type { RagSettings } from '@/lib/types'
 import { PageHeader } from '@/components/shared/brand'
 import { useConfirm } from '@/components/shared/confirm'
 import { ConnectAssistant } from '@/components/settings/connect-assistant'
+import { VoiceSetting } from '@/components/settings/voice-setting'
 
 const DEFAULTS: RagSettings = { temperature: 0.3, chunk_size: 1024, chunk_overlap: 128, response_mode: 'balanced' }
 
@@ -308,6 +309,10 @@ export default function SettingsPage() {
           />
         </div>
         <SaveRow show={styleDirty} saving={saving} onSave={save} onDiscard={discard} />
+      </Section>
+
+      <Section title="Voice" description="How answers to spoken questions are read aloud. Saved in this browser.">
+        <VoiceSetting />
       </Section>
 
       <Section
