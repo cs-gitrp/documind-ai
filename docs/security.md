@@ -28,3 +28,11 @@ the Drive picker need `frame-src` and `connect-src` entries; voice models fetche
 Then open every page the feature touches in a production build (`next build && next start`) with the browser
 console open: a missing origin shows up as "Refused to … because it violates the following Content Security
 Policy directive". `G:/chandan/.tools/shots/csp-check.mjs` checks the main pages, a chat and two injection shapes.
+
+## The Natural voice worker
+
+`/kokoro-worker.mjs` (opt-in "Natural voice", English) gets its own, narrower policy instead of the page's: a worker
+loaded from a URL follows its own response's CSP. It may load scripts only from `cdn.jsdelivr.net` (kokoro-js, pinned
+1.2.1), fetch only from jsDelivr and the Hugging Face CDN (the model), and compile WebAssembly; `default-src 'none'`
+covers everything else. With the page policy it couldn't load at all ("Failed to fetch", measured 9 Dec 2026).
+
