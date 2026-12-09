@@ -26,7 +26,8 @@ export function csp(nonce: string, dev = process.env.NODE_ENV === 'development')
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     // 'strict-dynamic': scripts loaded by a trusted script (Vercel Analytics) are trusted too; host lists are ignored
-    'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
+    // 'wasm-unsafe-eval' lets WebAssembly compile (ONNX Runtime for hands-free voice detection); it does not allow eval()
+    'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'wasm-unsafe-eval'", ...(dev ? ["'unsafe-eval'"] : [])],
     // React style={{}} attributes can't carry a nonce; injected CSS is a far smaller risk than script
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'blob:', 'data:', ...EXTRA['img-src']],

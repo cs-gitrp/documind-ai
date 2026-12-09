@@ -7,7 +7,7 @@ on every response (`next.config.mjs`).
 
 | Directive | Allowed | Why |
 |---|---|---|
-| `script-src` | `'self'`, this request's nonce, `'strict-dynamic'` | Only scripts Next.js emitted for this page run; scripts they load (Vercel Analytics) are trusted in turn. Injected markup can't run code: inline event handlers and `<script>` in injected HTML are blocked |
+| `script-src` | `'self'`, this request's nonce, `'strict-dynamic'`, `'wasm-unsafe-eval'` | Only scripts Next.js emitted for this page run; scripts they load (Vercel Analytics) are trusted in turn. Injected markup can't run code: inline event handlers and `<script>` in injected HTML are blocked. `'wasm-unsafe-eval'` lets WebAssembly compile (ONNX Runtime for hands-free voice detection, measured blocked without it); it doesn't allow `eval()` |
 | `connect-src` | this site, the DocuMind API (`NEXT_PUBLIC_API_URL`) | Nothing else is fetched |
 | `style-src` | `'self'`, `'unsafe-inline'` | React `style={{…}}` attributes can't carry a nonce; injected CSS is a much smaller risk than script |
 | `img-src` | `'self'`, `blob:`, `data:` | |
