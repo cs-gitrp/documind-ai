@@ -26,7 +26,8 @@ export function csp(nonce: string, dev = process.env.NODE_ENV === 'development')
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     // 'strict-dynamic': scripts loaded by a trusted script (Vercel Analytics) are trusted too; host lists are ignored
-    'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
+    // 'wasm-unsafe-eval' lets WebAssembly compile (ONNX Runtime for hands-free voice detection); it does not allow eval()
+    'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'wasm-unsafe-eval'", ...(dev ? ["'unsafe-eval'"] : [])],
     // React style={{}} attributes can't carry a nonce; injected CSS is a far smaller risk than script
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'blob:', 'data:', ...EXTRA['img-src']],
@@ -44,7 +45,24 @@ export function csp(nonce: string, dev = process.env.NODE_ENV === 'development')
     .join('; ')
 }
 
+/**
+ * T1 "Natural voice": the Kokoro worker imports kokoro-js from jsDelivr and downloads its model from the Hugging Face
+ * CDN, so its own policy (a worker loaded from a URL follows its response's CSP, not the page's) allows exactly those
+ * hosts, plus compiling WebAssembly, and nothing else. Measured: the page policy blocks it ("Failed to fetch").
+ */
+export const KOKORO_WORKER = '/kokoro-worker.mjs'
+export const KOKORO_WORKER_CSP = [
+  "default-src 'none'",
+  "script-src https://cdn.jsdelivr.net 'wasm-unsafe-eval'",
+  'connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co',
+].join('; ')
+
 export function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === KOKORO_WORKER) {
+    const response = NextResponse.next()
+    response.headers.set('Content-Security-Policy', KOKORO_WORKER_CSP)
+    return response
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const policy = csp(nonce)
   const requestHeaders = new Headers(request.headers)

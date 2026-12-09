@@ -115,7 +115,9 @@ function Stat({ label, value, hint }: { label: string; value: string; hint: stri
   )
 }
 
-const REFUSAL = /cannot find this information|doesn['’]t (say|mention|state)|does not (say|mention|state)|not (stated|mentioned) in the (provided )?document/i
+// English, plus the fixed Hindi / Hinglish refusals the backend asks for (services/language.py, T4).
+const REFUSAL =
+  /cannot find this information|doesn['’]t (say|mention|state)|does not (say|mention|state)|not (stated|mentioned) in the (provided )?document|जानकारी दिए गए दस्तावेज़ में नहीं मिली|jaankari diye gaye document mein nahi mili/i
 
 /** Passage numbers the answer actually cites: "[2]", "【2】" / "【2†L1-L4】" (gpt-oss) or "(Chunk 2)", as markdown.tsx links them. */
 export function citedNumbers(answer: string): Set<number> {

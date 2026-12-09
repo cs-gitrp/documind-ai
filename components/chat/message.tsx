@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
-import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, ShieldAlert, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, Mic, ShieldAlert, Square, ThumbsDown, ThumbsUp, Volume2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
 import { removeFeedback, sendFeedback } from '@/lib/api'
 import { useFeature } from '@/lib/features'
+import { Speaker, canSpeak } from '@/lib/voice/speech'
 import type { ChatMessage, Feedback, FeedbackReason, GuardNotice } from '@/lib/types'
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
@@ -146,6 +147,11 @@ export function UserMessage({ message }: { message: ChatMessage }) {
     <div className="flex justify-end animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
       <div className="max-w-[88%] rounded-2xl rounded-br-md bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed text-foreground sm:max-w-[78%]">
         <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        {message.spoken && (
+          <span className="mt-1 flex items-center justify-end gap-1 text-[10.5px] text-muted-foreground">
+            <Mic className="size-3" /> asked by voice
+          </span>
+        )}
       </div>
     </div>
   )
@@ -189,6 +195,9 @@ export function AssistantMessage({
 }) {
   const [copied, setCopied] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [reading, setReading] = useState(false)
+  const readerRef = useRef<Speaker | null>(null)
+  useEffect(() => () => readerRef.current?.stop(), [])
   const feedbackOn = useFeature('feedback')
   const canRate = feedbackOn && !!message.serverId && !!onFeedback && message.status === 'done'
   const rating = message.feedback?.rating
@@ -343,12 +352,33 @@ export function AssistantMessage({
                   </button>
                 </>
               )}
+              {canSpeak() && (
+                <button
+                  onClick={() => {
+                    if (reading) return readerRef.current?.stop()
+                    const sp = new Speaker(message.voice?.lang ?? (/[ऀ-ॿ]/.test(message.content) ? 'hi' : 'en'), (st) => setReading(st === 'speaking'), undefined, () => toast.message('This device has no Hindi voice', { description: 'Chrome and Edge include Hindi voices.' }))
+                    readerRef.current = sp
+                    sp.feed(message.content, true)
+                  }}
+                  className={cn('inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', reading && 'bg-accent text-foreground')}
+                  aria-label={reading ? 'Stop reading aloud' : 'Read aloud'}
+                  aria-pressed={reading}
+                  title={reading ? 'Stop' : 'Read aloud'}
+                >
+                  <Volume2 className="size-3.5" />
+                </button>
+              )}
               {isLast && onRegenerate && (
                 <button onClick={onRegenerate} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Regenerate" title="Regenerate">
                   <RotateCcw className="size-3.5" />
                 </button>
               )}
               <span className="ml-1.5 font-mono text-[11px]">{formatTime(message.timestamp)}</span>
+              {message.voice?.firstAudioMs !== undefined && (
+                <span className="ml-2 hidden font-mono text-[11px] text-muted-foreground/80 md:inline" title="From the end of your question to the first spoken word">
+                  · voice: heard in {secs(message.voice.heardMs ?? 0)} · first audio {secs(message.voice.firstAudioMs)}
+                </span>
+              )}
               {message.perf && (
                 <span
                   className="ml-2 hidden font-mono text-[11px] text-muted-foreground/80 md:inline"

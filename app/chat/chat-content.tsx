@@ -7,7 +7,7 @@ import { ArrowDown, Check, ChevronDown, FileSearch, Plus, Upload } from 'lucide-
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
-import { getChatSession, sendMessage, toSource } from '@/lib/api'
+import { getChatSession, sendMessage, toSource, transcribeAudio } from '@/lib/api'
 import { friendlyStreamError, parseChatStream } from '@/lib/chat-stream'
 import { parseDate, plural, stripExt } from '@/lib/format'
 import type { ChatMessage, ChatMode, DocBrief, DocumentItem, Source } from '@/lib/types'
@@ -24,6 +24,11 @@ import { FollowUps } from '@/components/chat/follow-ups'
 import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-brief'
 import { SourceViewerProvider } from '@/components/chat/source-viewer'
 import { ShareButton } from '@/components/chat/share-dialog'
+import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
+import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
+import { Speaker, type SpeakerState } from '@/lib/voice/speech'
+import { startHandsFree, type HandsFree } from '@/lib/voice/hands-free'
+import { getVoiceEngine, kokoro } from '@/lib/voice/kokoro'
 import { useFeature } from '@/lib/features'
 import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
@@ -60,10 +65,22 @@ export default function ChatContent() {
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
+  // Voice: refs so callbacks created once (hands-free) always see the latest send/busy/speaker.
+  const speakerRef = useRef<Speaker | null>(null)
+  const busyRef = useRef(false)
+  const sendRef = useRef<((text: string, opts?: { replaceLast?: boolean; voice?: Heard }) => Promise<void>) | null>(null)
+  const handsFreeRef = useRef<HandsFree | null>(null)
+  const thinkingRef = useRef(false)
+  const sessionToken = useRef<object | null>(null)
+  const docIdRef = useRef<string | undefined>(undefined)
+  const [speech, setSpeech] = useState<SpeakerState>('idle')
+  const [handsFree, setHandsFree] = useState<HandsFreeState | null>(null)
+  const [heard, setHeard] = useState('')
   const initKey = useRef<string | null>(null)
   const pendingQuestion = useRef<string | null>(null)
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
+  docIdRef.current = doc?.id
   // S1: the brief replaces the empty chat, then waits as a card at the top of the conversation.
   const briefOn = useFeature('brief')
   const { state: briefState, retry: retryBrief } = useArtifact<DocBrief>(doc?.id, 'brief', briefOn && !!doc)
@@ -154,28 +171,45 @@ export default function ChatContent() {
 
   // ── Sending ──
   const send = useCallback(
-    async (text: string, opts: { replaceLast?: boolean } = {}) => {
-      if (!docId || busy) return
+    async (text: string, opts: { replaceLast?: boolean; voice?: Heard } = {}) => {
+      if (!docId || busyRef.current) return
       const controller = new AbortController()
       abortRef.current = controller
       const assistantId = nextId()
       const usedMode = mode
+      const voice = opts.voice
 
       setMessages((prev) => {
-        const base = opts.replaceLast ? prev.slice(0, -1) : [...prev, { id: nextId(), role: 'user' as const, content: text, timestamp: new Date() }]
+        const base = opts.replaceLast
+          ? prev.slice(0, -1)
+          : [...prev, { id: nextId(), role: 'user' as const, content: text, timestamp: new Date(), spoken: !!voice }]
         return [
           ...base,
-          { id: assistantId, role: 'assistant', content: '', timestamp: new Date(), status: 'streaming', mode: usedMode, tools: [] },
+          { id: assistantId, role: 'assistant', content: '', timestamp: new Date(), status: 'streaming', mode: usedMode, tools: [], ...(voice && { voice: { lang: voice.lang, heardMs: voice.heardMs } }) },
         ]
       })
       setBusy(true)
+      busyRef.current = true
       setAtBottom(true)
 
       const patch = (p: Partial<ChatMessage>) =>
         setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ...p } : m)))
 
+      // T1: a voice question is answered aloud, sentence by sentence while it streams.
+      speakerRef.current?.stop()
+      const speaker = voice
+        ? new Speaker(
+            voice.lang,
+            setSpeech,
+            (at) => patch({ voice: { lang: voice.lang, heardMs: voice.heardMs, firstAudioMs: Math.round(at - voice.t0) } }),
+            () => toast.message('This device has no Hindi voice', { description: 'The answer is on screen. Chrome and Edge include Hindi voices.' }),
+            true,
+          )
+        : null
+      speakerRef.current = speaker
+
       try {
-        const res = await sendMessage({ query: text, documentId: docId, sessionId, mode: usedMode, signal: controller.signal })
+        const res = await sendMessage({ query: text, documentId: docId, sessionId, mode: usedMode, signal: controller.signal, voice: !!voice, language: voice?.lang })
         if (res.status === 404 && sessionId) {
           // Session vanished (deleted elsewhere): start a fresh one.
           setSessionId(null)
@@ -206,11 +240,13 @@ export default function ChatContent() {
           buffer += decoder.decode(value, { stream: true })
           parsed = parseChatStream(buffer)
           patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }) })
+          speaker?.feed(parsed.answer)
           if (parsed.complete) break
         }
         parsed = parseChatStream(buffer + decoder.decode())
 
         const friendly = friendlyStreamError(parsed.answer)
+        speaker?.feed(friendly || parsed.answer.trim(), true)
         const sources = mapSources(parsed.rawSources || [], docId)
         patch({
           content: friendly || parsed.answer.trim(),
@@ -239,11 +275,13 @@ export default function ChatContent() {
         }
       } finally {
         setBusy(false)
+        busyRef.current = false
         abortRef.current = null
       }
     },
-    [docId, busy, mode, sessionId, mapSources, refresh],
+    [docId, mode, sessionId, mapSources, refresh],
   )
+  sendRef.current = send
 
   // Question handed over from the home page.
   useEffect(() => {
@@ -257,7 +295,99 @@ export default function ChatContent() {
     router.replace(`/chat?${cleanQuery}`, { scroll: false })
   }, [docId, restoring, busy, send, router])
 
-  const stop = () => abortRef.current?.abort()
+  const stop = () => {
+    abortRef.current?.abort()
+    speakerRef.current?.stop()
+  }
+
+  // ── Voice (T1 push-to-talk, T2 hands-free) ──
+  const askByVoice = (h: Heard) => sendRef.current?.(h.text, { voice: h })
+
+  const endHandsFree = useCallback(() => {
+    sessionToken.current = null
+    handsFreeRef.current?.destroy().catch(() => {})
+    handsFreeRef.current = null
+    setHandsFree(null)
+    setHeard('')
+    speakerRef.current?.stop()
+  }, [])
+
+  const startHandsFreeConversation = async () => {
+    if (handsFreeRef.current) return
+    setHandsFree('loading')
+    // Every callback checks it's still the live conversation: work in flight must not revive an ended one.
+    const session = (sessionToken.current = {})
+    const live = () => sessionToken.current === session
+    try {
+      const hf = await startHandsFree({
+        onSpeechStart: () => {
+          if (!live()) return
+          // Barge-in: the user talks over the answer, so stop speaking (and writing) at once.
+          if (speakerRef.current?.speaking || busyRef.current) {
+            speakerRef.current?.stop()
+            abortRef.current?.abort()
+          }
+          setHandsFree('hearing')
+        },
+        onMisfire: () => live() && setHandsFree((s) => (s === 'hearing' ? 'listening' : s)),
+        onUtterance: async (wav) => {
+          if (!live()) return
+          const t0 = performance.now()
+          thinkingRef.current = true
+          setHandsFree('thinking')
+          try {
+            const res = await transcribeAudio(wav, 'utterance.wav', docIdRef.current)
+            if (!live()) return
+            if (!res.text) {
+              thinkingRef.current = false
+              return setHandsFree('listening')
+            }
+            setHeard(res.text)
+            // A question asked while the previous answer was still being written replaces it.
+            for (let i = 0; i < 40 && busyRef.current; i++) await new Promise((r) => setTimeout(r, 50))
+            const lang = res.language === 'hi' ? 'hi' : 'en'
+            await sendRef.current?.(res.text, { voice: { text: res.text, lang, t0, heardMs: Math.round(performance.now() - t0) } })
+            thinkingRef.current = false
+            if (live()) setHandsFree(speakerRef.current?.speaking ? 'speaking' : 'listening')
+            if (/^\s*(bye|goodbye|good ?bye|that'?s all|stop|thank you,? bye)\b/i.test(res.text)) {
+              setTimeout(endHandsFree, 2500) // let the goodbye be heard
+            }
+          } catch (e) {
+            thinkingRef.current = false
+            if (!live()) return
+            toast.error((e as Error).message)
+            setHandsFree('listening')
+          }
+        },
+      })
+      if (!live()) return void hf.destroy().catch(() => {})
+      handsFreeRef.current = hf
+      setHandsFree('listening')
+    } catch (e) {
+      if (!live()) return
+      setHandsFree(null)
+      handsFreeRef.current = null
+      const denied = (e as Error).name === 'NotAllowedError'
+      toast.error(denied ? 'Microphone access is blocked' : 'Voice conversation couldn’t start', {
+        description: denied ? 'Allow the microphone for this site, then try again.' : (e as Error).message,
+      })
+    }
+  }
+
+  // While hands-free: show "speaking" while the answer plays, then go back to listening.
+  useEffect(() => {
+    if (!handsFree || handsFree === 'loading' || handsFree === 'hearing') return
+    if (speech === 'speaking') setHandsFree('speaking')
+    else if (!busy && !thinkingRef.current && handsFree !== 'listening') setHandsFree('listening')
+  }, [speech, busy, handsFree])
+
+  useEffect(() => () => endHandsFree(), [endHandsFree])
+
+  // Natural voice chosen in Settings: load it in the background (cached after the first time); until it is
+  // ready, answers use the system voice.
+  useEffect(() => {
+    if (getVoiceEngine() === 'natural') kokoro.load().catch(() => {})
+  }, [])
 
   const regenerate = () => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
@@ -453,6 +583,14 @@ export default function ChatContent() {
 
         {/* Composer */}
         <div className="border-t border-transparent px-3 pb-3 pt-2 sm:px-5 sm:pb-4">
+          {handsFree && <HandsFreePanel state={handsFree} heard={heard} onEnd={endHandsFree} />}
+          {!handsFree && speech === 'speaking' && (
+            <div className="mx-auto mb-2 flex w-full max-w-3xl justify-center">
+              <button onClick={() => speakerRef.current?.stop()} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs shadow-soft hover:bg-accent" aria-label="Stop reading aloud">
+                <span className="size-2 animate-pulse rounded-full bg-evidence" /> Reading the answer aloud · Stop
+              </button>
+            </div>
+          )}
           <Composer
             ref={composerRef}
             onSend={(t) => send(t)}
@@ -462,6 +600,7 @@ export default function ChatContent() {
             mode={mode}
             onModeChange={changeMode}
             placeholder={doc ? `Ask about ${doc.filename}…` : 'Choose a document first'}
+            extra={!handsFree && <VoiceControls disabled={!doc || busy} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />}
           />
         </div>
       </div>
