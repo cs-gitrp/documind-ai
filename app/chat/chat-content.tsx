@@ -72,6 +72,7 @@ export default function ChatContent() {
   const handsFreeRef = useRef<HandsFree | null>(null)
   const thinkingRef = useRef(false)
   const sessionToken = useRef<object | null>(null)
+  const docIdRef = useRef<string | undefined>(undefined)
   const [speech, setSpeech] = useState<SpeakerState>('idle')
   const [handsFree, setHandsFree] = useState<HandsFreeState | null>(null)
   const [heard, setHeard] = useState('')
@@ -79,6 +80,7 @@ export default function ChatContent() {
   const pendingQuestion = useRef<string | null>(null)
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
+  docIdRef.current = doc?.id
   // S1: the brief replaces the empty chat, then waits as a card at the top of the conversation.
   const briefOn = useFeature('brief')
   const { state: briefState, retry: retryBrief } = useArtifact<DocBrief>(doc?.id, 'brief', briefOn && !!doc)
@@ -334,7 +336,7 @@ export default function ChatContent() {
           thinkingRef.current = true
           setHandsFree('thinking')
           try {
-            const res = await transcribeAudio(wav, 'utterance.wav')
+            const res = await transcribeAudio(wav, 'utterance.wav', docIdRef.current)
             if (!live()) return
             if (!res.text) {
               thinkingRef.current = false
@@ -598,7 +600,7 @@ export default function ChatContent() {
             mode={mode}
             onModeChange={changeMode}
             placeholder={doc ? `Ask about ${doc.filename}…` : 'Choose a document first'}
-            extra={!handsFree && <VoiceControls disabled={!doc || busy} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />}
+            extra={!handsFree && <VoiceControls disabled={!doc || busy} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />}
           />
         </div>
       </div>

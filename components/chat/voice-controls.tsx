@@ -20,10 +20,13 @@ export interface Heard {
 /** T1: click the mic, speak, click ✓. T2: the waveform button starts a hands-free conversation. */
 export function VoiceControls({
   disabled,
+  docId,
   onHeard,
   onHandsFree,
 }: {
   disabled?: boolean
+  /** the open document: its terms help the speech-to-text get identifiers right */
+  docId?: string
   onHeard: (h: Heard) => void
   onHandsFree: () => void
 }) {
@@ -73,7 +76,7 @@ export function VoiceControls({
     const blob = await r.stop()
     const t0 = performance.now()
     try {
-      const res = await transcribeAudio(blob, audioFilename(blob))
+      const res = await transcribeAudio(blob, audioFilename(blob), docId)
       if (!res.text) {
         toast.message('Didn’t catch that', { description: 'Try again a little closer to the microphone.' })
         return

@@ -178,10 +178,11 @@ export function sendMessage(opts: {
   })
 }
 
-/** T1: recorded audio -> text (+ language) via the server's Whisper. */
-export async function transcribeAudio(blob: Blob, filename: string) {
+/** T1: recorded audio -> text (+ language) via the server's Whisper, biased toward the open document's terms. */
+export async function transcribeAudio(blob: Blob, filename: string, docId?: string) {
   const form = new FormData()
   form.append('audio', blob, filename)
+  if (docId) form.append('doc_id', docId)
   let res: Response
   try {
     res = await fetch(`${API_BASE}/api/voice/transcribe`, { method: 'POST', headers: headers(), body: form })
