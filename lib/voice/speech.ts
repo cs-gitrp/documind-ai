@@ -1,0 +1,112 @@
+/**
+ * T1 spoken answers: turn streamed Markdown into plain sentences and speak each one as soon as it's
+ * complete, so the first words play while the rest is still being written.
+ *
+ * Uses the browser's own voices (instant, no download, Hindi where the system has it). The Kokoro neural
+ * voice can be swapped in later behind the same `Speaker` interface (TRD §6 T1, decision of 4 Dec 2026).
+ */
+
+const REASONING = 'My reasoning (not stated in the document)'
+
+/** Markdown answer -> what should be said: no citations, symbols, list markers or links. */
+export function speakable(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(new RegExp(`\\*\\*${REASONING.replace(/[()]/g, '\\$&')}\\*\\*`, 'g'), 'My own reasoning, which the document does not state:')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links and images -> their text
+    .replace(/\[(\d{1,2})\]|【\d{1,2}(?:†[^】]*)?】|[[(]Chunks? \d+[\])]/gi, '') // citations stay on screen
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '') // headings, quotes, list markers
+    .replace(/(\*\*|__|\*|_|`|~~)/g, '')
+    .replace(/\|/g, ', ')
+    .replace(/%/g, ' percent')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Index just after the last complete sentence in `text` at or after `from` (or -1). */
+function lastBoundary(text: string, from: number): number {
+  const re = /[.!?।]["'”’)\]]?(?=\s)/g
+  re.lastIndex = from
+  let end = -1
+  for (let m = re.exec(text); m; m = re.exec(text)) end = m.index + m[0].length
+  return end
+}
+
+export type SpeakerState = 'idle' | 'speaking'
+
+function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
+  const voices = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : []
+  const base = lang.toLowerCase().slice(0, 2)
+  const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(base))
+  const score = (v: SpeechSynthesisVoice) =>
+    (/natural|neural|online/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase() === (base === 'en' ? 'en-us' : `${base}-in`) ? 1 : 0)
+  return matching.sort((a, b) => score(b) - score(a))[0]
+}
+
+export function canSpeak(): boolean {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window
+}
+
+/** Hindi voices exist on most systems but not all: the UI says so instead of reading Hindi with an English voice. */
+export function hasVoiceFor(lang: string): boolean {
+  return !!pickVoice(lang)
+}
+
+export class Speaker {
+  private said = 0
+  private pending = 0
+  private stopped = false
+  private firstStart: number | null = null
+
+  constructor(
+    private lang = 'en',
+    private onState?: (s: SpeakerState) => void,
+    /** Called once, when the first sentence starts playing (for the time-to-first-audio metric). */
+    private onFirstAudio?: (at: number) => void,
+  ) {}
+
+  /** Give the answer so far; complete sentences not yet spoken are queued. `final` speaks the rest. */
+  feed(markdown: string, final = false) {
+    if (this.stopped || !canSpeak()) return
+    const text = speakable(markdown)
+    const end = final ? text.length : lastBoundary(text, this.said)
+    if (end <= this.said) return
+    const chunk = text.slice(this.said, end).trim()
+    this.said = end
+    if (chunk) this.say(chunk)
+  }
+
+  private say(sentence: string) {
+    const u = new SpeechSynthesisUtterance(sentence)
+    u.lang = this.lang === 'hi' ? 'hi-IN' : 'en-US'
+    const voice = pickVoice(this.lang)
+    if (voice) u.voice = voice
+    u.rate = 1.02
+    u.onstart = () => {
+      if (this.firstStart === null) {
+        this.firstStart = performance.now()
+        this.onFirstAudio?.(this.firstStart)
+      }
+      this.onState?.('speaking')
+    }
+    u.onend = u.onerror = () => {
+      this.pending = Math.max(0, this.pending - 1)
+      if (!this.pending) this.onState?.('idle')
+    }
+    this.pending++
+    speechSynthesis.speak(u)
+  }
+
+  /** Stop now (barge-in or the stop button); later feeds are ignored. */
+  stop() {
+    this.stopped = true
+    this.pending = 0
+    if (canSpeak()) speechSynthesis.cancel()
+    this.onState?.('idle')
+  }
+
+  get speaking() {
+    return this.pending > 0
+  }
+}

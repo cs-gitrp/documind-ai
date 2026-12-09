@@ -100,6 +100,10 @@ export interface ChatMessage {
   serverId?: string
   /** This browser's rating of the answer. */
   feedback?: Feedback | null
+  /** User message: asked by voice. */
+  spoken?: boolean
+  /** Assistant message answered aloud (T1): language and measured latencies. */
+  voice?: { lang: string; heardMs?: number; firstAudioMs?: number }
 }
 
 /** Where a generated item came from in the document. */

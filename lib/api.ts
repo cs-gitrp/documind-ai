@@ -158,6 +158,8 @@ export function sendMessage(opts: {
   sessionId?: string | null
   mode: ChatMode
   signal?: AbortSignal
+  /** asked by voice: a short, plain answer that reads well aloud (T1) */
+  voice?: boolean
 }) {
   return fetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
@@ -167,9 +169,32 @@ export function sendMessage(opts: {
       document_id: opts.documentId,
       session_id: opts.sessionId || null,
       mode: opts.mode,
+      ...(opts.voice && { voice: true }),
     }),
     signal: opts.signal,
   })
+}
+
+/** T1: recorded audio -> text (+ language) via the server's Whisper. */
+export async function transcribeAudio(blob: Blob, filename: string) {
+  const form = new FormData()
+  form.append('audio', blob, filename)
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/voice/transcribe`, { method: 'POST', headers: headers(), body: form })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) {
+    let detail = 'Could not understand the recording.'
+    try {
+      detail = (await res.json())?.detail || detail
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, detail)
+  }
+  return res.json() as Promise<{ text: string; language: string | null; duration: number; model: string }>
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
