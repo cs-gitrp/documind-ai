@@ -26,12 +26,22 @@ export function speakable(md: string): string {
     .trim()
 }
 
-/** Index just after the last complete sentence in `text` at or after `from` (or -1). */
-function lastBoundary(text: string, from: number): number {
+const LONG_CLAUSE = 90 // characters: past this, a comma is a good enough place to start speaking
+
+/**
+ * Index just after the last complete sentence in `text` at or after `from` (or -1). If there's no sentence end
+ * yet but the pending text is already long, break at the last comma/semicolon/dash instead: a model that writes
+ * one long sentence would otherwise be silent until it finished (seen in testing: 23 s to first audio).
+ */
+export function lastBoundary(text: string, from: number): number {
   const re = /[.!?।]["'”’)\]]?(?=\s)/g
   re.lastIndex = from
   let end = -1
   for (let m = re.exec(text); m; m = re.exec(text)) end = m.index + m[0].length
+  if (end >= 0 || text.length - from < LONG_CLAUSE) return end
+  const clause = /[,;:]|\s[–—-]\s/g
+  clause.lastIndex = from + 40 // not a tiny fragment
+  for (let m = clause.exec(text); m; m = clause.exec(text)) end = m.index + m[0].length
   return end
 }
 
