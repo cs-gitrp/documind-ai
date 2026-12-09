@@ -356,7 +356,7 @@ export function AssistantMessage({
                 <button
                   onClick={() => {
                     if (reading) return readerRef.current?.stop()
-                    const sp = new Speaker(message.voice?.lang ?? (/[ऀ-ॿ]/.test(message.content) ? 'hi' : 'en'), (st) => setReading(st === 'speaking'))
+                    const sp = new Speaker(message.voice?.lang ?? (/[ऀ-ॿ]/.test(message.content) ? 'hi' : 'en'), (st) => setReading(st === 'speaking'), undefined, () => toast.message('This device has no Hindi voice', { description: 'Chrome and Edge include Hindi voices.' }))
                     readerRef.current = sp
                     sp.feed(message.content, true)
                   }}

@@ -160,6 +160,8 @@ export function sendMessage(opts: {
   signal?: AbortSignal
   /** asked by voice: a short, plain answer that reads well aloud (T1) */
   voice?: boolean
+  /** T4: the language speech-to-text heard ('hi' | 'en'); typed questions are detected by the server */
+  language?: string
 }) {
   return fetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
@@ -170,6 +172,7 @@ export function sendMessage(opts: {
       session_id: opts.sessionId || null,
       mode: opts.mode,
       ...(opts.voice && { voice: true }),
+      ...(opts.language && { language: opts.language }),
     }),
     signal: opts.signal,
   })

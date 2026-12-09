@@ -195,14 +195,17 @@ export default function ChatContent() {
       // T1: a voice question is answered aloud, sentence by sentence while it streams.
       speakerRef.current?.stop()
       const speaker = voice
-        ? new Speaker(voice.lang, setSpeech, (at) =>
-            patch({ voice: { lang: voice.lang, heardMs: voice.heardMs, firstAudioMs: Math.round(at - voice.t0) } }),
+        ? new Speaker(
+            voice.lang,
+            setSpeech,
+            (at) => patch({ voice: { lang: voice.lang, heardMs: voice.heardMs, firstAudioMs: Math.round(at - voice.t0) } }),
+            () => toast.message('This device has no Hindi voice', { description: 'The answer is on screen. Chrome and Edge include Hindi voices.' }),
           )
         : null
       speakerRef.current = speaker
 
       try {
-        const res = await sendMessage({ query: text, documentId: docId, sessionId, mode: usedMode, signal: controller.signal, voice: !!voice })
+        const res = await sendMessage({ query: text, documentId: docId, sessionId, mode: usedMode, signal: controller.signal, voice: !!voice, language: voice?.lang })
         if (res.status === 404 && sessionId) {
           // Session vanished (deleted elsewhere): start a fresh one.
           setSessionId(null)

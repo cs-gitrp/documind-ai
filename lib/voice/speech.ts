@@ -59,11 +59,15 @@ export class Speaker {
   private stopped = false
   private firstStart: number | null = null
 
+  private unavailable = false
+
   constructor(
     private lang = 'en',
     private onState?: (s: SpeakerState) => void,
     /** Called once, when the first sentence starts playing (for the time-to-first-audio metric). */
     private onFirstAudio?: (at: number) => void,
+    /** Called once if this device has no voice for the language (we show the answer instead of misreading it). */
+    private onUnavailable?: () => void,
   ) {}
 
   /** Give the answer so far; complete sentences not yet spoken are queued. `final` speaks the rest. */
@@ -78,6 +82,15 @@ export class Speaker {
   }
 
   private say(sentence: string) {
+    // An English voice reading Devanagari is gibberish. The voice list loads asynchronously, so an empty
+    // list means "not known yet" (try; the browser picks its hi-IN default); a loaded list without Hindi means no.
+    if (this.lang !== 'en' && speechSynthesis.getVoices().length > 0 && !pickVoice(this.lang)) {
+      if (!this.unavailable) {
+        this.unavailable = true
+        this.onUnavailable?.()
+      }
+      return
+    }
     const u = new SpeechSynthesisUtterance(sentence)
     u.lang = this.lang === 'hi' ? 'hi-IN' : 'en-US'
     const voice = pickVoice(this.lang)
