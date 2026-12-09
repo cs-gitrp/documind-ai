@@ -16,5 +16,6 @@ node_modules
 # TypeScript incremental build info
 *.tsbuildinfo
 
-# pdf.js worker, copied from node_modules at build time (scripts/copy-pdf-worker.mjs)
+# Runtime assets copied from node_modules at build time (scripts/copy-assets.mjs)
 /public/pdfjs/
+/public/vad/
