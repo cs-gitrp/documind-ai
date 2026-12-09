@@ -26,8 +26,10 @@ export const Composer = forwardRef<
     mode: ChatMode
     onModeChange: (m: ChatMode) => void
     placeholder?: string
+    /** Extra controls left of the send button (voice input). */
+    extra?: React.ReactNode
   }
->(function Composer({ onSend, onStop, busy, disabled, mode, onModeChange, placeholder }, ref) {
+>(function Composer({ onSend, onStop, busy, disabled, mode, onModeChange, placeholder, extra }, ref) {
   const [value, setValue] = useState('')
   const taRef = useRef<HTMLTextAreaElement>(null)
 
@@ -101,15 +103,16 @@ export const Composer = forwardRef<
             ))}
           </div>
           <span className="hidden truncate text-[11px] text-muted-foreground xl:block">{activeMode.hint}</span>
+          {extra && <div className="ml-auto flex items-center gap-1">{extra}</div>}
           {busy ? (
-            <button onClick={onStop} className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-ink-foreground transition hover:bg-ink/85 active:scale-95" aria-label="Stop generating" title="Stop">
+            <button onClick={onStop} className={cn(!extra && 'ml-auto', 'flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-ink-foreground transition hover:bg-ink/85 active:scale-95')} aria-label="Stop generating" title="Stop">
               <Square className="size-3 fill-current" />
             </button>
           ) : (
             <button
               onClick={send}
               disabled={!value.trim() || disabled}
-              className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-ink-foreground transition hover:bg-ink/85 active:scale-95 disabled:bg-muted disabled:text-muted-foreground"
+              className={cn(!extra && 'ml-auto', 'flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-ink-foreground transition hover:bg-ink/85 active:scale-95 disabled:bg-muted disabled:text-muted-foreground')}
               aria-label="Send"
             >
               <ArrowUp className="size-4" />
