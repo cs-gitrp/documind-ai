@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, Plus, Upload } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, FileSearch, Network, Plus, Upload } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
@@ -23,6 +24,9 @@ import { AssistantMessage, UserMessage } from '@/components/chat/message'
 import { FollowUps } from '@/components/chat/follow-ups'
 import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-brief'
 import { SourceViewerProvider } from '@/components/chat/source-viewer'
+
+// S3: React Flow + ELK load only when a map is opened.
+const ConceptMap = dynamic(() => import('@/components/map/concept-map').then((m) => m.ConceptMap), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
@@ -107,6 +111,8 @@ export default function ChatContent() {
   const pendingQuestion = useRef<string | null>(null)
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
+  const mapOn = useFeature('concept_map')
+  const [mapOpen, setMapOpen] = useState(false)
   docIdRef.current = doc?.id
   // S1: the brief replaces the empty chat, then waits as a card at the top of the conversation.
   const briefOn = useFeature('brief')
@@ -194,6 +200,7 @@ export default function ChatContent() {
             feedback: m.feedback ?? null,
             ...((m.mode === 'rag' || m.mode === 'agent') && { mode: m.mode }),
             ...(m.route && { route: m.route }),
+            ...(m.visual && { visual: m.visual }),
           }),
         }))
         setMessages(restored)
@@ -293,6 +300,7 @@ export default function ChatContent() {
           ...(parsed.guard && { guard: parsed.guard }),
           ...(parsed.perf?.message_id && { serverId: parsed.perf.message_id }),
           ...routed(parsed.route),
+          ...(parsed.visual && { visual: parsed.visual }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
@@ -544,6 +552,15 @@ export default function ChatContent() {
           </DropdownMenu>
 
           <div className="ml-auto flex items-center gap-1">
+            {mapOn && doc && (
+              <button
+                onClick={() => setMapOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="A concept map of this document: every concept and link cites its passage"
+              >
+                <Network className="size-4" /> <span className="hidden sm:inline">Map</span>
+              </button>
+            )}
             <ShareButton sessionId={sessionId} />
             <button
               onClick={newChat}
@@ -688,6 +705,14 @@ export default function ChatContent() {
         </SheetContent>
       </Sheet>
     </div>
+      {mapOn && doc && (
+        <Sheet open={mapOpen} onOpenChange={setMapOpen}>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(1280px,96vw)]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Map of {doc.filename}</SheetTitle>
+            {mapOpen && <ConceptMap docId={doc.id} filename={doc.filename} onClose={() => setMapOpen(false)} />}
+          </SheetContent>
+        </Sheet>
+      )}
     </SourceViewerProvider>
   )
 }
