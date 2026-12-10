@@ -21,7 +21,7 @@ function linkCitations(text: string, max: number): string {
     .replace(/\[(\d{1,2})\](?!\()/g, (m, n) => (+n >= 1 && +n <= max ? `[${n}](#cite-${n})` : m))
 }
 
-function CitationChip({ n, source, onClick }: { n: number; source?: Source; onClick?: (n: number) => void }) {
+export function CitationChip({ n, source, onClick }: { n: number; source?: Source; onClick?: (n: number) => void }) {
   return (
     <span className="group/cite relative inline-block align-baseline">
       <button

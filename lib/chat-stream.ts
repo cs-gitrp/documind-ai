@@ -11,7 +11,7 @@
  * whole buffer received so far.
  */
 
-import type { AgentStep, CheckedClaim, GuardNotice, RouteInfo, TraceSummary } from './types'
+import type { AgentStep, CheckedClaim, GuardNotice, RouteInfo, TraceSummary, VisualAnswer } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
@@ -21,6 +21,8 @@ const TRACE_RE = /\n?⟦trace (\{[\s\S]*?\})⟧\n?/g
 const GUARD_RE = /\n?⟦guard (\{[\s\S]*?\})⟧\n?/g
 /** Auto mode (C2): how DocuMind chose to answer, sent before the answer. */
 const ROUTE_RE = /\n?⟦route (\{[\s\S]*?\})⟧\n?/g
+/** S4: a visual answer's structure, sent before its text version. */
+const VISUAL_RE = /\n?⟦visual (\{[\s\S]*?\})⟧\n?/g
 
 export const WITHHELD =
   "This answer was withheld because it repeated DocuMind's internal instructions, which usually means a document tried to manipulate the model."
@@ -37,6 +39,8 @@ export interface ParsedStream {
   guard: GuardNotice | undefined
   /** auto mode: the route, as soon as it arrives (first thing in the stream) */
   route: RouteInfo | undefined
+  /** S4: the visual answer, when the server drew one */
+  visual: VisualAnswer | undefined
   sessionId: string | null
   rawSources: unknown[] | null
   complete: boolean
@@ -112,6 +116,16 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
+  let visual: VisualAnswer | undefined
+  body = body.replace(VISUAL_RE, (_, json: string) => {
+    try {
+      visual = JSON.parse(json)
+    } catch {
+      /* malformed: the text version still shows */
+    }
+    return ''
+  })
+
   let guard: GuardNotice | undefined
   body = body.replace(GUARD_RE, (_, json: string) => {
     try {
@@ -136,7 +150,7 @@ export function parseChatStream(buffer: string): ParsedStream {
   // Hide a marker that is still arriving.
   body = body.replace(/\n?(⟦[^⟧]*|\[🔧[^\]]*)$/, '')
 
-  return { answer: body.trimStart(), tools, steps, claims, perf, guard, route, sessionId, rawSources, complete }
+  return { answer: body.trimStart(), tools, steps, claims, perf, guard, route, visual, sessionId, rawSources, complete }
 }
 
 /** Old backend error payload for a missing index → friendly message. */
