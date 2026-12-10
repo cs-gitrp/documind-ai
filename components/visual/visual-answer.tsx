@@ -54,7 +54,7 @@ export function toMermaid(v: VisualAnswer): string {
 
 function Timeline({ v, sources, onCite }: { v: Extract<VisualAnswer, { kind: 'timeline' }>; sources: Source[]; onCite?: Cite }) {
   return (
-    <ol className="relative !my-0 ml-2 list-none border-l-2 border-border !pl-5">
+    <ol className="relative !my-0 ml-2 list-none border-l-2 border-foreground/20 !pl-5">
       {v.events.map((e, i) => (
         <li key={i} className="relative !my-0 list-none pb-4 !pl-0 last:pb-0 before:hidden">
           <span className="absolute -left-[26px] top-1 size-2.5 rounded-full border-2 border-card bg-ink" aria-hidden="true" />
