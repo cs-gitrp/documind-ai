@@ -6,6 +6,7 @@ import { Copy, Download, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Source, VisualAnswer } from '@/lib/types'
 import { CitationChip } from '@/components/chat/markdown'
+import { ChartView } from './chart-view'
 
 // React Flow + ELK load only for flowcharts.
 const FlowView = dynamic(() => import('./flow-view').then((m) => m.FlowView), {
@@ -37,6 +38,15 @@ export function toMermaid(v: VisualAnswer): string {
   }
   if (v.kind === 'timeline') {
     return ['timeline', `  title ${v.title}`, ...v.events.map((e) => `  ${e.date.replace(/:/g, ' ')} : ${e.text.replace(/:/g, ' ')}`)].join('\n')
+  }
+  if (v.kind === 'chart') {
+    return [
+      'xychart-beta',
+      `  title ${q(v.title)}`,
+      `  x-axis [${v.points.map((p) => q(p.label)).join(', ')}]`,
+      `  y-axis ${q(v.unit || v.measure)}`,
+      `  ${v.chart} [${v.points.map((p) => p.value).join(', ')}]`,
+    ].join('\n')
   }
   // Mermaid has no table: a Markdown table is the portable form.
   return [`| ${v.columns.join(' | ')} |`, `|${v.columns.map(() => '---|').join('')}`, ...v.rows.map((r) => `| ${r.cells.join(' | ')} |`)].join('\n')
@@ -89,7 +99,7 @@ function Table({ v, sources, onCite }: { v: Extract<VisualAnswer, { kind: 'table
   )
 }
 
-const KIND_LABEL = { flow: 'Flowchart', timeline: 'Timeline', table: 'Table' } as const
+const KIND_LABEL = { flow: 'Flowchart', timeline: 'Timeline', table: 'Table', chart: 'Chart' } as const
 
 /** S4: a visual answer, drawn from its validated structure. Every step, event and row cites its passages. */
 export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAnswer; sources: Source[]; onCite?: Cite }) {
@@ -124,6 +134,7 @@ export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAn
         {visual.kind === 'flow' && <FlowView v={visual} sources={sources} onCite={onCite} />}
         {visual.kind === 'timeline' && <Timeline v={visual} sources={sources} onCite={onCite} />}
         {visual.kind === 'table' && <Table v={visual} sources={sources} onCite={onCite} />}
+        {visual.kind === 'chart' && <ChartView v={visual} sources={sources} onCite={onCite} />}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-muted-foreground">
         {visual.verified && (

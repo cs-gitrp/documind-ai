@@ -268,4 +268,12 @@ export type VisualAnswer = { title: string; verified: boolean; dropped: number }
   | { kind: 'flow'; steps: ({ id: string; text: string } & Cites)[]; arrows: { from: string; to: string; label: string }[] }
   | { kind: 'timeline'; events: ({ date: string; text: string } & Cites)[] }
   | { kind: 'table'; columns: string[]; rows: ({ cells: string[] } & Cites)[] }
+  | {
+      kind: 'chart'
+      chart: 'bar' | 'line'
+      measure: string
+      unit: string
+      /** value: parsed number; text: as the passage writes it */
+      points: ({ label: string; value: number; text: string } & Cites)[]
+    }
 )
