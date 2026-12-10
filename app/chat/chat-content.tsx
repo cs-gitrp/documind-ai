@@ -10,7 +10,7 @@ import { useWorkspace } from '@/lib/workspace'
 import { getChatSession, sendMessage, toSource, transcribeAudio } from '@/lib/api'
 import { friendlyStreamError, parseChatStream } from '@/lib/chat-stream'
 import { parseDate, plural, stripExt } from '@/lib/format'
-import type { ChatMessage, ChatMode, DocBrief, DocumentItem, Source } from '@/lib/types'
+import type { ChatMessage, ChatMode, DocBrief, DocumentItem, RouteInfo, Source } from '@/lib/types'
 import { FileBadge, btn } from '@/components/shared/brand'
 import {
   DropdownMenu,
@@ -44,6 +44,33 @@ const SUGGESTIONS = [
 let idSeq = 0
 const nextId = () => `m-${Date.now()}-${++idSeq}`
 
+/** C2: the mode chosen for each conversation (an override from the route chip sticks to that conversation). */
+const SESSION_MODES = 'documind_session_modes'
+const sessionModes = {
+  get(id: string): ChatMode | null {
+    try {
+      return JSON.parse(localStorage.getItem(SESSION_MODES) || '{}')[id] ?? null
+    } catch {
+      return null
+    }
+  },
+  set(id: string, m: ChatMode) {
+    try {
+      const all = JSON.parse(localStorage.getItem(SESSION_MODES) || '{}')
+      all[id] = m
+      const ids = Object.keys(all)
+      if (ids.length > 200) delete all[ids[0]]
+      localStorage.setItem(SESSION_MODES, JSON.stringify(all))
+    } catch {
+      /* storage full or blocked: the choice just isn't remembered */
+    }
+  },
+}
+
+/** An auto-mode answer: keep the route, and show it as the pipeline it resolved to. */
+const routed = (route: RouteInfo | undefined): Partial<ChatMessage> =>
+  route ? { route, mode: route.route === 'agent' ? 'agent' : 'rag' } : {}
+
 export default function ChatContent() {
   const params = useSearchParams()
   const router = useRouter()
@@ -68,7 +95,7 @@ export default function ChatContent() {
   // Voice: refs so callbacks created once (hands-free) always see the latest send/busy/speaker.
   const speakerRef = useRef<Speaker | null>(null)
   const busyRef = useRef(false)
-  const sendRef = useRef<((text: string, opts?: { replaceLast?: boolean; voice?: Heard }) => Promise<void>) | null>(null)
+  const sendRef = useRef<((text: string, opts?: { replaceLast?: boolean; voice?: Heard; mode?: ChatMode }) => Promise<void>) | null>(null)
   const handsFreeRef = useRef<HandsFree | null>(null)
   const thinkingRef = useRef(false)
   const sessionToken = useRef<object | null>(null)
@@ -85,15 +112,21 @@ export default function ChatContent() {
   const briefOn = useFeature('brief')
   const { state: briefState, retry: retryBrief } = useArtifact<DocBrief>(doc?.id, 'brief', briefOn && !!doc)
 
+  // C2: Auto is the default where the backend can route; a choice is remembered globally and per conversation.
+  const autoOn = useFeature('auto_mode')
+  useEffect(() => {
+    setEvidenceOpen(localStorage.getItem('documind_evidence') !== 'hidden')
+  }, [])
   useEffect(() => {
     const saved = localStorage.getItem('documind_mode') as ChatMode | null
     if (saved === 'rag' || saved === 'agent') setMode(saved)
-    setEvidenceOpen(localStorage.getItem('documind_evidence') !== 'hidden')
-  }, [])
+    else setMode(autoOn ? 'auto' : 'rag')
+  }, [autoOn])
 
-  const changeMode = (m: ChatMode) => {
+  const changeMode = (m: ChatMode, forSession: string | null = sessionId) => {
     setMode(m)
     localStorage.setItem('documind_mode', m)
+    if (forSession) sessionModes.set(forSession, m)
   }
 
   const mapSources = useCallback(
@@ -147,6 +180,8 @@ export default function ChatContent() {
         }
         setSessionId(targetSession)
         sessionStorage.setItem('documind_session_id', targetSession)
+        const kept = sessionModes.get(targetSession)
+        if (kept && (kept !== 'auto' || autoOn)) setMode(kept)
         const restored: ChatMessage[] = rows.map((m) => ({
           id: m.id,
           role: m.role,
@@ -158,6 +193,7 @@ export default function ChatContent() {
             serverId: m.id,
             feedback: m.feedback ?? null,
             ...((m.mode === 'rag' || m.mode === 'agent') && { mode: m.mode }),
+            ...(m.route && { route: m.route }),
           }),
         }))
         setMessages(restored)
@@ -171,12 +207,12 @@ export default function ChatContent() {
 
   // ── Sending ──
   const send = useCallback(
-    async (text: string, opts: { replaceLast?: boolean; voice?: Heard } = {}) => {
+    async (text: string, opts: { replaceLast?: boolean; voice?: Heard; mode?: ChatMode } = {}) => {
       if (!docId || busyRef.current) return
       const controller = new AbortController()
       abortRef.current = controller
       const assistantId = nextId()
-      const usedMode = mode
+      const usedMode = opts.mode ?? mode
       const voice = opts.voice
 
       setMessages((prev) => {
@@ -185,7 +221,7 @@ export default function ChatContent() {
           : [...prev, { id: nextId(), role: 'user' as const, content: text, timestamp: new Date(), spoken: !!voice }]
         return [
           ...base,
-          { id: assistantId, role: 'assistant', content: '', timestamp: new Date(), status: 'streaming', mode: usedMode, tools: [], ...(voice && { voice: { lang: voice.lang, heardMs: voice.heardMs } }) },
+          { id: assistantId, role: 'assistant', content: '', timestamp: new Date(), status: 'streaming', ...(usedMode !== 'auto' && { mode: usedMode }), tools: [], ...(voice && { voice: { lang: voice.lang, heardMs: voice.heardMs } }) },
         ]
       })
       setBusy(true)
@@ -239,7 +275,7 @@ export default function ChatContent() {
           if (done) break
           buffer += decoder.decode(value, { stream: true })
           parsed = parseChatStream(buffer)
-          patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }) })
+          patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }), ...routed(parsed.route) })
           speaker?.feed(parsed.answer)
           if (parsed.complete) break
         }
@@ -256,6 +292,7 @@ export default function ChatContent() {
           ...(parsed.perf && { perf: parsed.perf }),
           ...(parsed.guard && { guard: parsed.guard }),
           ...(parsed.perf?.message_id && { serverId: parsed.perf.message_id }),
+          ...routed(parsed.route),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
@@ -392,6 +429,14 @@ export default function ChatContent() {
   const regenerate = () => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
     if (lastUser) send(lastUser.content, { replaceLast: true })
+  }
+
+  /** C2 override: ask the last question again in the other mode, and keep that mode for this conversation. */
+  const reask = (m: 'rag' | 'agent') => {
+    const lastUser = [...messages].reverse().find((x) => x.role === 'user')
+    if (!lastUser) return
+    changeMode(m)
+    send(lastUser.content, { replaceLast: true, mode: m })
   }
 
   const switchDoc = (id: string) => {
@@ -555,6 +600,7 @@ export default function ChatContent() {
                     onShowSources={() => showEvidence(m.id)}
                     onCite={(n) => showEvidence(m.id, n)}
                     onRegenerate={!busy ? regenerate : undefined}
+                    onReask={!busy && m.id === lastAssistantId ? reask : undefined}
                     onFeedback={(fb) => setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, feedback: fb } : x)))}
                   />
                 ),
@@ -593,6 +639,7 @@ export default function ChatContent() {
           )}
           <Composer
             ref={composerRef}
+            autoAvailable={autoOn}
             onSend={(t) => send(t)}
             onStop={stop}
             busy={busy}

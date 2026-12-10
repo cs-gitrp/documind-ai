@@ -149,7 +149,7 @@ export function EvidenceList({
   const usedIdx = sources.map((_, i) => i).filter((i) => cited.has(i + 1))
   const otherIdx = sources.map((_, i) => i).filter((i) => !cited.has(i + 1))
   const refused = !usedIdx.length && REFUSAL.test(answer)
-  const allWeak = sources.every((s) => matchLevel(s).label === 'Weak match')
+  const allWeak = sources.every((s) => s.origin !== 'brief' && matchLevel(s).label === 'Weak match')
   // With no citations to go by (older answers, or none parsed), show every passage as before.
   const grouped = usedIdx.length > 0 || refused
 
@@ -216,6 +216,12 @@ export function EvidenceList({
             {copied === i ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           </button>
         </div>
+        {s.origin === 'brief' ? (
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[10.5px] font-medium text-foreground/80"
+             title="The document brief cites this passage for the sentence above; it was checked against the text when the brief was made, not found by a search.">
+            <span className="size-1.5 rounded-full bg-evidence" /> Cited by the brief · chunk #{s.chunkId}
+          </p>
+        ) : (<>
         <div className="mt-3 flex items-center gap-3">
           <ScoreMeter value={m.value} className="flex-1" />
           <span
@@ -237,6 +243,7 @@ export function EvidenceList({
           <span className="text-border">│</span>
           <Stat label="chunk" value={`#${s.chunkId}`} hint="Passage number in reading order (where it sits in the document)." />
         </div>
+        </>)}
         <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
           <Highlighted text={s.text} terms={terms} />
           {s.text.length >= 295 && <span className="text-muted-foreground">…</span>}

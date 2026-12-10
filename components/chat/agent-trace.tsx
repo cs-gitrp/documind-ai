@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, ChevronDown, CircleSlash, MinusCircle, ShieldCheck, SplitSquareHorizontal } from 'lucide-react'
+import { Check, ChevronDown, CircleHelp, CircleSlash, MinusCircle, ShieldCheck, SplitSquareHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { AgentStep, CheckedClaim } from '@/lib/types'
 
@@ -81,6 +81,7 @@ const VERDICT = {
   partial: { label: 'Partly supported', icon: SplitSquareHorizontal, cls: 'text-warning' },
   no: { label: 'Not supported', icon: CircleSlash, cls: 'text-destructive' },
   'n/a': { label: 'Not in document', icon: MinusCircle, cls: 'text-muted-foreground' },
+  unverified: { label: 'Not checked', icon: CircleHelp, cls: 'text-muted-foreground' },
 } as const
 
 /** The agent's claim-level self-check: summary chip, expandable to every claim with its quote. */
@@ -104,7 +105,10 @@ export function SelfCheck({ claims, pending }: { claims: CheckedClaim[] | null |
   const partial = count('partial')
   const no = count('no')
   const na = count('n/a')
+  const unchecked = count('unverified')
   const factual = yes + partial + no
+  const byModel = claims.filter((c) => c.checker === 'model').length
+  const byLlm = claims.filter((c) => c.checker === 'llm').length
 
   return (
     <div className="mt-3">
@@ -124,6 +128,7 @@ export function SelfCheck({ claims, pending }: { claims: CheckedClaim[] | null |
           {partial ? ` · ${partial} partial` : ''}
           {no ? ` · ${no} unsupported` : ''}
           {na ? ` · ${na} not in document` : ''}
+          {unchecked ? ` · ${unchecked} not checked` : ''}
         </span>
         <ChevronDown className={cn('size-3 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
@@ -151,6 +156,8 @@ export function SelfCheck({ claims, pending }: { claims: CheckedClaim[] | null |
           })}
           <li className="pt-1 text-[11px] text-muted-foreground">
             Every verified claim comes with a quote that was found word for word in the retrieved passages.
+            {byModel + byLlm > 0 &&
+              ` Checked by DocuMind’s verifier model (${byModel})${byLlm ? ` and the language model, for the ones the model wasn’t sure about (${byLlm})` : ''}.`}
           </li>
         </ul>
       )}
