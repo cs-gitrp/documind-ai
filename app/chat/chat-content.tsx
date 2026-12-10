@@ -24,6 +24,8 @@ import { AssistantMessage, UserMessage } from '@/components/chat/message'
 import { FollowUps } from '@/components/chat/follow-ups'
 import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-brief'
 import { SourceViewerProvider } from '@/components/chat/source-viewer'
+import { GlossaryProvider } from '@/components/chat/glossary'
+import { getReadingLevel } from '@/lib/reading-level'
 
 // S3: React Flow + ELK load only when a map is opened.
 const ConceptMap = dynamic(() => import('@/components/map/concept-map').then((m) => m.ConceptMap), { ssr: false })
@@ -112,6 +114,7 @@ export default function ChatContent() {
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
   const mapOn = useFeature('concept_map')
+  const readingLevelOn = useFeature('reading_level')
   const [mapOpen, setMapOpen] = useState(false)
   docIdRef.current = doc?.id
   // S1: the brief replaces the empty chat, then waits as a card at the top of the conversation.
@@ -252,7 +255,16 @@ export default function ChatContent() {
       speakerRef.current = speaker
 
       try {
-        const res = await sendMessage({ query: text, documentId: docId, sessionId, mode: usedMode, signal: controller.signal, voice: !!voice, language: voice?.lang })
+        const res = await sendMessage({
+          query: text,
+          documentId: docId,
+          sessionId,
+          mode: usedMode,
+          signal: controller.signal,
+          voice: !!voice,
+          language: voice?.lang,
+          level: readingLevelOn ? getReadingLevel() : undefined,
+        })
         if (res.status === 404 && sessionId) {
           // Session vanished (deleted elsewhere): start a fresh one.
           setSessionId(null)
@@ -324,7 +336,7 @@ export default function ChatContent() {
         abortRef.current = null
       }
     },
-    [docId, mode, sessionId, mapSources, refresh],
+    [docId, mode, sessionId, mapSources, refresh, readingLevelOn],
   )
   sendRef.current = send
 
@@ -508,6 +520,7 @@ export default function ChatContent() {
 
   return (
     <SourceViewerProvider doc={doc}>
+      <GlossaryProvider entries={briefState.status === 'ready' ? briefState.artifact.payload.glossary : []}>
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Chat header */}
@@ -713,6 +726,7 @@ export default function ChatContent() {
           </SheetContent>
         </Sheet>
       )}
+      </GlossaryProvider>
     </SourceViewerProvider>
   )
 }
