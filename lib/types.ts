@@ -29,9 +29,22 @@ export interface Source {
   filename: string
   /** The passage contains text addressed to an AI (possible prompt injection). */
   flagged?: boolean
+  /** Cited by the document brief (auto mode summaries), not found by a search: no retrieval scores. */
+  origin?: 'brief'
 }
 
-export type ChatMode = 'rag' | 'agent'
+export type ChatMode = 'rag' | 'agent' | 'auto'
+
+/** C2 auto mode: how DocuMind chose to answer (services/routing.py). */
+export interface RouteInfo {
+  route: 'rag' | 'agent' | 'brief' | 'smalltalk'
+  intent: 'smalltalk' | 'fact' | 'opinion' | 'multi_part' | 'visual' | 'summary'
+  reason: string
+  confidence: number
+  /** 'model' (M1) or 'rules' (fallback) */
+  source: string
+  ms: number
+}
 
 /** One step reported by the LangGraph agent while it works. */
 export interface AgentStep {
@@ -51,7 +64,11 @@ export interface AgentStep {
 export interface CheckedClaim {
   text: string
   cited?: number[]
-  supported: 'yes' | 'partial' | 'no' | 'n/a'
+  /** 'unverified': the verifier model was unsure and the LLM check was unavailable */
+  supported: 'yes' | 'partial' | 'no' | 'n/a' | 'unverified'
+  /** who decided: the trained verifier (M2), the LLM, a rule, or nobody */
+  checker?: 'model' | 'llm' | 'rules' | 'none'
+  confidence?: number
   supported_raw?: string
   evidence?: string
   evidence_verified?: boolean
@@ -95,7 +112,10 @@ export interface ChatMessage {
   /** Prompt-injection guard report, when it found something. */
   guard?: GuardNotice
   status?: 'streaming' | 'done' | 'error' | 'stopped'
-  mode?: ChatMode
+  /** The pipeline that produced the answer (auto mode resolves to rag or agent). */
+  mode?: 'rag' | 'agent'
+  /** Auto mode: the route DocuMind chose, and why. */
+  route?: RouteInfo
   /** The answer's id on the server (needed to rate it). */
   serverId?: string
   /** This browser's rating of the answer. */

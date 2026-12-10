@@ -5,12 +5,13 @@
  *   \n⟦step {json}⟧\n      a graph step (plan / retrieve / grade / rewrite / answer / verify)
  *   \n⟦claims [json]⟧\n    the self-check verdicts (or null if the check failed)
  *   \n⟦guard {json}⟧\n     prompt-injection guard report (links removed, leaks withheld)
+ *   \n⟦route {json}⟧\n     auto mode: the chosen route and why (C2), before the answer
  *   \n[🔧 Used tool: a, b]\n  legacy tool markers (older backends)
  * Chunks can split anywhere, including inside a marker, so we always parse the
  * whole buffer received so far.
  */
 
-import type { AgentStep, CheckedClaim, GuardNotice, TraceSummary } from './types'
+import type { AgentStep, CheckedClaim, GuardNotice, RouteInfo, TraceSummary } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
@@ -18,6 +19,8 @@ const STEP_RE = /\n?⟦step (\{[\s\S]*?\})⟧\n?/g
 const CLAIMS_RE = /\n?⟦claims ([\s\S]*?)⟧\n?/g
 const TRACE_RE = /\n?⟦trace (\{[\s\S]*?\})⟧\n?/g
 const GUARD_RE = /\n?⟦guard (\{[\s\S]*?\})⟧\n?/g
+/** Auto mode (C2): how DocuMind chose to answer, sent before the answer. */
+const ROUTE_RE = /\n?⟦route (\{[\s\S]*?\})⟧\n?/g
 
 export const WITHHELD =
   "This answer was withheld because it repeated DocuMind's internal instructions, which usually means a document tried to manipulate the model."
@@ -32,6 +35,8 @@ export interface ParsedStream {
   perf: TraceSummary | undefined
   /** prompt-injection guard report, when the server sent one */
   guard: GuardNotice | undefined
+  /** auto mode: the route, as soon as it arrives (first thing in the stream) */
+  route: RouteInfo | undefined
   sessionId: string | null
   rawSources: unknown[] | null
   complete: boolean
@@ -97,6 +102,16 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
+  let route: RouteInfo | undefined
+  body = body.replace(ROUTE_RE, (_, json: string) => {
+    try {
+      route = JSON.parse(json)
+    } catch {
+      /* ignore a malformed route */
+    }
+    return ''
+  })
+
   let guard: GuardNotice | undefined
   body = body.replace(GUARD_RE, (_, json: string) => {
     try {
@@ -121,7 +136,7 @@ export function parseChatStream(buffer: string): ParsedStream {
   // Hide a marker that is still arriving.
   body = body.replace(/\n?(⟦[^⟧]*|\[🔧[^\]]*)$/, '')
 
-  return { answer: body.trimStart(), tools, steps, claims, perf, guard, sessionId, rawSources, complete }
+  return { answer: body.trimStart(), tools, steps, claims, perf, guard, route, sessionId, rawSources, complete }
 }
 
 /** Old backend error payload for a missing index → friendly message. */

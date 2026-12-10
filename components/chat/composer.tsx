@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, Bot, Square, Telescope } from 'lucide-react'
+import { ArrowUp, Bot, Sparkles, Square, Telescope } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ChatMode } from '@/lib/types'
 import { Kbd } from '@/components/shared/brand'
@@ -12,6 +12,7 @@ export interface ComposerHandle {
 }
 
 const MODES: { id: ChatMode; label: string; icon: typeof Bot; hint: string }[] = [
+  { id: 'auto', label: 'Auto', icon: Sparkles, hint: 'DocuMind picks a fast answer, the agent or the brief for each question, and says why.' },
   { id: 'rag', label: 'Retrieve', icon: Telescope, hint: 'Hybrid search + rerank, then one grounded answer. Fast.' },
   { id: 'agent', label: 'Agent', icon: Bot, hint: 'Splits multi-part questions, retries weak searches, and self-checks every claim. Slower, more careful.' },
 ]
@@ -28,8 +29,10 @@ export const Composer = forwardRef<
     placeholder?: string
     /** Extra controls left of the send button (voice input). */
     extra?: React.ReactNode
+    /** The backend can route by itself (C2 auto mode). */
+    autoAvailable?: boolean
   }
->(function Composer({ onSend, onStop, busy, disabled, mode, onModeChange, placeholder, extra }, ref) {
+>(function Composer({ onSend, onStop, busy, disabled, mode, onModeChange, placeholder, extra, autoAvailable }, ref) {
   const [value, setValue] = useState('')
   const taRef = useRef<HTMLTextAreaElement>(null)
 
@@ -56,7 +59,8 @@ export const Composer = forwardRef<
     setValue('')
   }
 
-  const activeMode = MODES.find((m) => m.id === mode)!
+  const modes = MODES.filter((m) => m.id !== 'auto' || autoAvailable)
+  const activeMode = modes.find((m) => m.id === mode) ?? modes[0]
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -85,7 +89,7 @@ export const Composer = forwardRef<
         />
         <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
           <div className="flex rounded-lg bg-surface p-0.5" role="radiogroup" aria-label="Answer mode">
-            {MODES.map((m) => (
+            {modes.map((m) => (
               <button
                 key={m.id}
                 role="radio"

@@ -11,6 +11,7 @@ import { Speaker, canSpeak } from '@/lib/voice/speech'
 import type { ChatMessage, Feedback, FeedbackReason, GuardNotice } from '@/lib/types'
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
+import { RouteChip } from './route-chip'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 
@@ -181,6 +182,7 @@ export function AssistantMessage({
   onShowSources,
   onCite,
   onRegenerate,
+  onReask,
   onFeedback,
   isLast,
 }: {
@@ -189,6 +191,8 @@ export function AssistantMessage({
   onShowSources: () => void
   onCite: (n: number) => void
   onRegenerate?: () => void
+  /** C2: re-ask the last question in another mode (auto-routed answers only). */
+  onReask?: (mode: 'rag' | 'agent') => void
   /** Update this answer's rating in the conversation state. */
   onFeedback?: (fb: Feedback | null) => void
   isLast: boolean
@@ -240,6 +244,7 @@ export function AssistantMessage({
 
   return (
     <article className="group animate-in fade-in-0 duration-300">
+      {message.route && <RouteChip route={message.route} onReask={message.status === 'streaming' ? undefined : onReask} />}
       {message.steps && message.steps.length > 0 && <AgentTrace steps={message.steps} live={streaming && !message.content} />}
 
       {!message.steps?.length && message.tools && message.tools.length > 0 && (

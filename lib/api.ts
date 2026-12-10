@@ -90,6 +90,7 @@ export function toSource(s: any, filename: string): Source {
     docId: s.doc_id,
     filename,
     flagged: !!s.flagged,
+    ...(s.origin === 'brief' && { origin: 'brief' as const }),
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
