@@ -277,3 +277,10 @@ export type VisualAnswer = { title: string; verified: boolean; dropped: number }
       points: ({ label: string; value: number; text: string } & Cites)[]
     }
 )
+
+/** U3: quiz and flashcards from the document (services/study.py). Every item cites its passages. */
+export interface StudyData {
+  questions: { question: string; options: string[]; answer: number; explanation: string; cites: ChunkRef[]; support?: string | null }[]
+  cards: { front: string; back: string; cites: ChunkRef[]; support?: string | null }[]
+  stats: { passages: number; of: number; dropped_uncited: number; dropped_unsupported: number; dropped_malformed: number }
+}

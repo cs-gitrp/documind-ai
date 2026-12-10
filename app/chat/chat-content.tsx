@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, Network, Plus, Upload } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, FileSearch, GraduationCap, Network, Plus, Upload } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -29,6 +29,7 @@ import { getReadingLevel } from '@/lib/reading-level'
 
 // S3: React Flow + ELK load only when a map is opened.
 const ConceptMap = dynamic(() => import('@/components/map/concept-map').then((m) => m.ConceptMap), { ssr: false })
+const StudyPanel = dynamic(() => import('@/components/study/study-panel').then((m) => m.StudyPanel), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
@@ -114,6 +115,8 @@ export default function ChatContent() {
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
   const mapOn = useFeature('concept_map')
+  const studyOn = useFeature('study')
+  const [studyOpen, setStudyOpen] = useState(false)
   const readingLevelOn = useFeature('reading_level')
   const [mapOpen, setMapOpen] = useState(false)
   docIdRef.current = doc?.id
@@ -574,6 +577,15 @@ export default function ChatContent() {
                 <Network className="size-4" /> <span className="hidden sm:inline">Map</span>
               </button>
             )}
+            {studyOn && doc && (
+              <button
+                onClick={() => setStudyOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="Quiz and flashcards from this document, each answer checked against its passage"
+              >
+                <GraduationCap className="size-4" /> <span className="hidden sm:inline">Study</span>
+              </button>
+            )}
             <ShareButton sessionId={sessionId} />
             <button
               onClick={newChat}
@@ -723,6 +735,14 @@ export default function ChatContent() {
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(1280px,96vw)]" showCloseButton={false}>
             <SheetTitle className="sr-only">Map of {doc.filename}</SheetTitle>
             {mapOpen && <ConceptMap docId={doc.id} filename={doc.filename} onClose={() => setMapOpen(false)} />}
+          </SheetContent>
+        </Sheet>
+      )}
+      {studyOn && doc && (
+        <Sheet open={studyOpen} onOpenChange={setStudyOpen}>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(900px,96vw)]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Study {doc.filename}</SheetTitle>
+            {studyOpen && <StudyPanel docId={doc.id} filename={doc.filename} onClose={() => setStudyOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
