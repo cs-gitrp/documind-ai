@@ -12,6 +12,7 @@ import type { ChatMessage, Feedback, FeedbackReason, GuardNotice } from '@/lib/t
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 import { RouteChip } from './route-chip'
+import { VisualAnswerView } from '@/components/visual/visual-answer'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 
@@ -267,7 +268,9 @@ export function AssistantMessage({
               '[&_.prose-answer>*:last-child]:after:ml-0.5 [&_.prose-answer>*:last-child]:after:inline-block [&_.prose-answer>*:last-child]:after:h-[1.05em] [&_.prose-answer>*:last-child]:after:w-[2px] [&_.prose-answer>*:last-child]:after:translate-y-[3px] [&_.prose-answer>*:last-child]:after:bg-brand [&_.prose-answer>*:last-child]:after:animate-caret [&_.prose-answer>*:last-child]:after:content-[""]',
           )}
         >
-          {(() => {
+          {message.visual ? (
+            <VisualAnswerView visual={message.visual} sources={sources} onCite={onCite} />
+          ) : (() => {
             const [facts, reasoning] = splitReasoning(message.content)
             const cites = sources.length || (streaming ? 10 : 0)
             return (

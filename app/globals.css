@@ -147,6 +147,14 @@
   /* Two-series pair (helpful / not helpful). Validated: CVD ΔE 26.6, normal 35.2; orange < 3:1 so always labelled + table */
   --viz-pos: #257de0;
   --viz-neg: #f47230;
+  /* Concept map communities (S3): categorical slots 1-3, validated all-pairs on the card surface in both
+     themes (4+ hues fail); smaller communities use the neutral. Nodes are always labelled. */
+  --map-1: #257de0;
+  --map-2: #f47230;
+  --map-3: #00b894;
+  --map-other: #8a857c;
+  --map-edge: oklch(0.2 0.008 70 / 28%);
+  --map-grid: oklch(0.2 0.008 70 / 10%);
   --field-hit: oklch(0.86 0.15 95 / 85%);
 }
 
@@ -209,6 +217,12 @@
   --viz-grid: oklch(0.93 0.006 85 / 9%);
   --viz-pos: #338ced;
   --viz-neg: #e76624;
+  --map-1: #338ced;
+  --map-2: #e76624;
+  --map-3: #00a888;
+  --map-other: #77736b;
+  --map-edge: oklch(0.93 0.006 85 / 26%);
+  --map-grid: oklch(0.93 0.006 85 / 8%);
   --field-hit: oklch(0.82 0.13 92 / 55%);
 }
 

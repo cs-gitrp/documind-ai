@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import type { Source } from '@/lib/types'
 import { ScoreMeter } from '@/components/shared/brand'
 import { useOpenSource } from './source-viewer'
+import { useGlossaryText } from './glossary'
 
 const STOP = new Set(
   'the a an and or of to in on for with what which who whom is are was were be been how why when where does do did this that these those about from into than then them they it its as at by can could should would will your you our'.split(
@@ -24,7 +25,12 @@ function keywords(question: string) {
   )
 }
 
+/** Passage text with the question's words marked and the document's glossary terms (U2) explained on hover. */
 function Highlighted({ text, terms }: { text: string; terms: string[] }) {
+  return <>{useGlossaryText(text, (part, key) => <QueryMarks key={key} text={part} terms={terms} />)}</>
+}
+
+function QueryMarks({ text, terms }: { text: string; terms: string[] }) {
   if (!terms.length) return <>{text}</>
   // Mark whole words that start with a query term ("grow" marks "growth", not "Grow|th").
   const re = new RegExp(`\\b((?:${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[a-z0-9]*)`, 'gi')

@@ -116,6 +116,8 @@ export interface ChatMessage {
   mode?: 'rag' | 'agent'
   /** Auto mode: the route DocuMind chose, and why. */
   route?: RouteInfo
+  /** S4: drawn as a flowchart, timeline or table (content keeps the same answer as text). */
+  visual?: VisualAnswer
   /** The answer's id on the server (needed to rate it). */
   serverId?: string
   /** This browser's rating of the answer. */
@@ -224,4 +226,61 @@ export interface EvalSummary {
   hit_rate_at_k: number
   mrr: number
   faithfulness_score: number
+}
+
+/** S3: a document's concept map (services/concept_map.py). Every node and link cites its passages. */
+export interface MapNode {
+  id: string
+  label: string
+  type: string
+  description: string
+  cites: ChunkRef[]
+  support?: 'yes' | 'partial' | null
+  community: number
+  degree: number
+  mentions: number
+}
+
+export interface MapEdge {
+  id: string
+  source: string
+  target: string
+  label: string
+  cites: ChunkRef[]
+  support?: 'yes' | 'partial' | null
+}
+
+export interface ConceptMapData {
+  nodes: MapNode[]
+  edges: MapEdge[]
+  communities: number
+  total_concepts: number
+  total_links: number
+  stats: { windows: number; passages: number; dropped_uncited?: number; dropped_unsupported?: number; windows_verified?: number }
+}
+
+/** S4: a visual answer (services/visual.py). `cites` are the answer's passage numbers ([n]). */
+interface Cites {
+  cites: number[]
+  support?: 'yes' | 'partial' | null
+}
+export type VisualAnswer = { title: string; verified: boolean; dropped: number } & (
+  | { kind: 'flow'; steps: ({ id: string; text: string } & Cites)[]; arrows: { from: string; to: string; label: string }[] }
+  | { kind: 'timeline'; events: ({ date: string; text: string } & Cites)[] }
+  | { kind: 'table'; columns: string[]; rows: ({ cells: string[] } & Cites)[] }
+  | {
+      kind: 'chart'
+      chart: 'bar' | 'line'
+      measure: string
+      unit: string
+      /** value: parsed number; text: as the passage writes it */
+      points: ({ label: string; value: number; text: string } & Cites)[]
+    }
+)
+
+/** U3: quiz and flashcards from the document (services/study.py). Every item cites its passages. */
+export interface StudyData {
+  questions: { question: string; options: string[]; answer: number; explanation: string; cites: ChunkRef[]; support?: string | null }[]
+  cards: { front: string; back: string; cites: ChunkRef[]; support?: string | null }[]
+  stats: { passages: number; of: number; dropped_uncited: number; dropped_unsupported: number; dropped_malformed: number }
 }

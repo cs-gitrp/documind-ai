@@ -12,6 +12,8 @@ import { PageHeader } from '@/components/shared/brand'
 import { useConfirm } from '@/components/shared/confirm'
 import { ConnectAssistant } from '@/components/settings/connect-assistant'
 import { VoiceSetting } from '@/components/settings/voice-setting'
+import { ReadingLevelSetting } from '@/components/settings/reading-level-setting'
+import { useFeature } from '@/lib/features'
 
 const DEFAULTS: RagSettings = { temperature: 0.3, chunk_size: 1024, chunk_overlap: 128, response_mode: 'balanced' }
 
@@ -160,6 +162,7 @@ function SaveRow({ show, saving, onSave, onDiscard }: { show: boolean; saving: b
 }
 
 export default function SettingsPage() {
+  const readingLevelOn = useFeature('reading_level')
   const { theme, setTheme } = useTheme()
   const { storage, refresh } = useWorkspace()
   const confirm = useConfirm()
@@ -310,6 +313,15 @@ export default function SettingsPage() {
         </div>
         <SaveRow show={styleDirty} saving={saving} onSave={save} onDiscard={discard} />
       </Section>
+
+      {readingLevelOn && (
+        <Section
+          title="Reading level"
+          description="How answers are written. The facts and citations are the same at every level. Saved in this browser."
+        >
+          <ReadingLevelSetting />
+        </Section>
+      )}
 
       <Section title="Voice" description="How answers to spoken questions are read aloud. Saved in this browser.">
         <VoiceSetting />

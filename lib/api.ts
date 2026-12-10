@@ -163,6 +163,8 @@ export function sendMessage(opts: {
   voice?: boolean
   /** T4: the language speech-to-text heard ('hi' | 'en'); typed questions are detected by the server */
   language?: string
+  /** U2: simple | expert (standard is the default and isn't sent) */
+  level?: string
 }) {
   return fetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
@@ -174,6 +176,7 @@ export function sendMessage(opts: {
       mode: opts.mode,
       ...(opts.voice && { voice: true }),
       ...(opts.language && { language: opts.language }),
+      ...(opts.level && opts.level !== 'standard' && { level: opts.level }),
     }),
     signal: opts.signal,
   })

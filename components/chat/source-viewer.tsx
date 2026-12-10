@@ -51,7 +51,7 @@ function loadPdfJs(): Promise<PdfJs> {
 const pdfCache = new Map<string, Promise<import('pdfjs-dist').PDFDocumentProxy>>()
 
 const QUALITY_NOTE: Record<MatchQuality, string> = {
-  exact: 'The highlighted text is the exact passage the answer used.',
+  exact: 'The highlighted text is the exact cited passage.',
   anchors: 'Highlighted from the passage’s first and last lines (the PDF splits the text slightly differently).',
   partial: 'Part of the passage is on this page; it may continue on the next one.',
   none: 'Couldn’t pinpoint the passage on this page; it’s from this page of the document.',

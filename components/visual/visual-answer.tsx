@@ -1,0 +1,158 @@
+'use client'
+
+import { useRef } from 'react'
+import dynamic from 'next/dynamic'
+import { Copy, Download, ShieldCheck } from 'lucide-react'
+import { toast } from 'sonner'
+import type { Source, VisualAnswer } from '@/lib/types'
+import { CitationChip } from '@/components/chat/markdown'
+import { ChartView } from './chart-view'
+
+// React Flow + ELK load only for flowcharts.
+const FlowView = dynamic(() => import('./flow-view').then((m) => m.FlowView), {
+  ssr: false,
+  loading: () => <div className="h-64 animate-pulse rounded-lg bg-surface" />,
+})
+
+export type Cite = (n: number) => void
+
+export function Chips({ cites, sources, onCite }: { cites: number[]; sources: Source[]; onCite?: Cite }) {
+  return (
+    <span className="ml-1 inline-flex">
+      {cites.map((n) => (
+        <CitationChip key={n} n={n} source={sources[n - 1]} onClick={onCite} />
+      ))}
+    </span>
+  )
+}
+
+/** S4: Mermaid text for any visual, so it can be pasted into docs, GitHub or Notion. */
+export function toMermaid(v: VisualAnswer): string {
+  const q = (s: string) => `"${s.replace(/"/g, "'")}"`
+  if (v.kind === 'flow') {
+    return [
+      'flowchart TD',
+      ...v.steps.map((s) => `  ${s.id}[${q(s.text)}]`),
+      ...v.arrows.map((a) => `  ${a.from} -->${a.label ? `|${q(a.label)}|` : ''} ${a.to}`),
+    ].join('\n')
+  }
+  if (v.kind === 'timeline') {
+    return ['timeline', `  title ${v.title}`, ...v.events.map((e) => `  ${e.date.replace(/:/g, ' ')} : ${e.text.replace(/:/g, ' ')}`)].join('\n')
+  }
+  if (v.kind === 'chart') {
+    return [
+      'xychart-beta',
+      `  title ${q(v.title)}`,
+      `  x-axis [${v.points.map((p) => q(p.label)).join(', ')}]`,
+      `  y-axis ${q(v.unit || v.measure)}`,
+      `  ${v.chart} [${v.points.map((p) => p.value).join(', ')}]`,
+    ].join('\n')
+  }
+  // Mermaid has no table: a Markdown table is the portable form.
+  return [`| ${v.columns.join(' | ')} |`, `|${v.columns.map(() => '---|').join('')}`, ...v.rows.map((r) => `| ${r.cells.join(' | ')} |`)].join('\n')
+}
+
+function Timeline({ v, sources, onCite }: { v: Extract<VisualAnswer, { kind: 'timeline' }>; sources: Source[]; onCite?: Cite }) {
+  return (
+    <ol className="relative !my-0 ml-2 list-none border-l-2 border-foreground/20 !pl-5">
+      {v.events.map((e, i) => (
+        <li key={i} className="relative !my-0 list-none pb-4 !pl-0 last:pb-0 before:hidden">
+          <span className="absolute -left-[26px] top-1 size-2.5 rounded-full border-2 border-card bg-ink" aria-hidden="true" />
+          <p className="font-mono text-[11.5px] font-medium text-muted-foreground">{e.date}</p>
+          <p className="text-[14px] leading-relaxed">
+            {e.text}
+            <Chips cites={e.cites} sources={sources} onCite={onCite} />
+          </p>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Table({ v, sources, onCite }: { v: Extract<VisualAnswer, { kind: 'table' }>; sources: Source[]; onCite?: Cite }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border">
+      <table className="w-full border-collapse text-[13.5px]">
+        <thead className="bg-surface">
+          <tr>
+            {v.columns.map((c) => (
+              <th key={c} className="border-b border-border px-3 py-2 text-left font-medium">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {v.rows.map((r, i) => (
+            <tr key={i} className="border-b border-border last:border-0">
+              {r.cells.map((cell, j) => (
+                <td key={j} className="px-3 py-2 align-top leading-relaxed">
+                  {cell}
+                  {j === r.cells.length - 1 && <Chips cites={r.cites} sources={sources} onCite={onCite} />}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const KIND_LABEL = { flow: 'Flowchart', timeline: 'Timeline', table: 'Table', chart: 'Chart' } as const
+
+/** S4: a visual answer, drawn from its validated structure. Every step, event and row cites its passages. */
+export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAnswer; sources: Source[]; onCite?: Cite }) {
+  const box = useRef<HTMLDivElement>(null)
+
+  const exportImage = async (kind: 'png' | 'svg') => {
+    if (!box.current) return
+    const { toPng, toSvg } = await import('html-to-image')
+    const url = await (kind === 'png' ? toPng : toSvg)(box.current, {
+      backgroundColor: getComputedStyle(document.body).backgroundColor,
+      filter: (n) => !(n instanceof HTMLElement && n.classList.contains('react-flow__controls')),
+    })
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${visual.title.replace(/[^\w-]+/g, '-').toLowerCase() || 'answer'}.${kind}`
+    a.click()
+  }
+  const copyMermaid = async () => {
+    await navigator.clipboard.writeText(toMermaid(visual))
+    toast.success(visual.kind === 'table' ? 'Table copied as Markdown' : 'Copied as Mermaid', {
+      description: visual.kind === 'table' ? undefined : 'Paste it into GitHub, Notion or any Mermaid editor.',
+    })
+  }
+
+  return (
+    <figure className="my-1">
+      <div ref={box} className="rounded-xl bg-card p-1">
+        <figcaption className="mb-3 flex items-baseline gap-2 px-1">
+          <span className="font-medium">{visual.title}</span>
+          <span className="label-mono">{KIND_LABEL[visual.kind]}</span>
+        </figcaption>
+        {visual.kind === 'flow' && <FlowView v={visual} sources={sources} onCite={onCite} />}
+        {visual.kind === 'timeline' && <Timeline v={visual} sources={sources} onCite={onCite} />}
+        {visual.kind === 'table' && <Table v={visual} sources={sources} onCite={onCite} />}
+        {visual.kind === 'chart' && <ChartView v={visual} sources={sources} onCite={onCite} />}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-muted-foreground">
+        {visual.verified && (
+          <span className="mr-2 inline-flex items-center gap-1" title="Each item was checked against the passage it cites">
+            <ShieldCheck className="size-3.5 text-success" /> Checked against the document
+            {visual.dropped ? ` · ${visual.dropped} unsupported item${visual.dropped === 1 ? '' : 's'} left out` : ''}
+          </span>
+        )}
+        <button onClick={() => exportImage('png')} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground">
+          <Download className="size-3.5" /> PNG
+        </button>
+        <button onClick={() => exportImage('svg')} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground">
+          <Download className="size-3.5" /> SVG
+        </button>
+        <button onClick={copyMermaid} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground">
+          <Copy className="size-3.5" /> {visual.kind === 'table' ? 'Markdown' : 'Mermaid'}
+        </button>
+      </div>
+    </figure>
+  )
+}
