@@ -319,3 +319,9 @@ export interface CachedInfo {
   similarity: number
   created_at: string | null
 }
+
+/** R3: the document checked against itself (services/consistency.py). Every finding cites its passages. */
+export interface ConsistencyData {
+  findings: { kind: 'statements' | 'numbers' | 'gap'; summary: string; detail: string; cites: ChunkRef[]; confirmed_by: string }[]
+  stats: { passages: number; candidates: number; confirmed: number | null; statements_checked: boolean }
+}
