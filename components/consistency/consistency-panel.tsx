@@ -1,7 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { Calculator, FileQuestion, Loader2, RotateCcw, ScanText, ShieldAlert, ShieldCheck, Split, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { createArtifact } from '@/lib/api'
 import { useArtifact } from '@/lib/use-artifact'
+import { plural } from '@/lib/format'
 import type { ConsistencyData } from '@/lib/types'
 import { useOpenSource } from '@/components/chat/source-viewer'
 
@@ -15,6 +19,18 @@ const KIND = {
 export function ConsistencyPanel({ docId, filename, onClose }: { docId: string; filename: string; onClose: () => void }) {
   const { state, retry } = useArtifact<ConsistencyData>(docId, 'consistency', true)
   const viewer = useOpenSource()
+  const [starting, setStarting] = useState(false)
+  const again = async () => {
+    setStarting(true)
+    try {
+      await createArtifact<ConsistencyData>(docId, 'consistency', true)
+      retry()
+    } catch (e) {
+      toast.error('Couldn’t check again', { description: e instanceof Error ? e.message : undefined })
+    } finally {
+      setStarting(false)
+    }
+  }
   return (
     <div className="flex h-full flex-col bg-background">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
@@ -33,8 +49,8 @@ export function ConsistencyPanel({ docId, filename, onClose }: { docId: string; 
               <div className="mx-auto max-w-2xl space-y-6">
                 {!findings.length && (
                   <div className="flex flex-col items-center gap-2 pt-10 text-center">
-                    <ShieldCheck className="size-6 text-success" />
-                    <p className="font-medium">No contradictions or gaps found</p>
+                    {stats.statements_checked ? <ShieldCheck className="size-6 text-success" /> : <ShieldAlert className="size-6 text-warning" />}
+                    <p className="font-medium">{stats.statements_checked ? 'No contradictions or gaps found' : 'Nothing found so far, but the check isn’t complete'}</p>
                   </div>
                 )}
                 {groups.map(({ k, items }) => {
@@ -69,9 +85,18 @@ export function ConsistencyPanel({ docId, filename, onClose }: { docId: string; 
                 <p className="text-center text-[11px] text-muted-foreground">
                   Checked {stats.passages} passages: totals and counts by arithmetic, references against the document’s sections
                   {stats.statements_checked
-                    ? `, and ${stats.candidates} pairs of similar statements confirmed by the language model.`
-                    : '. Statements couldn’t be compared right now (the language model was busy); try again later for those.'}
+                    ? `, and ${plural(stats.candidates, 'pair')} of similar statements by the language model.`
+                    : `. The language model was busy and checked ${stats.checked ?? 0} of ${plural(stats.candidates, 'pair')} of similar statements.`}
                 </p>
+                {!stats.statements_checked && (
+                  <button
+                    onClick={again}
+                    disabled={starting}
+                    className="mx-auto flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
+                  >
+                    {starting ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />} Check again
+                  </button>
+                )}
               </div>
             )
           })()

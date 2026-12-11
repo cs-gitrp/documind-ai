@@ -323,7 +323,8 @@ export interface CachedInfo {
 /** R3: the document checked against itself (services/consistency.py). Every finding cites its passages. */
 export interface ConsistencyData {
   findings: { kind: 'statements' | 'numbers' | 'gap'; summary: string; detail: string; cites: ChunkRef[]; confirmed_by: string }[]
-  stats: { passages: number; candidates: number; confirmed: number | null; statements_checked: boolean }
+  /** checked: pairs of statements the model gave a verdict on; statements_checked: all of them */
+  stats: { passages: number; candidates: number; checked?: number; confirmed: number | null; statements_checked: boolean }
 }
 
 /** D2: a one-click template the server offers (services/data/templates/*.yaml). */
