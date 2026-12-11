@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Copy, Download, ExternalLink, FlaskConical, MessagesSquare, Pencil, Trash2 } from 'lucide-react'
+import { CircleAlert, Copy, Download, ExternalLink, FlaskConical, MessagesSquare, Pencil, ScanText, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { FileBadge, StatusPill, btn } from '@/components/shared/brand'
 import { cn } from '@/lib/utils'
 import { getDownloadUrl, getEvalSummary } from '@/lib/api'
-import { formatBytes, pct } from '@/lib/format'
+import { formatBytes, pct, plural } from '@/lib/format'
 import type { DocumentItem, EvalSummary } from '@/lib/types'
 
 export function DocumentSheet({
@@ -46,7 +46,7 @@ export function DocumentSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="overflow-y-auto scrollbar-thin">
-        <div className="relative overflow-hidden border-b border-border px-6 pb-6 pt-8">
+        <div className="relative shrink-0 overflow-hidden border-b border-border px-6 pb-6 pt-8">
           
           <div className="relative flex items-start gap-4">
             <FileBadge filename={doc.filename} type={doc.fileType} size="lg" />
@@ -66,6 +66,23 @@ export function DocumentSheet({
               <MessagesSquare className="size-4" /> Ask this document
             </Link>
           )}
+          {doc.status === 'processing' && doc.progress && (
+            <p className="relative mt-4 text-sm text-muted-foreground pulse-text">{doc.progress}</p>
+          )}
+          {(doc.status === 'failed' || doc.status === 'error') && (
+            <p className="relative mt-4 flex items-start gap-2 text-sm text-destructive">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" /> {doc.error ?? 'This document could not be read.'}
+            </p>
+          )}
+          {ready && doc.ocrPages ? (
+            <div className="relative mt-4 flex items-start gap-2 rounded-xl border border-border bg-surface/60 p-3 text-xs leading-relaxed text-muted-foreground">
+              <ScanText className="mt-0.5 size-4 shrink-0" />
+              <p>
+                {plural(doc.ocrPages, 'scanned page')} read with OCR (text only: charts and figures on scanned pages aren’t described yet).
+                {doc.ocrSkippedPages ? ` ${plural(doc.ocrSkippedPages, 'more scanned page')} went over the OCR limit and weren’t read.` : ''}
+              </p>
+            </div>
+          ) : null}
         </div>
 
         <div className="space-y-6 px-6 py-6">

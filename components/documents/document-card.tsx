@@ -106,7 +106,12 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
           <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             {doc.demo ? <SampleBadge /> : <StatusPill status={doc.status} />}
             <span className="text-border">/</span>
-            <span className="tabular-nums">{ready ? `${plural(doc.pages, 'page')} · ${formatBytes(doc.sizeBytes)}` : formatBytes(doc.sizeBytes)}</span>
+            <span className="tabular-nums">{ready ? `${plural(doc.pages, 'page')} · ${formatBytes(doc.sizeBytes)}` : doc.progress ?? formatBytes(doc.sizeBytes)}</span>
+            {ready && doc.ocrPages ? (
+              <span className="label-mono" title={`${plural(doc.ocrPages, 'scanned page')} read with OCR`}>
+                OCR
+              </span>
+            ) : null}
           </p>
         </div>
         <div className="relative z-[2] -mr-1.5 -mt-1 flex items-center">

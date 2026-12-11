@@ -68,7 +68,7 @@ export function UploadDropzone({
         }
         if (doc && (doc.status === 'failed' || doc.status === 'error')) {
           changed = true
-          return { ...item, phase: 'failed' as Phase, error: 'Could not extract text from this file' }
+          return { ...item, phase: 'failed' as Phase, error: doc.error || 'Could not extract text from this file' }
         }
         return item
       })
@@ -207,7 +207,9 @@ export function UploadDropzone({
                 )}
                 {item.phase === 'indexing' && (
                   <p className="mt-0.5 text-xs">
-                    <span className="pulse-text text-muted-foreground">Extracting, chunking, embedding, indexing…</span>
+                    <span className="pulse-text text-muted-foreground">
+                      {documents.find((d) => d.id === item.docId)?.progress ?? 'Extracting, chunking, embedding, indexing…'}
+                    </span>
                   </p>
                 )}
                 {item.phase === 'ready' && <p className="mt-0.5 text-xs text-success">Indexed and ready to ask</p>}
