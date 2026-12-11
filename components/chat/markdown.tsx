@@ -17,6 +17,12 @@ function linkCitations(text: string, max: number): string {
   return text
     // gpt-oss style: 【2】 or 【2†L1-L4】
     .replace(/【(\d{1,2})(?:†[^】]*)?】/g, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
+    // other habits: [p2], [Passage 2], [2, 3], 【2, 3】 (new answers arrive already as [n]: services/citations.py)
+    .replace(/[[【](?:p(?=\d)|passages? |sources? )(\d{1,2})[\]】](?!\()/gi, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
+    .replace(/[[【](\d{1,2}(?:\s*[,;]\s*\d{1,2})+)[\]】](?!\()/g, (m, list: string) => {
+      const ns = list.split(/[,;]/).map((x) => x.trim())
+      return ns.every(ok) ? ns.map((n) => `[${n}](#cite-${n})`).join('') : m
+    })
     .replace(/[[(]Chunks? (\d+)[\])]/gi, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
     .replace(/\[(\d{1,2})\](?!\()/g, (m, n) => (+n >= 1 && +n <= max ? `[${n}](#cite-${n})` : m))
 }
