@@ -304,7 +304,7 @@ export interface ActionItem {
 
 export interface ActionsData {
   items: ActionItem[]
-  stats: { passages: number; candidates: number; windows: number; dropped_unsupported: number; dropped_due_not_in_text: number }
+  stats: { passages: number; candidates: number; windows: number; dropped_unsupported: number; dropped_due_not_in_text: number; /** left out: looked like a scam */ dropped_suspicious?: number }
 }
 
 /** R2: which parts of a multi-part question the answer covers; confidence only once its calibration is proven. */

@@ -92,6 +92,8 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
   }, [state])
   const dated = state.status === 'ready' ? state.artifact.payload.items.filter((i) => i.date).length : 0
 
+  const suspicious = state.status === 'ready' ? state.artifact.payload.stats.dropped_suspicious ?? 0 : 0
+
   const calendar = async () => {
     setSaving(true)
     try {
@@ -125,6 +127,13 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-5">
+        {suspicious > 0 && (
+          <p className="mx-auto mb-5 flex max-w-2xl items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-[13px] leading-relaxed">
+            <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+            {suspicious === 1 ? 'One item was' : `${suspicious} items were`} left out because {suspicious === 1 ? 'it looks' : 'they look'} like a scam: this
+            document asks for a login or payment through a link. Be careful with links in it.
+          </p>
+        )}
         {state.status === 'ready' && groups ? (
           groups.length ? (
             <div className="mx-auto max-w-2xl space-y-6">
