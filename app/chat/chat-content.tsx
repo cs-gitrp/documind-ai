@@ -321,6 +321,7 @@ export default function ChatContent() {
           ...routed(parsed.route),
           ...(parsed.visual && { visual: parsed.visual }),
           ...(parsed.coverage && { coverage: parsed.coverage }),
+          ...(parsed.cached && { cached: parsed.cached }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })

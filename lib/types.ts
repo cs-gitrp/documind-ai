@@ -120,6 +120,8 @@ export interface ChatMessage {
   visual?: VisualAnswer
   /** R2: which parts of the question the answer covers. */
   coverage?: Coverage
+  /** C3: reused from an earlier identical question. */
+  cached?: CachedInfo
   /** The answer's id on the server (needed to rate it). */
   serverId?: string
   /** This browser's rating of the answer. */
@@ -309,4 +311,11 @@ export interface ActionsData {
 export interface Coverage {
   parts: { part: string; status: 'covered' | 'not_covered' }[] | null
   confidence: { p: number; level: 'high' | 'medium' | 'low'; reasons: string[] } | null
+}
+
+/** C3: an answer reused from an earlier equivalent question. */
+export interface CachedInfo {
+  question: string
+  similarity: number
+  created_at: string | null
 }
