@@ -284,3 +284,21 @@ export interface StudyData {
   cards: { front: string; back: string; cites: ChunkRef[]; support?: string | null }[]
   stats: { passages: number; of: number; dropped_uncited: number; dropped_unsupported: number; dropped_malformed: number }
 }
+
+/** D1: obligations, deadlines and to-dos (services/actions.py). Dates normalised only when unambiguous. */
+export interface ActionItem {
+  id: string
+  kind: 'obligation' | 'deadline' | 'todo'
+  text: string
+  who: string
+  due: string
+  date: string | null
+  date_status: 'exact' | 'relative' | 'no_year' | 'none'
+  cites: ChunkRef[]
+  support?: string | null
+}
+
+export interface ActionsData {
+  items: ActionItem[]
+  stats: { passages: number; candidates: number; windows: number; dropped_unsupported: number; dropped_due_not_in_text: number }
+}

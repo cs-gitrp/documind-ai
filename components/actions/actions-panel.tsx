@@ -1,0 +1,168 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { CalendarPlus, CircleAlert, ListChecks, Loader2, RotateCcw, ScanText, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { downloadActionsCalendar } from '@/lib/api'
+import { useArtifact } from '@/lib/use-artifact'
+import type { ActionItem, ActionsData } from '@/lib/types'
+import { useOpenSource } from '@/components/chat/source-viewer'
+
+const KIND = { obligation: 'Obligation', deadline: 'Deadline', todo: 'To-do' } as const
+
+const fmtDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** Ticks are this browser's own notes about a document, kept per document. */
+function useDone(docId: string) {
+  const key = `documind_actions_done:${docId}`
+  const [done, setDone] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    try {
+      setDone(new Set(JSON.parse(localStorage.getItem(key) || '[]')))
+    } catch {
+      setDone(new Set())
+    }
+  }, [key])
+  const toggle = (id: string) =>
+    setDone((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      localStorage.setItem(key, JSON.stringify([...next]))
+      return next
+    })
+  return { done, toggle }
+}
+
+function Row({ it, done, onToggle }: { it: ActionItem; done: boolean; onToggle: () => void }) {
+  const viewer = useOpenSource()
+  return (
+    <li className="flex gap-3 rounded-lg border border-border bg-card p-3">
+      <input
+        type="checkbox"
+        checked={done}
+        onChange={onToggle}
+        className="mt-1 size-4 shrink-0 accent-[var(--ink)]"
+        aria-label={`Mark "${it.text}" done`}
+      />
+      <div className="min-w-0 flex-1">
+        <p className={cn('text-sm leading-relaxed', done && 'text-muted-foreground line-through')}>
+          {it.who && <span className="font-medium">{it.who}: </span>}
+          {it.text}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="label-mono">{KIND[it.kind]}</span>
+          {it.date ? (
+            <span className="font-medium text-foreground/80">{fmtDate(it.date)}</span>
+          ) : it.due ? (
+            <span className="inline-flex items-center gap-1" title={it.date_status === 'relative' ? 'A relative deadline: count from the event the document names.' : 'The document gives no year, so no exact date was assumed.'}>
+              <CircleAlert className="size-3.5 text-warning" /> “{it.due}”
+            </span>
+          ) : null}
+          {it.cites.map((c) =>
+            viewer ? (
+              <button key={c.chunk_id} onClick={() => viewer.open({ page: c.page, chunkId: c.chunk_id })} className="inline-flex items-center gap-1 hover:text-foreground">
+                <ScanText className="size-3.5" /> Page {c.page}
+              </button>
+            ) : (
+              <span key={c.chunk_id}>Page {c.page}</span>
+            ),
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+/** D1: the document's obligations, deadlines and to-dos as a checklist; dated ones go to a calendar. */
+export function ActionsPanel({ docId, filename, onClose }: { docId: string; filename: string; onClose: () => void }) {
+  const { state, retry } = useArtifact<ActionsData>(docId, 'actions', true)
+  const { done, toggle } = useDone(docId)
+  const [saving, setSaving] = useState(false)
+  const groups = useMemo(() => {
+    if (state.status !== 'ready') return null
+    const items = state.artifact.payload.items
+    return [
+      { title: 'Dated', items: items.filter((i) => i.date) },
+      { title: 'Relative or without a year', note: 'Dates are never guessed: count these from the event the document names.', items: items.filter((i) => !i.date && i.due) },
+      { title: 'No date', items: items.filter((i) => !i.due) },
+    ].filter((g) => g.items.length)
+  }, [state])
+  const dated = state.status === 'ready' ? state.artifact.payload.items.filter((i) => i.date).length : 0
+
+  const calendar = async () => {
+    setSaving(true)
+    try {
+      await downloadActionsCalendar(docId)
+      toast.success(`${dated} dated item${dated === 1 ? '' : 's'} saved as a calendar file`, {
+        description: 'Open it, or import it in Google Calendar, Outlook or Apple Calendar.',
+      })
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-background">
+      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+        <ListChecks className="size-4 text-muted-foreground" />
+        <p className="font-medium">Actions in {filename}</p>
+        {state.status === 'ready' && dated > 0 && (
+          <button
+            onClick={calendar}
+            disabled={saving}
+            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <CalendarPlus className="size-3.5" />} Add to calendar (.ics)
+          </button>
+        )}
+        <button onClick={onClose} className={cn('rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground', !(state.status === 'ready' && dated > 0) && 'ml-auto')} aria-label="Close actions">
+          <X className="size-4" />
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto p-5">
+        {state.status === 'ready' && groups ? (
+          groups.length ? (
+            <div className="mx-auto max-w-2xl space-y-6">
+              {groups.map((g) => (
+                <section key={g.title}>
+                  <h3 className="label-mono mb-1">
+                    {g.title} · {g.items.length}
+                  </h3>
+                  {g.note && <p className="mb-2 text-xs text-muted-foreground">{g.note}</p>}
+                  <ul className="space-y-2">
+                    {g.items.map((it) => (
+                      <Row key={it.id} it={it} done={done.has(it.id)} onToggle={() => toggle(it.id)} />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              <p className="text-center text-[11px] text-muted-foreground">
+                Read from {state.artifact.payload.stats.candidates} passages with obligation or deadline language. Every item cites its passage and was
+                checked against it; due dates are quoted exactly. Ticks are saved in this browser.
+              </p>
+            </div>
+          ) : (
+            <p className="pt-16 text-center text-sm text-muted-foreground">No obligations, deadlines or to-dos were found in this document.</p>
+          )
+        ) : state.status === 'failed' ? (
+          <div className="flex flex-col items-center gap-3 pt-16 text-center text-sm text-muted-foreground">
+            <p>{state.message}</p>
+            <button onClick={retry} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-foreground hover:bg-muted">
+              <RotateCcw className="size-3.5" /> Try again
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3 pt-16 text-sm text-muted-foreground" aria-live="polite">
+            <Loader2 className="size-5 animate-spin" />
+            <p>{state.status === 'working' ? state.artifact.progress?.message ?? 'Finding obligations and deadlines…' : 'Finding obligations and deadlines…'}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

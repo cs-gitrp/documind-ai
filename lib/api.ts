@@ -327,6 +327,32 @@ export async function downloadMarkdown(sessionId: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** D1: the document's dated actions as an .ics file (a fetch: private documents need the client-id header). */
+export async function downloadActionsCalendar(docId: string) {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/documents/${docId}/actions.ics`, { headers: headers() })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) {
+    let detail = 'Could not make the calendar file'
+    try {
+      detail = (await res.json())?.detail || detail
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, detail)
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'actions.ics'
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 // ── Source viewer (S2) ─────────────────────────────────
 
 export function getChunk(docId: string, chunkId: number) {
