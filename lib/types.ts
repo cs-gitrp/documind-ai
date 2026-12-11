@@ -118,6 +118,8 @@ export interface ChatMessage {
   route?: RouteInfo
   /** S4: drawn as a flowchart, timeline or table (content keeps the same answer as text). */
   visual?: VisualAnswer
+  /** R2: which parts of the question the answer covers. */
+  coverage?: Coverage
   /** The answer's id on the server (needed to rate it). */
   serverId?: string
   /** This browser's rating of the answer. */
@@ -301,4 +303,10 @@ export interface ActionItem {
 export interface ActionsData {
   items: ActionItem[]
   stats: { passages: number; candidates: number; windows: number; dropped_unsupported: number; dropped_due_not_in_text: number }
+}
+
+/** R2: which parts of a multi-part question the answer covers; confidence only once its calibration is proven. */
+export interface Coverage {
+  parts: { part: string; status: 'covered' | 'not_covered' }[] | null
+  confidence: { p: number; level: 'high' | 'medium' | 'low'; reasons: string[] } | null
 }

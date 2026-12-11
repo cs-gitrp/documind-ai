@@ -210,6 +210,7 @@ export default function ChatContent() {
             ...((m.mode === 'rag' || m.mode === 'agent') && { mode: m.mode }),
             ...(m.route && { route: m.route }),
             ...(m.visual && { visual: m.visual }),
+            ...(m.coverage && { coverage: m.coverage }),
           }),
         }))
         setMessages(restored)
@@ -319,6 +320,7 @@ export default function ChatContent() {
           ...(parsed.perf?.message_id && { serverId: parsed.perf.message_id }),
           ...routed(parsed.route),
           ...(parsed.visual && { visual: parsed.visual }),
+          ...(parsed.coverage && { coverage: parsed.coverage }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
@@ -577,7 +579,7 @@ export default function ChatContent() {
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 title="A concept map of this document: every concept and link cites its passage"
               >
-                <Network className="size-4" /> <span className="hidden sm:inline">Map</span>
+                <Network className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Map</span>
               </button>
             )}
             {actionsOn && doc && (
@@ -586,7 +588,7 @@ export default function ChatContent() {
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 title="Obligations, deadlines and to-dos in this document, with a calendar export"
               >
-                <ListChecks className="size-4" /> <span className="hidden sm:inline">Actions</span>
+                <ListChecks className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Actions</span>
               </button>
             )}
             {studyOn && doc && (
@@ -595,13 +597,13 @@ export default function ChatContent() {
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 title="Quiz and flashcards from this document, each answer checked against its passage"
               >
-                <GraduationCap className="size-4" /> <span className="hidden sm:inline">Study</span>
+                <GraduationCap className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Study</span>
               </button>
             )}
             <ShareButton sessionId={sessionId} />
             <button
               onClick={newChat}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <Plus className="size-4" /> <span className="hidden sm:inline">New chat</span>
             </button>

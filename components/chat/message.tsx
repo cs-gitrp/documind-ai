@@ -12,6 +12,7 @@ import type { ChatMessage, Feedback, FeedbackReason, GuardNotice } from '@/lib/t
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 import { RouteChip } from './route-chip'
+import { CoverageChips } from './coverage-chips'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
@@ -289,6 +290,8 @@ export function AssistantMessage({
           })()}
         </div>
       )}
+
+      {message.coverage && !streaming && <CoverageChips coverage={message.coverage} />}
 
       {message.mode === 'agent' && message.content && <SelfCheck claims={message.claims} pending={streaming} />}
 
