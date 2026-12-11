@@ -13,6 +13,14 @@ import { matchLevel } from './evidence-panel'
  */
 function linkCitations(text: string, max: number): string {
   if (!max) return text
+  // Code samples stay as written: "x = [1, 2]" there is a list, not two sources.
+  return text
+    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
+    .map((piece, i) => (i % 2 ? piece : linkPlain(piece, max)))
+    .join('')
+}
+
+function linkPlain(text: string, max: number): string {
   const ok = (n: string) => +n >= 1 && +n <= max
   return text
     // gpt-oss style: 【2】 or 【2†L1-L4】
