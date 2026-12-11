@@ -13,10 +13,24 @@ import { matchLevel } from './evidence-panel'
  */
 function linkCitations(text: string, max: number): string {
   if (!max) return text
+  // Code samples stay as written: "x = [1, 2]" there is a list, not two sources.
+  return text
+    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
+    .map((piece, i) => (i % 2 ? piece : linkPlain(piece, max)))
+    .join('')
+}
+
+function linkPlain(text: string, max: number): string {
   const ok = (n: string) => +n >= 1 && +n <= max
   return text
     // gpt-oss style: 【2】 or 【2†L1-L4】
     .replace(/【(\d{1,2})(?:†[^】]*)?】/g, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
+    // other habits: [p2], [Passage 2], [2, 3], 【2, 3】 (new answers arrive already as [n]: services/citations.py)
+    .replace(/[[【](?:p(?=\d)|passages? |sources? )(\d{1,2})[\]】](?!\()/gi, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
+    .replace(/[[【](\d{1,2}(?:\s*[,;]\s*\d{1,2})+)[\]】](?!\()/g, (m, list: string) => {
+      const ns = list.split(/[,;]/).map((x) => x.trim())
+      return ns.every(ok) ? ns.map((n) => `[${n}](#cite-${n})`).join('') : m
+    })
     .replace(/[[(]Chunks? (\d+)[\])]/gi, (m, n) => (ok(n) ? `[${n}](#cite-${n})` : m))
     .replace(/\[(\d{1,2})\](?!\()/g, (m, n) => (+n >= 1 && +n <= max ? `[${n}](#cite-${n})` : m))
 }
