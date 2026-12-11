@@ -77,6 +77,10 @@ export function toDocument(d: any): DocumentItem {
     summary: d.summary ?? '',
     demo: !!d.demo,
     ...(d.download_token && { downloadToken: d.download_token }),
+    progress: d.progress || undefined,
+    ocrPages: d.ocr_pages || undefined,
+    ocrSkippedPages: d.ocr_skipped_pages || undefined,
+    error: d.error || undefined,
   }
 }
 

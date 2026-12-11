@@ -14,6 +14,13 @@ export interface DocumentItem {
   demo: boolean
   /** Signed, expiring token that opens the original file (the API gives one per listed document). */
   downloadToken?: string
+  /** While indexing: what the server is doing now ("Reading scanned page 3 of 12"). */
+  progress?: string
+  /** U1: pages without a text layer that were read by OCR, and pages over the OCR limit left unread. */
+  ocrPages?: number
+  ocrSkippedPages?: number
+  /** Why indexing failed, when the server knows. */
+  error?: string
 }
 
 /** A retrieved passage the answer was grounded on. */
