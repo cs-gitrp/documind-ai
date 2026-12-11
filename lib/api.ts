@@ -12,6 +12,7 @@ import type {
   SessionItem,
   Source,
   StorageStats,
+  TemplateInfo,
 } from './types'
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'
@@ -251,21 +252,27 @@ export function removeFeedback(messageId: string) {
 // ── Artifacts (generated views: brief, map, …) ─────────
 
 /** The cached artifact for a document, or null if it was never generated. */
-export async function getArtifact<P>(docId: string, kind: string): Promise<Artifact<P> | null> {
+export async function getArtifact<P>(docId: string, kind: string, params?: Record<string, string>): Promise<Artifact<P> | null> {
+  const query = params && Object.keys(params).length ? `?${new URLSearchParams(params)}` : ''
   try {
-    return await request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}`)
+    return await request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}${query}`)
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null
     throw e
   }
 }
 
-export function createArtifact<P>(docId: string, kind: string, force = false) {
+export function createArtifact<P>(docId: string, kind: string, force = false, params?: Record<string, string>) {
   return request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}${force ? '?force=true' : ''}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify(params ?? {}),
   })
+}
+
+/** D2: the one-click templates the server offers. */
+export function listTemplates() {
+  return request<TemplateInfo[]>('/api/templates')
 }
 
 export function getArtifactById<P>(id: string) {
@@ -319,6 +326,32 @@ export async function downloadMarkdown(sessionId: string) {
   }
   if (!res.ok) throw new ApiError(res.status, 'Could not export this conversation')
   const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'conversation.md'
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** D1: the document's dated actions as an .ics file (a fetch: private documents need the client-id header). */
+export async function downloadActionsCalendar(docId: string) {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/documents/${docId}/actions.ics`, { headers: headers() })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) {
+    let detail = 'Could not make the calendar file'
+    try {
+      detail = (await res.json())?.detail || detail
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, detail)
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'actions.ics'
   const url = URL.createObjectURL(await res.blob())
   const a = Object.assign(document.createElement('a'), { href: url, download: name })
   document.body.appendChild(a)

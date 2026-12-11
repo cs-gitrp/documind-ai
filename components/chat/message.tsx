@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, Mic, ShieldAlert, Square, ThumbsDown, ThumbsUp, Volume2, X } from 'lucide-react'
+import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, Mic, ShieldAlert, Square, ThumbsDown, ThumbsUp, Volume2, X , Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
@@ -12,6 +12,7 @@ import type { ChatMessage, Feedback, FeedbackReason, GuardNotice } from '@/lib/t
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 import { RouteChip } from './route-chip'
+import { CoverageChips } from './coverage-chips'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
@@ -288,6 +289,18 @@ export function AssistantMessage({
             )
           })()}
         </div>
+      )}
+
+      {message.coverage && !streaming && <CoverageChips coverage={message.coverage} />}
+
+      {message.cached && (
+        <p
+          className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+          title={`Earlier question: “${message.cached.question}”. Same numbers, names and settings; ${Math.round(message.cached.similarity * 100)}% similar in meaning.`}
+        >
+          <Zap className="size-3.5" /> Answered instantly from an earlier identical question
+          {message.cached.created_at ? ` (${new Date(message.cached.created_at).toLocaleDateString()})` : ''}
+        </p>
       )}
 
       {message.mode === 'agent' && message.content && <SelfCheck claims={message.claims} pending={streaming} />}

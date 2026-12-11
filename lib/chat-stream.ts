@@ -11,7 +11,7 @@
  * whole buffer received so far.
  */
 
-import type { AgentStep, CheckedClaim, GuardNotice, RouteInfo, TraceSummary, VisualAnswer } from './types'
+import type { AgentStep, CachedInfo, CheckedClaim, Coverage, GuardNotice, RouteInfo, TraceSummary, VisualAnswer } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
@@ -23,6 +23,10 @@ const GUARD_RE = /\n?⟦guard (\{[\s\S]*?\})⟧\n?/g
 const ROUTE_RE = /\n?⟦route (\{[\s\S]*?\})⟧\n?/g
 /** S4: a visual answer's structure, sent before its text version. */
 const VISUAL_RE = /\n?⟦visual (\{[\s\S]*?\})⟧\n?/g
+/** C3: the answer came from an earlier identical question (sent first). */
+const CACHED_RE = /\n?⟦cached (\{[\s\S]*?\})⟧\n?/g
+/** R2: which parts of the question the answer covers, sent after the answer. */
+const COVERAGE_RE = /\n?⟦coverage (\{[\s\S]*?\})⟧\n?/g
 
 export const WITHHELD =
   "This answer was withheld because it repeated DocuMind's internal instructions, which usually means a document tried to manipulate the model."
@@ -41,6 +45,10 @@ export interface ParsedStream {
   route: RouteInfo | undefined
   /** S4: the visual answer, when the server drew one */
   visual: VisualAnswer | undefined
+  /** R2: parts of the question covered / not covered */
+  coverage: Coverage | undefined
+  /** C3: answered from an earlier identical question */
+  cached: CachedInfo | undefined
   sessionId: string | null
   rawSources: unknown[] | null
   complete: boolean
@@ -116,6 +124,26 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
+  let cached: CachedInfo | undefined
+  body = body.replace(CACHED_RE, (_, json: string) => {
+    try {
+      cached = JSON.parse(json)
+    } catch {
+      /* ignore a malformed marker */
+    }
+    return ''
+  })
+
+  let coverage: Coverage | undefined
+  body = body.replace(COVERAGE_RE, (_, json: string) => {
+    try {
+      coverage = JSON.parse(json)
+    } catch {
+      /* ignore a malformed report */
+    }
+    return ''
+  })
+
   let visual: VisualAnswer | undefined
   body = body.replace(VISUAL_RE, (_, json: string) => {
     try {
@@ -150,7 +178,7 @@ export function parseChatStream(buffer: string): ParsedStream {
   // Hide a marker that is still arriving.
   body = body.replace(/\n?(⟦[^⟧]*|\[🔧[^\]]*)$/, '')
 
-  return { answer: body.trimStart(), tools, steps, claims, perf, guard, route, visual, sessionId, rawSources, complete }
+  return { answer: body.trimStart(), tools, steps, claims, perf, guard, route, visual, coverage, cached, sessionId, rawSources, complete }
 }
 
 /** Old backend error payload for a missing index → friendly message. */

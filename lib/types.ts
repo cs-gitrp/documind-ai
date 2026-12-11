@@ -118,6 +118,10 @@ export interface ChatMessage {
   route?: RouteInfo
   /** S4: drawn as a flowchart, timeline or table (content keeps the same answer as text). */
   visual?: VisualAnswer
+  /** R2: which parts of the question the answer covers. */
+  coverage?: Coverage
+  /** C3: reused from an earlier identical question. */
+  cached?: CachedInfo
   /** The answer's id on the server (needed to rate it). */
   serverId?: string
   /** This browser's rating of the answer. */
@@ -283,4 +287,66 @@ export interface StudyData {
   questions: { question: string; options: string[]; answer: number; explanation: string; cites: ChunkRef[]; support?: string | null }[]
   cards: { front: string; back: string; cites: ChunkRef[]; support?: string | null }[]
   stats: { passages: number; of: number; dropped_uncited: number; dropped_unsupported: number; dropped_malformed: number }
+}
+
+/** D1: obligations, deadlines and to-dos (services/actions.py). Dates normalised only when unambiguous. */
+export interface ActionItem {
+  id: string
+  kind: 'obligation' | 'deadline' | 'todo'
+  text: string
+  who: string
+  due: string
+  date: string | null
+  date_status: 'exact' | 'relative' | 'no_year' | 'none'
+  cites: ChunkRef[]
+  support?: string | null
+}
+
+export interface ActionsData {
+  items: ActionItem[]
+  stats: { passages: number; candidates: number; windows: number; dropped_unsupported: number; dropped_due_not_in_text: number; /** left out: looked like a scam */ dropped_suspicious?: number }
+}
+
+/** R2: which parts of a multi-part question the answer covers; confidence only once its calibration is proven. */
+export interface Coverage {
+  parts: { part: string; status: 'covered' | 'not_covered' }[] | null
+  confidence: { p: number; level: 'high' | 'medium' | 'low'; reasons: string[] } | null
+}
+
+/** C3: an answer reused from an earlier equivalent question. */
+export interface CachedInfo {
+  question: string
+  similarity: number
+  created_at: string | null
+}
+
+/** R3: the document checked against itself (services/consistency.py). Every finding cites its passages. */
+export interface ConsistencyData {
+  findings: { kind: 'statements' | 'numbers' | 'gap'; summary: string; detail: string; cites: ChunkRef[]; confirmed_by: string }[]
+  /** checked: pairs of statements the model gave a verdict on; statements_checked: all of them */
+  stats: { passages: number; candidates: number; checked?: number; confirmed: number | null; statements_checked: boolean }
+}
+
+/** D2: a one-click template the server offers (services/data/templates/*.yaml). */
+export interface TemplateInfo {
+  id: string
+  title: string
+  description: string
+  for: string
+  sections: string[]
+}
+
+/** D2: a filled template. A section the document doesn't cover is not_found, never filled in. */
+export interface TemplateData {
+  template: { id: string; title: string }
+  sections: {
+    id: string
+    title: string
+    question: string
+    status: 'found' | 'not_found' | 'unavailable'
+    reason?: string
+    items: { text: string; cites: ChunkRef[]; support?: string | null }[]
+  }[]
+  stats: { found: number; not_found: number; unavailable: number }
+  markdown: string
 }

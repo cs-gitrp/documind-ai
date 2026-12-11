@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, GraduationCap, Network, Plus, Upload } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -29,6 +29,9 @@ import { getReadingLevel } from '@/lib/reading-level'
 
 // S3: React Flow + ELK load only when a map is opened.
 const ConceptMap = dynamic(() => import('@/components/map/concept-map').then((m) => m.ConceptMap), { ssr: false })
+const ActionsPanel = dynamic(() => import('@/components/actions/actions-panel').then((m) => m.ActionsPanel), { ssr: false })
+const ConsistencyPanel = dynamic(() => import('@/components/consistency/consistency-panel').then((m) => m.ConsistencyPanel), { ssr: false })
+const TemplatesPanel = dynamic(() => import('@/components/templates/templates-panel').then((m) => m.TemplatesPanel), { ssr: false })
 const StudyPanel = dynamic(() => import('@/components/study/study-panel').then((m) => m.StudyPanel), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
@@ -116,6 +119,12 @@ export default function ChatContent() {
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
   const mapOn = useFeature('concept_map')
   const studyOn = useFeature('study')
+  const actionsOn = useFeature('actions')
+  const checkOn = useFeature('consistency')
+  const templatesOn = useFeature('templates')
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [checkOpen, setCheckOpen] = useState(false)
+  const [actionsOpen, setActionsOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
   const readingLevelOn = useFeature('reading_level')
   const [mapOpen, setMapOpen] = useState(false)
@@ -207,6 +216,7 @@ export default function ChatContent() {
             ...((m.mode === 'rag' || m.mode === 'agent') && { mode: m.mode }),
             ...(m.route && { route: m.route }),
             ...(m.visual && { visual: m.visual }),
+            ...(m.coverage && { coverage: m.coverage }),
           }),
         }))
         setMessages(restored)
@@ -316,6 +326,8 @@ export default function ChatContent() {
           ...(parsed.perf?.message_id && { serverId: parsed.perf.message_id }),
           ...routed(parsed.route),
           ...(parsed.visual && { visual: parsed.visual }),
+          ...(parsed.coverage && { coverage: parsed.coverage }),
+          ...(parsed.cached && { cached: parsed.cached }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
@@ -574,7 +586,34 @@ export default function ChatContent() {
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 title="A concept map of this document: every concept and link cites its passage"
               >
-                <Network className="size-4" /> <span className="hidden sm:inline">Map</span>
+                <Network className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Map</span>
+              </button>
+            )}
+            {actionsOn && doc && (
+              <button
+                onClick={() => setActionsOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="Obligations, deadlines and to-dos in this document, with a calendar export"
+              >
+                <ListChecks className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Actions</span>
+              </button>
+            )}
+            {checkOn && doc && (
+              <button
+                onClick={() => setCheckOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="Check the document against itself: contradictions, numbers that don't add up, missing sections"
+              >
+                <ShieldAlert className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Check</span>
+              </button>
+            )}
+            {templatesOn && doc && (
+              <button
+                onClick={() => setTemplatesOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="One-click templates: contract review, paper digest, meeting actions, policy summary"
+              >
+                <FileStack className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Templates</span>
               </button>
             )}
             {studyOn && doc && (
@@ -583,13 +622,13 @@ export default function ChatContent() {
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 title="Quiz and flashcards from this document, each answer checked against its passage"
               >
-                <GraduationCap className="size-4" /> <span className="hidden sm:inline">Study</span>
+                <GraduationCap className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Study</span>
               </button>
             )}
             <ShareButton sessionId={sessionId} />
             <button
               onClick={newChat}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <Plus className="size-4" /> <span className="hidden sm:inline">New chat</span>
             </button>
@@ -735,6 +774,30 @@ export default function ChatContent() {
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(1280px,96vw)]" showCloseButton={false}>
             <SheetTitle className="sr-only">Map of {doc.filename}</SheetTitle>
             {mapOpen && <ConceptMap docId={doc.id} filename={doc.filename} onClose={() => setMapOpen(false)} />}
+          </SheetContent>
+        </Sheet>
+      )}
+      {actionsOn && doc && (
+        <Sheet open={actionsOpen} onOpenChange={setActionsOpen}>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Actions in {doc.filename}</SheetTitle>
+            {actionsOpen && <ActionsPanel docId={doc.id} filename={doc.filename} onClose={() => setActionsOpen(false)} />}
+          </SheetContent>
+        </Sheet>
+      )}
+      {checkOn && doc && (
+        <Sheet open={checkOpen} onOpenChange={setCheckOpen}>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Check {doc.filename}</SheetTitle>
+            {checkOpen && <ConsistencyPanel docId={doc.id} filename={doc.filename} onClose={() => setCheckOpen(false)} />}
+          </SheetContent>
+        </Sheet>
+      )}
+      {templatesOn && doc && (
+        <Sheet open={templatesOpen} onOpenChange={setTemplatesOpen}>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Templates for {doc.filename}</SheetTitle>
+            {templatesOpen && <TemplatesPanel docId={doc.id} filename={doc.filename} onClose={() => setTemplatesOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
