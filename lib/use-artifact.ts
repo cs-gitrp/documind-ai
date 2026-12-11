@@ -16,7 +16,9 @@ const POLL_MS = 1500
  * A generated view of a document (brief, map, …): fetch the cached one, or start it and follow its
  * progress by polling (EventSource can't send the client-id header private documents need).
  */
-export function useArtifact<P>(docId: string | undefined, kind: string, enabled: boolean) {
+export function useArtifact<P>(docId: string | undefined, kind: string, enabled: boolean, params?: Record<string, string>) {
+  // A stable key, so a params object made on every render doesn't restart the request.
+  const paramsKey = params ? JSON.stringify(params) : ''
   const [state, setState] = useState<ArtifactState<P>>({ status: 'idle' })
   const run = useRef(0)
 
@@ -39,15 +41,16 @@ export function useArtifact<P>(docId: string | undefined, kind: string, enabled:
       const token = ++run.current
       setState({ status: 'loading' })
       try {
-        let a = opts.retry ? null : await getArtifact<P>(docId, kind)
-        if (!a || a.status === 'failed') a = await createArtifact<P>(docId, kind)
+        const p = paramsKey ? (JSON.parse(paramsKey) as Record<string, string>) : undefined
+        let a = opts.retry ? null : await getArtifact<P>(docId, kind, p)
+        if (!a || a.status === 'failed') a = await createArtifact<P>(docId, kind, false, p)
         await follow(a, token)
       } catch (e) {
         if (run.current !== token) return
         setState({ status: 'failed', message: e instanceof ApiError ? e.message : 'Could not reach the server.' })
       }
     },
-    [docId, kind, enabled, follow],
+    [docId, kind, enabled, paramsKey, follow],
   )
 
   useEffect(() => {

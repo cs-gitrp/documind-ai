@@ -325,3 +325,27 @@ export interface ConsistencyData {
   findings: { kind: 'statements' | 'numbers' | 'gap'; summary: string; detail: string; cites: ChunkRef[]; confirmed_by: string }[]
   stats: { passages: number; candidates: number; confirmed: number | null; statements_checked: boolean }
 }
+
+/** D2: a one-click template the server offers (services/data/templates/*.yaml). */
+export interface TemplateInfo {
+  id: string
+  title: string
+  description: string
+  for: string
+  sections: string[]
+}
+
+/** D2: a filled template. A section the document doesn't cover is not_found, never filled in. */
+export interface TemplateData {
+  template: { id: string; title: string }
+  sections: {
+    id: string
+    title: string
+    question: string
+    status: 'found' | 'not_found' | 'unavailable'
+    reason?: string
+    items: { text: string; cites: ChunkRef[]; support?: string | null }[]
+  }[]
+  stats: { found: number; not_found: number; unavailable: number }
+  markdown: string
+}

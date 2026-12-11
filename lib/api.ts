@@ -12,6 +12,7 @@ import type {
   SessionItem,
   Source,
   StorageStats,
+  TemplateInfo,
 } from './types'
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'
@@ -251,21 +252,27 @@ export function removeFeedback(messageId: string) {
 // ── Artifacts (generated views: brief, map, …) ─────────
 
 /** The cached artifact for a document, or null if it was never generated. */
-export async function getArtifact<P>(docId: string, kind: string): Promise<Artifact<P> | null> {
+export async function getArtifact<P>(docId: string, kind: string, params?: Record<string, string>): Promise<Artifact<P> | null> {
+  const query = params && Object.keys(params).length ? `?${new URLSearchParams(params)}` : ''
   try {
-    return await request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}`)
+    return await request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}${query}`)
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null
     throw e
   }
 }
 
-export function createArtifact<P>(docId: string, kind: string, force = false) {
+export function createArtifact<P>(docId: string, kind: string, force = false, params?: Record<string, string>) {
   return request<Artifact<P>>(`/api/documents/${docId}/artifacts/${kind}${force ? '?force=true' : ''}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify(params ?? {}),
   })
+}
+
+/** D2: the one-click templates the server offers. */
+export function listTemplates() {
+  return request<TemplateInfo[]>('/api/templates')
 }
 
 export function getArtifactById<P>(id: string) {

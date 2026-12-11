@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, GraduationCap, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -31,6 +31,7 @@ import { getReadingLevel } from '@/lib/reading-level'
 const ConceptMap = dynamic(() => import('@/components/map/concept-map').then((m) => m.ConceptMap), { ssr: false })
 const ActionsPanel = dynamic(() => import('@/components/actions/actions-panel').then((m) => m.ActionsPanel), { ssr: false })
 const ConsistencyPanel = dynamic(() => import('@/components/consistency/consistency-panel').then((m) => m.ConsistencyPanel), { ssr: false })
+const TemplatesPanel = dynamic(() => import('@/components/templates/templates-panel').then((m) => m.TemplatesPanel), { ssr: false })
 const StudyPanel = dynamic(() => import('@/components/study/study-panel').then((m) => m.StudyPanel), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
@@ -120,6 +121,8 @@ export default function ChatContent() {
   const studyOn = useFeature('study')
   const actionsOn = useFeature('actions')
   const checkOn = useFeature('consistency')
+  const templatesOn = useFeature('templates')
+  const [templatesOpen, setTemplatesOpen] = useState(false)
   const [checkOpen, setCheckOpen] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
@@ -604,6 +607,15 @@ export default function ChatContent() {
                 <ShieldAlert className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Check</span>
               </button>
             )}
+            {templatesOn && doc && (
+              <button
+                onClick={() => setTemplatesOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="One-click templates: contract review, paper digest, meeting actions, policy summary"
+              >
+                <FileStack className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Templates</span>
+              </button>
+            )}
             {studyOn && doc && (
               <button
                 onClick={() => setStudyOpen(true)}
@@ -778,6 +790,14 @@ export default function ChatContent() {
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
             <SheetTitle className="sr-only">Check {doc.filename}</SheetTitle>
             {checkOpen && <ConsistencyPanel docId={doc.id} filename={doc.filename} onClose={() => setCheckOpen(false)} />}
+          </SheetContent>
+        </Sheet>
+      )}
+      {templatesOn && doc && (
+        <Sheet open={templatesOpen} onOpenChange={setTemplatesOpen}>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Templates for {doc.filename}</SheetTitle>
+            {templatesOpen && <TemplatesPanel docId={doc.id} filename={doc.filename} onClose={() => setTemplatesOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
