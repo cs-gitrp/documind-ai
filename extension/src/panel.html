@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DocuMind</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img src="icons/32.png" alt="" width="20" height="20" />
+      <span class="brand">DocuMind</span>
+      <span id="library" class="muted small" title="Which library this panel uses"></span>
+      <button id="settings-btn" class="icon-btn" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+    </header>
+
+    <section id="settings" class="card" hidden>
+      <h2>Connect to your library</h2>
+      <p class="muted small">
+        In DocuMind on the web, open <b>Settings → Browser extension</b> and type the code it shows. The extension then uses
+        the same library, so pages you add here appear there too.
+      </p>
+      <form id="pair-form" class="row">
+        <input id="pair-code" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false" maxlength="12" aria-label="Pairing code" />
+        <button type="submit">Connect</button>
+      </form>
+      <button id="unpair" class="link-btn" hidden>Use a separate library for this browser instead</button>
+      <div id="server-row" class="row" hidden>
+        <label for="server" class="small muted">Server</label>
+        <select id="server"></select>
+      </div>
+      <p class="muted tiny" id="version"></p>
+    </section>
+
+    <section id="page" class="card">
+      <div class="page-head">
+        <span id="kind" class="badge">Page</span>
+        <div class="page-text">
+          <p id="page-title" class="title">Open a web page, PDF or YouTube video</p>
+          <p id="page-host" class="muted small"></p>
+        </div>
+      </div>
+      <div class="row">
+        <button id="add" disabled>Add this page</button>
+        <a id="open-web" class="link-btn" target="_blank" rel="noopener" hidden>Open in DocuMind ↗</a>
+      </div>
+      <p id="page-status" class="muted small" aria-live="polite"></p>
+    </section>
+
+    <div class="doc-pick row">
+      <label for="doc" class="small muted">Ask about</label>
+      <select id="doc"><option value="">Choose a document…</option></select>
+    </div>
+
+    <main id="chat" aria-live="polite">
+      <p class="muted small empty">Add the page, then ask anything about it. Every answer cites the text it came from; click a citation to see it on the page.</p>
+    </main>
+
+    <form id="composer">
+      <textarea id="question" rows="2" placeholder="Ask about this page…" aria-label="Question"></textarea>
+      <div class="composer-actions">
+        <button type="button" id="mic" class="icon-btn" aria-label="Ask by voice" title="Ask by voice">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>
+        </button>
+        <button type="submit" id="send" disabled>Ask</button>
+      </div>
+    </form>
+    <p id="status" class="status small" role="status" aria-live="polite"></p>
+
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>
