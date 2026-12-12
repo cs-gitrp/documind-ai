@@ -305,6 +305,18 @@ export function getArtifactById<P>(id: string) {
   return request<Artifact<P>>(`/api/artifacts/${id}`)
 }
 
+/** An artifact's file (S6: the overview MP3), as a blob: private documents need the client-id header. */
+export async function getArtifactFile(id: string): Promise<Blob> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/artifacts/${id}/file`, { headers: headers() })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) throw new ApiError(res.status, 'Could not load the audio')
+  return res.blob()
+}
+
 // ── Export & share (D3) ────────────────────────────────
 
 export interface ShareLinkInfo {

@@ -346,6 +346,15 @@ export interface ConsistencyData {
   stats: { passages: number; candidates: number; checked?: number; confirmed: number | null; statements_checked: boolean }
 }
 
+/** S6: a two-voice audio overview (services/audio_overview.py). Every answer line cites its passages; times in seconds. */
+export interface AudioOverviewData {
+  title: string
+  duration_s: number
+  voices: Record<'host' | 'guest', string>
+  lines: { speaker: 'host' | 'guest'; text: string; cites: ChunkRef[]; support: string | null; start: number; end: number }[]
+  stats: { passages: number; of: number; exchanges: number; dropped_uncited: number; dropped_unsupported: number; words: number; synthesis_s: number }
+}
+
 /** D2: a one-click template the server offers (services/data/templates/*.yaml). */
 export interface TemplateInfo {
   id: string
