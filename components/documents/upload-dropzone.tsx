@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, ArrowUp, CheckCircle2, Loader2, X, XCircle } from 'lucide-react'
+import { ArrowRight, ArrowUp, CheckCircle2, Link2, Loader2, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { uploadDocument } from '@/lib/api'
+import { importDocumentFromUrl, uploadDocument } from '@/lib/api'
+import { useFeature } from '@/lib/features'
 import { formatBytes, fileExt, plural } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
 import { FileBadge } from '@/components/shared/brand'
@@ -13,7 +14,7 @@ import { FileBadge } from '@/components/shared/brand'
 const ALLOWED = ['pdf', 'docx', 'txt']
 const MAX_BYTES = 25 * 1024 * 1024
 
-type Phase = 'uploading' | 'indexing' | 'ready' | 'failed'
+type Phase = 'fetching' | 'uploading' | 'indexing' | 'ready' | 'failed'
 
 interface QueueItem {
   key: string
@@ -23,6 +24,8 @@ interface QueueItem {
   progress: number
   docId?: string
   error?: string
+  /** D5: imported from a link (named by its host until the server names the document) */
+  link?: boolean
 }
 
 export function UploadDropzone({
@@ -114,6 +117,32 @@ export function UploadDropzone({
 
   const dismiss = (key: string) => setQueue((q) => q.filter((i) => i.key !== key))
 
+  // D5: a web page or PDF link joins the same list as uploads (same progress, queue position and errors).
+  const importOn = useFeature('url_import')
+  const [link, setLink] = useState('')
+  const importLink = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const url = link.trim()
+    if (!url) return
+    let host = url
+    try {
+      host = new URL(url).hostname
+    } catch {
+      toast.error('Paste a full web address', { description: 'It should start with https://' })
+      return
+    }
+    const key = `link-${Date.now()}-${Math.random()}`
+    setQueue((q) => [{ key, name: host, size: 0, phase: 'fetching', progress: 0, link: true }, ...q])
+    setLink('')
+    try {
+      const res = await importDocumentFromUrl(url)
+      update(key, { phase: 'indexing', docId: res.id, name: res.filename })
+      refresh()
+    } catch (err) {
+      update(key, { phase: 'failed', error: err instanceof Error ? err.message : 'Import failed' })
+    }
+  }
+
   return (
     <div className={cn('space-y-3', className)}>
       <div
@@ -179,6 +208,30 @@ export function UploadDropzone({
         />
       </div>
 
+      {importOn && (
+        <form onSubmit={importLink} className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="url"
+              inputMode="url"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="Or paste a link to a web page or PDF"
+              aria-label="Import from a link"
+              className="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ink/40"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!link.trim()}
+            className="h-10 shrink-0 rounded-lg border border-border px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-50"
+          >
+            Import
+          </button>
+        </form>
+      )}
+
       {queue.length > 0 && (
         <ul className="space-y-2" aria-live="polite">
           {queue.map((item) => (
@@ -186,12 +239,17 @@ export function UploadDropzone({
               key={item.key}
               className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 shadow-soft animate-in fade-in-0 slide-in-from-top-1"
             >
-              <FileBadge filename={item.name} size="sm" />
+              <FileBadge filename={item.name} type={item.link && item.phase !== 'indexing' && item.phase !== 'ready' ? 'url' : undefined} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-medium">{item.name}</p>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(item.size)}</span>
+                  {item.size > 0 && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(item.size)}</span>}
                 </div>
+                {item.phase === 'fetching' && (
+                  <p className="mt-0.5 text-xs">
+                    <span className="pulse-text text-muted-foreground">Fetching the page…</span>
+                  </p>
+                )}
                 {item.phase === 'uploading' && (
                   <div className="mt-1.5 flex items-center gap-2">
                     <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
@@ -215,7 +273,7 @@ export function UploadDropzone({
                 {item.phase === 'ready' && <p className="mt-0.5 text-xs text-success">Indexed and ready to ask</p>}
                 {item.phase === 'failed' && <p className="mt-0.5 text-xs text-destructive">{item.error}</p>}
               </div>
-              {item.phase === 'uploading' || item.phase === 'indexing' ? (
+              {item.phase === 'fetching' || item.phase === 'uploading' || item.phase === 'indexing' ? (
                 <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
               ) : item.phase === 'ready' ? (
                 <Link

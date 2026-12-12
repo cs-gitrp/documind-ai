@@ -23,6 +23,8 @@ export interface DocumentItem {
   ocrSkippedPages?: number
   /** Why indexing failed, when the server knows. */
   error?: string
+  /** D5: the web page or PDF link it was imported from */
+  sourceUrl?: string
 }
 
 /** A retrieved passage the answer was grounded on. */

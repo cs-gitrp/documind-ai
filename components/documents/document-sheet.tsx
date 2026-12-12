@@ -66,6 +66,15 @@ export function DocumentSheet({
               <MessagesSquare className="size-4" /> Ask this document
             </Link>
           )}
+          {doc.sourceUrl && (
+            <p className="relative mt-4 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              Imported from
+              <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="inline-flex min-w-0 items-center gap-1 text-foreground hover:underline" title={doc.sourceUrl}>
+                <span className="truncate">{doc.sourceUrl.replace(/^https?:\/\//, '')}</span>
+                <ExternalLink className="size-3 shrink-0" />
+              </a>
+            </p>
+          )}
           {doc.status === 'processing' && doc.progress && (
             <p className="relative mt-4 text-sm text-muted-foreground pulse-text">{doc.progress}</p>
           )}

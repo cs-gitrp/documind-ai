@@ -83,6 +83,7 @@ export function toDocument(d: any): DocumentItem {
     ocrPages: d.ocr_pages || undefined,
     ocrSkippedPages: d.ocr_skipped_pages || undefined,
     error: d.error || undefined,
+    sourceUrl: d.source_url || undefined,
   }
 }
 
@@ -107,6 +108,15 @@ export function toSource(s: any, filename: string): Source {
 export async function getDocuments(): Promise<DocumentItem[]> {
   const data = await request<unknown[]>('/api/documents/')
   return Array.isArray(data) ? data.map(toDocument) : []
+}
+
+/** D5: import a web page or PDF link (the server fetches it with an SSRF guard). */
+export function importDocumentFromUrl(url: string) {
+  return request<{ id: string; filename: string; status: string; source_url: string }>('/api/documents/import-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  })
 }
 
 /** Upload with real byte-level progress (fetch can't report upload progress). */
