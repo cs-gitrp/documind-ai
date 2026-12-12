@@ -10,6 +10,7 @@ import { useWorkspace, type ServerState } from '@/lib/workspace'
 import { useTheme, type Theme } from '@/lib/theme'
 import { GithubIcon, Kbd, LogoMark, Wordmark } from '@/components/shared/brand'
 import { NAV_ITEMS, isActive } from './nav'
+import { useFeatures } from '@/lib/features'
 
 interface SidebarProps {
   mobileOpen: boolean
@@ -37,6 +38,7 @@ export function Sidebar({ mobileOpen, collapsed, onToggleCollapsed, onCloseMobil
   const router = useRouter()
   const { sessions, storage, serverState, documents } = useWorkspace()
   const { theme, setTheme } = useTheme()
+  const features = useFeatures()?.features
   const rail = collapsed && !mobileOpen
   const recent = sessions.slice(0, 8)
   const [activeSession, setActiveSession] = useState<string | null>(null)
@@ -105,7 +107,7 @@ export function Sidebar({ mobileOpen, collapsed, onToggleCollapsed, onCloseMobil
 
       {/* Navigation */}
       <nav className={cn('space-y-px px-3', rail && 'px-2.5')}>
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => !item.feature || features?.[item.feature]).map((item) => {
           const active = isActive(pathname, item.href)
           const Icon = item.icon
           const count = item.href === '/documents' ? documents.length : item.href === '/history' ? sessions.length : 0
