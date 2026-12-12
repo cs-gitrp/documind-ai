@@ -298,7 +298,9 @@ export default function ChatContent() {
             /* ignore */
           }
           patch({ status: 'error', content: '' })
-          toast.error('Could not get an answer', { description: detail || `Server responded ${res.status}` })
+          // R5: a 429 isn't a fault: the server says how long to wait (per-minute burst or the daily cap).
+          if (res.status === 429) toast.warning('Limit reached', { description: detail || 'Please wait a moment and ask again.' })
+          else toast.error('Could not get an answer', { description: detail || `Server responded ${res.status}` })
           return
         }
 
