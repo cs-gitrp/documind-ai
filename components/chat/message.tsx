@@ -13,6 +13,7 @@ import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 import { RouteChip } from './route-chip'
 import { CoverageChips } from './coverage-chips'
+import { WebPart, splitWeb } from './web-part'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
@@ -272,12 +273,13 @@ export function AssistantMessage({
           {message.visual ? (
             <VisualAnswerView visual={message.visual} sources={sources} onCite={onCite} />
           ) : (() => {
-            const [facts, reasoning] = splitReasoning(message.content)
+            const [docPart] = splitWeb(message.content)
+            const [facts, reasoning] = splitReasoning(docPart)
             const cites = sources.length || (streaming ? 10 : 0)
             return (
               <>
                 {facts && <Markdown content={facts} sources={sources} onCite={onCite} citeCount={cites} />}
-                {facts !== message.content && (
+                {facts !== docPart && (
                   <div className="mt-4 rounded-lg border border-dashed border-border bg-surface/60 px-4 py-3">
                     <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <Lightbulb className="size-3.5" /> DocuMind’s reasoning · not stated in the document
@@ -292,6 +294,13 @@ export function AssistantMessage({
       )}
 
       {message.coverage && !streaming && <CoverageChips coverage={message.coverage} />}
+
+      {(() => {
+        const [, webText] = splitWeb(message.content)
+        return webText !== null || message.web?.status === 'searching' ? (
+          <WebPart text={webText} web={message.web} sources={sources} onCite={onCite} streaming={streaming} />
+        ) : null
+      })()}
 
       {message.cached && (
         <p

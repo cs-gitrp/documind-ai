@@ -129,6 +129,8 @@ export interface ChatMessage {
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
   cached?: CachedInfo
+  /** C4: the web lookup that continued an answer the document couldn't give. */
+  web?: WebLookup
   /** The answer's id on the server (needed to rate it). */
   serverId?: string
   /** This browser's rating of the answer. */
@@ -356,4 +358,23 @@ export interface TemplateData {
   }[]
   stats: { found: number; not_found: number; unavailable: number }
   markdown: string
+}
+
+/** C4: a web page passage the answer's web part may cite as [Wn]. */
+export interface WebSource {
+  n: number
+  title: string
+  url: string
+  site: string
+  provider: string
+  text: string
+  cited: boolean
+}
+
+/** C4: the web lookup after an answer the document couldn't (fully) give. */
+export interface WebLookup {
+  status: 'searching' | 'answered' | 'nothing_found' | 'unavailable'
+  sources?: WebSource[]
+  providers?: string[]
+  query?: string
 }

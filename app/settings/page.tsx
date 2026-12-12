@@ -13,6 +13,7 @@ import { useConfirm } from '@/components/shared/confirm'
 import { ConnectAssistant } from '@/components/settings/connect-assistant'
 import { VoiceSetting } from '@/components/settings/voice-setting'
 import { ReadingLevelSetting } from '@/components/settings/reading-level-setting'
+import { WebLookupSetting } from '@/components/settings/web-lookup-setting'
 import { useFeature } from '@/lib/features'
 
 const DEFAULTS: RagSettings = { temperature: 0.3, chunk_size: 1024, chunk_overlap: 128, response_mode: 'balanced' }
@@ -163,6 +164,7 @@ function SaveRow({ show, saving, onSave, onDiscard }: { show: boolean; saving: b
 
 export default function SettingsPage() {
   const readingLevelOn = useFeature('reading_level')
+  const webLookupOn = useFeature('web_lookup')
   const { theme, setTheme } = useTheme()
   const { storage, refresh } = useWorkspace()
   const confirm = useConfirm()
@@ -320,6 +322,12 @@ export default function SettingsPage() {
           description="How answers are written. The facts and citations are the same at every level. Saved in this browser."
         >
           <ReadingLevelSetting />
+        </Section>
+      )}
+
+      {webLookupOn && (
+        <Section title="Beyond your document" description="What happens when a question goes past what the document says. Saved in this browser.">
+          <WebLookupSetting />
         </Section>
       )}
 

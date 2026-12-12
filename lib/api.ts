@@ -170,6 +170,8 @@ export function sendMessage(opts: {
   language?: string
   /** U2: simple | expert (standard is the default and isn't sent) */
   level?: string
+  /** C4: false turns the web lookup off for this question (the server's default is on) */
+  web?: boolean
 }) {
   return fetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
@@ -182,6 +184,7 @@ export function sendMessage(opts: {
       ...(opts.voice && { voice: true }),
       ...(opts.language && { language: opts.language }),
       ...(opts.level && opts.level !== 'standard' && { level: opts.level }),
+      ...(opts.web === false && { web: false }),
     }),
     signal: opts.signal,
   })

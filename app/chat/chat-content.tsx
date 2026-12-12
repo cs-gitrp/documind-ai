@@ -26,6 +26,7 @@ import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-
 import { SourceViewerProvider } from '@/components/chat/source-viewer'
 import { GlossaryProvider } from '@/components/chat/glossary'
 import { getReadingLevel } from '@/lib/reading-level'
+import { getWebLookup } from '@/lib/web-lookup'
 
 // S3: React Flow + ELK load only when a map is opened.
 const ConceptMap = dynamic(() => import('@/components/map/concept-map').then((m) => m.ConceptMap), { ssr: false })
@@ -127,6 +128,7 @@ export default function ChatContent() {
   const [actionsOpen, setActionsOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
   const readingLevelOn = useFeature('reading_level')
+  const webLookupOn = useFeature('web_lookup')
   const [mapOpen, setMapOpen] = useState(false)
   docIdRef.current = doc?.id
   // S1: the brief replaces the empty chat, then waits as a card at the top of the conversation.
@@ -217,6 +219,7 @@ export default function ChatContent() {
             ...(m.route && { route: m.route }),
             ...(m.visual && { visual: m.visual }),
             ...(m.coverage && { coverage: m.coverage }),
+            ...(m.web && { web: m.web }),
           }),
         }))
         setMessages(restored)
@@ -277,6 +280,7 @@ export default function ChatContent() {
           voice: !!voice,
           language: voice?.lang,
           level: readingLevelOn ? getReadingLevel() : undefined,
+          web: webLookupOn ? getWebLookup() : undefined,
         })
         if (res.status === 404 && sessionId) {
           // Session vanished (deleted elsewhere): start a fresh one.
@@ -307,7 +311,7 @@ export default function ChatContent() {
           if (done) break
           buffer += decoder.decode(value, { stream: true })
           parsed = parseChatStream(buffer)
-          patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }), ...routed(parsed.route) })
+          patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }), ...routed(parsed.route), ...(parsed.web && { web: parsed.web }) })
           speaker?.feed(parsed.answer)
           if (parsed.complete) break
         }
@@ -328,6 +332,7 @@ export default function ChatContent() {
           ...(parsed.visual && { visual: parsed.visual }),
           ...(parsed.coverage && { coverage: parsed.coverage }),
           ...(parsed.cached && { cached: parsed.cached }),
+          ...(parsed.web && { web: parsed.web }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
