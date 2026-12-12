@@ -84,6 +84,7 @@ export function toDocument(d: any): DocumentItem {
     ocrSkippedPages: d.ocr_skipped_pages || undefined,
     error: d.error || undefined,
     sourceUrl: d.source_url || undefined,
+    media: d.media?.kind === 'youtube' && Array.isArray(d.media.timestamps) ? d.media : undefined,
   }
 }
 
@@ -108,6 +109,11 @@ export function toSource(s: any, filename: string): Source {
 export async function getDocuments(): Promise<DocumentItem[]> {
   const data = await request<unknown[]>('/api/documents/')
   return Array.isArray(data) ? data.map(toDocument) : []
+}
+
+/** D4: a short code the browser extension types to use this browser's library. */
+export function startPairing() {
+  return request<{ code: string; expires_in: number }>('/api/pair/start', { method: 'POST' })
 }
 
 /** D5: import a web page or PDF link (the server fetches it with an SSRF guard). */

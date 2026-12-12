@@ -25,6 +25,8 @@ export interface DocumentItem {
   error?: string
   /** D5: the web page or PDF link it was imported from */
   sourceUrl?: string
+  /** D4: a video transcript imported by the extension; page n starts at timestamps[n-1] seconds */
+  media?: { kind: 'youtube'; timestamps: number[] }
 }
 
 /** A retrieved passage the answer was grounded on. */

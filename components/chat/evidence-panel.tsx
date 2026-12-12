@@ -5,6 +5,20 @@ import { Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, Shi
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
 
+/** m:ss (or h:mm:ss) for a moment in a video. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`
+}
+
+/** A YouTube link that starts playing at the given second. */
+export function videoAt(url: string, seconds: number): string {
+  const u = new URL(url)
+  u.searchParams.set('t', `${Math.floor(seconds)}s`)
+  return u.toString()
+}
+
 /** A link to the original page that Chrome and Edge open scrolled to (and highlighting) the passage's first words. */
 export function textFragmentUrl(url: string, passage: string): string {
   const words = passage.replace(/\s+/g, ' ').trim().split(' ').filter((w) => /\w/.test(w)).slice(0, 8)
@@ -199,14 +213,26 @@ export function EvidenceList({
           <span className="flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-highlight px-1 font-mono text-[11px] font-semibold text-foreground">
             {i + 1}
           </span>
-          <span className="shrink-0 whitespace-nowrap text-sm font-medium">Page {s.page}</span>
+          {(() => {
+            // D4: a video transcript cites a moment, not a page.
+            const media = documents.find((d) => d.id === s.docId)?.media
+            const at = media?.timestamps[s.page - 1]
+            return (
+              <span className="shrink-0 whitespace-nowrap text-sm font-medium">
+                {at !== undefined ? `At ${clock(at)}` : `Page ${s.page}`}
+              </span>
+            )
+          })()}
           <span className="truncate text-xs text-muted-foreground">· {s.filename}</span>
           {(() => {
-            // D5: an imported page links back to the original, scrolled to the cited words where the browser can.
-            const url = documents.find((d) => d.id === s.docId)?.sourceUrl
+            // D5: an imported page links back to the original, scrolled to the cited words where the browser can;
+            // D4: a video opens at the cited moment.
+            const doc = documents.find((d) => d.id === s.docId)
+            const url = doc?.sourceUrl
+            const at = doc?.media?.timestamps[s.page - 1]
             return url ? (
               <a
-                href={textFragmentUrl(url, s.text)}
+                href={at !== undefined ? videoAt(url, at) : textFragmentUrl(url, s.text)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 referrerPolicy="no-referrer"
