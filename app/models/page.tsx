@@ -138,7 +138,13 @@ export default function ModelsPage() {
 
   useEffect(() => {
     fetch(`${API_BASE}/api/eval/models`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Models unavailable (${r.status})`))))
+      .then((r) =>
+        r.ok
+          ? r.json()
+          : Promise.reject(
+              new Error(r.status === 404 ? 'This server doesn’t publish its models summary yet.' : `Models unavailable (${r.status})`),
+            ),
+      )
       .then(setModels)
       .catch((e) => setError(e.message))
   }, [])
