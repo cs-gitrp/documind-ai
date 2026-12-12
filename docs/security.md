@@ -11,6 +11,7 @@ on every response (`next.config.mjs`).
 | `connect-src` | this site, the DocuMind API (`NEXT_PUBLIC_API_URL`) | Nothing else is fetched |
 | `style-src` | `'self'`, `'unsafe-inline'` | React `style={{…}}` attributes can't carry a nonce; injected CSS is a much smaller risk than script |
 | `img-src` | `'self'`, `blob:`, `data:` | |
+| `media-src` | `'self'`, `blob:` | The audio overview's MP3 plays from a blob URL (it's fetched with the visitor's id header, so it can't be a plain link) |
 | `frame-src` / `frame-ancestors` | none | Nothing is embedded, and DocuMind can't be framed (clickjacking) |
 | `object-src`, `base-uri`, `form-action` | none / self / self | |
 

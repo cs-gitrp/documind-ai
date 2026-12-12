@@ -31,6 +31,8 @@ export function csp(nonce: string, dev = process.env.NODE_ENV === 'development')
     // React style={{}} attributes can't carry a nonce; injected CSS is a far smaller risk than script
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'blob:', 'data:', ...EXTRA['img-src']],
+    // S6: the audio overview plays its MP3 from a blob URL (fetched with the client-id header)
+    'media-src': ["'self'", 'blob:'],
     'font-src': ["'self'"],
     'connect-src': ["'self'", API, ...(dev ? ['ws:'] : []), ...EXTRA['connect-src']].filter(Boolean),
     'frame-src': ["'none'", ...EXTRA['frame-src']].filter((v, _i, all) => v !== "'none'" || all.length === 1),
