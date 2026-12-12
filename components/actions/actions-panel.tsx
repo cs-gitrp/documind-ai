@@ -114,15 +114,15 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
   return (
     <div className="flex h-full flex-col bg-background">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <ListChecks className="size-4 text-muted-foreground" />
-        <p className="font-medium">Actions in {filename}</p>
+        <ListChecks className="size-4 shrink-0 text-muted-foreground" />
+        <p className="min-w-0 truncate font-medium" title={filename}>Actions in {filename}</p>
         {state.status === 'ready' && dated > 0 && (
           <button
             onClick={calendar}
             disabled={saving}
-            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
+            className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
           >
-            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <CalendarPlus className="size-3.5" />} Add to calendar (.ics)
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <CalendarPlus className="size-3.5" />} <span><span className="max-sm:hidden">Add to calendar (.ics)</span><span className="sm:hidden">Calendar</span></span>
           </button>
         )}
         <button onClick={onClose} className={cn('rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground', !(state.status === 'ready' && dated > 0) && 'ml-auto')} aria-label="Close actions">
