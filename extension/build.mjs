@@ -4,9 +4,68 @@
 //   node build.mjs --dev      -> same, but the extension may also talk to http://127.0.0.1:8000 (local backend)
 //
 // No bundler: plain ES modules and one vendored file (Mozilla Readability, Apache-2.0).
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { crc32, deflateRawSync } from 'node:zlib'
+
+/** Every file under dir, sorted, as paths relative to it with forward slashes. */
+function filesIn(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(dir, join(e.parentPath, e.name)).split(sep).join('/'))
+    .sort()
+}
+
+/** A plain deflate ZIP of dir (what the stores and "Load unpacked" expect). Fixed dates keep builds reproducible.
+ *  Written here because `tar -a` only makes zips with Windows' bsdtar; GNU tar silently writes a tarball. */
+function zipDir(dir, file) {
+  const local = []
+  const central = []
+  let offset = 0
+  const DOS_TIME = 0
+  const DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1 // 1 Jan 2026
+  for (const name of filesIn(dir)) {
+    const data = readFileSync(join(dir, name))
+    const packed = deflateRawSync(data, { level: 9 })
+    const nameBuf = Buffer.from(name, 'utf8')
+    const crc = crc32(data)
+    const head = Buffer.alloc(30)
+    head.writeUInt32LE(0x04034b50, 0)
+    head.writeUInt16LE(20, 4)          // version needed
+    head.writeUInt16LE(0x0800, 6)      // UTF-8 names
+    head.writeUInt16LE(8, 8)           // deflate
+    head.writeUInt16LE(DOS_TIME, 10)
+    head.writeUInt16LE(DOS_DATE, 12)
+    head.writeUInt32LE(crc, 14)
+    head.writeUInt32LE(packed.length, 18)
+    head.writeUInt32LE(data.length, 22)
+    head.writeUInt16LE(nameBuf.length, 26)
+    local.push(head, nameBuf, packed)
+    const entry = Buffer.alloc(46)
+    entry.writeUInt32LE(0x02014b50, 0)
+    entry.writeUInt16LE(20, 4)         // made by
+    entry.writeUInt16LE(20, 6)
+    entry.writeUInt16LE(0x0800, 8)
+    entry.writeUInt16LE(8, 10)
+    entry.writeUInt16LE(DOS_TIME, 12)
+    entry.writeUInt16LE(DOS_DATE, 14)
+    entry.writeUInt32LE(crc, 16)
+    entry.writeUInt32LE(packed.length, 20)
+    entry.writeUInt32LE(data.length, 24)
+    entry.writeUInt16LE(nameBuf.length, 28)
+    entry.writeUInt32LE(offset, 42)
+    central.push(entry, nameBuf)
+    offset += head.length + nameBuf.length + packed.length
+  }
+  const dirBuf = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(central.length / 2, 8)
+  end.writeUInt16LE(central.length / 2, 10)
+  end.writeUInt32LE(dirBuf.length, 12)
+  end.writeUInt32LE(offset, 16)
+  writeFileSync(file, Buffer.concat([...local, dirBuf, end]))
+}
 
 const DEV = process.argv.includes('--dev') || process.argv.includes('--test')
 // --test: automated browser tests only. A test browser can't click the toolbar button or a permission prompt,
@@ -45,7 +104,15 @@ const targets = {
     ...common,
     sidebar_action: { default_panel: 'panel.html', default_title: 'DocuMind', default_icon: 'icons/32.png', open_at_install: false },
     background: { scripts: ['background.js'], type: 'module' },
-    browser_specific_settings: { gecko: { id: 'documind@cs-gitrp.github.io', strict_min_version: '128.0' } },
+    browser_specific_settings: {
+      gecko: {
+        id: 'documind@cs-gitrp.github.io',
+        // 140: the first Firefox with data_collection_permissions and the CSS Highlight API.
+        strict_min_version: '140.0',
+        // Sent only when you press Add or ask: the page's text and its address.
+        data_collection_permissions: { required: ['websiteContent', 'browsingActivity'] },
+      },
+    },
   },
 }
 
@@ -59,7 +126,6 @@ for (const [name, manifest] of Object.entries(targets)) {
   if (TEST) manifest.host_permissions = [...manifest.host_permissions, '<all_urls>']
   writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2))
   const zip = join('dist', `documind-${name}-${pkg.version}${TEST ? '-test' : DEV ? '-dev' : ''}.zip`)
-  // tar (bsdtar on Windows 10+, GNU/BSD tar elsewhere) writes zip archives with -a.
-  execFileSync('tar', ['-a', '-c', '-f', join('..', '..', zip), '.'], { cwd: out })
+  zipDir(out, zip)
   console.log(`built ${out} and ${zip}`)
 }
