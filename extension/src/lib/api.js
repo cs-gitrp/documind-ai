@@ -43,6 +43,12 @@ async function call(path, init = {}) {
     } catch {
       /* not JSON */
     }
+    if (res.status === 401) {
+      // This device was unlinked from its account (or the id is refused): drop the key so the panel works
+      // again as this browser's own library, and let the panel offer pairing.
+      await setSettings({ clientId: crypto.randomUUID(), paired: false, sessions: {} })
+      globalThis.dispatchEvent(new CustomEvent('documind:unlinked', { detail }))
+    }
     throw new ApiError(res.status, detail)
   }
   return res

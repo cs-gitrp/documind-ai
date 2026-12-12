@@ -479,6 +479,14 @@ $('question').addEventListener('keydown', (e) => {
 })
 $('mic').addEventListener('click', toggleMic)
 $('settings-btn').addEventListener('click', () => showSettings($('settings').hidden))
+globalThis.addEventListener('documind:unlinked', async (e) => {
+  state.docs = []
+  state.doc = null
+  await showSettings(true)
+  $('pair-code').focus()
+  status(e.detail, true)
+  refreshDocs().catch(() => {})
+})
 $('pair-form').addEventListener('submit', pair)
 $('unpair').addEventListener('click', unpair)
 $('server').addEventListener('change', async () => {
