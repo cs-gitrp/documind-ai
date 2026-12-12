@@ -19,3 +19,6 @@ node_modules
 # Runtime assets copied from node_modules at build time (scripts/copy-assets.mjs)
 /public/pdfjs/
 /public/vad/
+
+# browser extension builds (made by extension/build.mjs)
+extension/dist/

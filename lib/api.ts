@@ -84,6 +84,7 @@ export function toDocument(d: any): DocumentItem {
     ocrSkippedPages: d.ocr_skipped_pages || undefined,
     error: d.error || undefined,
     sourceUrl: d.source_url || undefined,
+    media: d.media?.kind === 'youtube' && Array.isArray(d.media.timestamps) ? d.media : undefined,
   }
 }
 
@@ -99,6 +100,7 @@ export function toSource(s: any, filename: string): Source {
     filename,
     flagged: !!s.flagged,
     ...(s.origin === 'brief' && { origin: 'brief' as const }),
+    ...((s.kind === 'table' || s.kind === 'figure') && { kind: s.kind as 'table' | 'figure' }),
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -108,6 +110,11 @@ export function toSource(s: any, filename: string): Source {
 export async function getDocuments(): Promise<DocumentItem[]> {
   const data = await request<unknown[]>('/api/documents/')
   return Array.isArray(data) ? data.map(toDocument) : []
+}
+
+/** D4: a short code the browser extension types to use this browser's library. */
+export function startPairing() {
+  return request<{ code: string; expires_in: number }>('/api/pair/start', { method: 'POST' })
 }
 
 /** D5: import a web page or PDF link (the server fetches it with an SSRF guard). */
@@ -296,6 +303,18 @@ export function listTemplates() {
 
 export function getArtifactById<P>(id: string) {
   return request<Artifact<P>>(`/api/artifacts/${id}`)
+}
+
+/** An artifact's file (S6: the overview MP3), as a blob: private documents need the client-id header. */
+export async function getArtifactFile(id: string): Promise<Blob> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/artifacts/${id}/file`, { headers: headers() })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) throw new ApiError(res.status, 'Could not load the audio')
+  return res.blob()
 }
 
 // ── Export & share (D3) ────────────────────────────────

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -34,6 +34,7 @@ const ActionsPanel = dynamic(() => import('@/components/actions/actions-panel').
 const ConsistencyPanel = dynamic(() => import('@/components/consistency/consistency-panel').then((m) => m.ConsistencyPanel), { ssr: false })
 const TemplatesPanel = dynamic(() => import('@/components/templates/templates-panel').then((m) => m.TemplatesPanel), { ssr: false })
 const StudyPanel = dynamic(() => import('@/components/study/study-panel').then((m) => m.StudyPanel), { ssr: false })
+const AudioPanel = dynamic(() => import('@/components/audio/audio-panel').then((m) => m.AudioPanel), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
@@ -127,6 +128,8 @@ export default function ChatContent() {
   const [checkOpen, setCheckOpen] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
+  const audioOn = useFeature('audio_overview')
+  const [audioOpen, setAudioOpen] = useState(false)
   const readingLevelOn = useFeature('reading_level')
   const webLookupOn = useFeature('web_lookup')
   const [mapOpen, setMapOpen] = useState(false)
@@ -632,6 +635,15 @@ export default function ChatContent() {
                 <GraduationCap className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Study</span>
               </button>
             )}
+            {audioOn && doc && (
+              <button
+                onClick={() => setAudioOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="A short two-voice audio overview of this document, with a transcript that cites every point"
+              >
+                <Headphones className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Listen</span>
+              </button>
+            )}
             <ShareButton sessionId={sessionId} />
             <button
               onClick={newChat}
@@ -813,6 +825,14 @@ export default function ChatContent() {
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(900px,96vw)]" showCloseButton={false}>
             <SheetTitle className="sr-only">Study {doc.filename}</SheetTitle>
             {studyOpen && <StudyPanel docId={doc.id} filename={doc.filename} onClose={() => setStudyOpen(false)} />}
+          </SheetContent>
+        </Sheet>
+      )}
+      {audioOn && doc && (
+        <Sheet open={audioOpen} onOpenChange={setAudioOpen}>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Listen to {doc.filename}</SheetTitle>
+            {audioOpen && <AudioPanel docId={doc.id} filename={doc.filename} onClose={() => setAudioOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}

@@ -1,0 +1,12 @@
+{
+  "name": "documind-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DocuMind browser extension: ask the page, PDF or YouTube video you are on (D4).",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:dev": "node build.mjs --dev"
+  },
+  "license": "MIT"
+}

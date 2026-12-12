@@ -25,6 +25,8 @@ export interface DocumentItem {
   error?: string
   /** D5: the web page or PDF link it was imported from */
   sourceUrl?: string
+  /** D4: a video transcript imported by the extension; page n starts at timestamps[n-1] seconds */
+  media?: { kind: 'youtube'; timestamps: number[] }
 }
 
 /** A retrieved passage the answer was grounded on. */
@@ -42,6 +44,8 @@ export interface Source {
   flagged?: boolean
   /** Cited by the document brief (auto mode summaries), not found by a search: no retrieval scores. */
   origin?: 'brief'
+  /** U1: a table read from the page image, or a chart described by a model (approximate values). */
+  kind?: 'table' | 'figure'
 }
 
 export type ChatMode = 'rag' | 'agent' | 'auto'
@@ -340,6 +344,15 @@ export interface ConsistencyData {
   findings: { kind: 'statements' | 'numbers' | 'gap'; summary: string; detail: string; cites: ChunkRef[]; confirmed_by: string }[]
   /** checked: pairs of statements the model gave a verdict on; statements_checked: all of them */
   stats: { passages: number; candidates: number; checked?: number; confirmed: number | null; statements_checked: boolean }
+}
+
+/** S6: a two-voice audio overview (services/audio_overview.py). Every answer line cites its passages; times in seconds. */
+export interface AudioOverviewData {
+  title: string
+  duration_s: number
+  voices: Record<'host' | 'guest', string>
+  lines: { speaker: 'host' | 'guest'; text: string; cites: ChunkRef[]; support: string | null; start: number; end: number }[]
+  stats: { passages: number; of: number; exchanges: number; dropped_uncited: number; dropped_unsupported: number; words: number; synthesis_s: number }
 }
 
 /** D2: a one-click template the server offers (services/data/templates/*.yaml). */

@@ -81,6 +81,7 @@ benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
 - Browse conversation history and storage usage from the dashboard
 - Global search across documents and conversations
 - **Connect an AI assistant** (Settings): copy-ready MCP setup for Claude Code, Cursor, VS Code and Claude Desktop, so an assistant can search, cite and fact-check against your library
+- **Browser extension** (Chrome, Edge, Brave, Firefox): add the page, PDF or YouTube video you're on and ask about it; citations highlight the passage on the page or play the video from that moment. Pair it with the web app (Settings) to share one library. See [extension/README.md](extension/README.md)
 - A **Benchmarks** page with the retrieval ablation study: what each pipeline stage adds, the quality/latency trade-off, results by question type, and every benchmark question with which configuration found its evidence
 
 ---
@@ -205,6 +206,7 @@ documind-ai/
 │   └── ui/               # Base shadcn/ui primitives
 ├── lib/
 │   └── api.ts            # API client — all backend communication centralised here
+├── extension/            # Browser extension (Chromium + Firefox builds), see extension/README.md
 ├── public/
 └── ...
 ```

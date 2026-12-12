@@ -1,9 +1,23 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, X } from 'lucide-react'
+import { ChartLine, Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, Table2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
+
+/** m:ss (or h:mm:ss) for a moment in a video. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`
+}
+
+/** A YouTube link that starts playing at the given second. */
+export function videoAt(url: string, seconds: number): string {
+  const u = new URL(url)
+  u.searchParams.set('t', `${Math.floor(seconds)}s`)
+  return u.toString()
+}
 
 /** A link to the original page that Chrome and Edge open scrolled to (and highlighting) the passage's first words. */
 export function textFragmentUrl(url: string, passage: string): string {
@@ -199,14 +213,26 @@ export function EvidenceList({
           <span className="flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-highlight px-1 font-mono text-[11px] font-semibold text-foreground">
             {i + 1}
           </span>
-          <span className="shrink-0 whitespace-nowrap text-sm font-medium">Page {s.page}</span>
+          {(() => {
+            // D4: a video transcript cites a moment, not a page.
+            const media = documents.find((d) => d.id === s.docId)?.media
+            const at = media?.timestamps[s.page - 1]
+            return (
+              <span className="shrink-0 whitespace-nowrap text-sm font-medium">
+                {at !== undefined ? `At ${clock(at)}` : `Page ${s.page}`}
+              </span>
+            )
+          })()}
           <span className="truncate text-xs text-muted-foreground">· {s.filename}</span>
           {(() => {
-            // D5: an imported page links back to the original, scrolled to the cited words where the browser can.
-            const url = documents.find((d) => d.id === s.docId)?.sourceUrl
+            // D5: an imported page links back to the original, scrolled to the cited words where the browser can;
+            // D4: a video opens at the cited moment.
+            const doc = documents.find((d) => d.id === s.docId)
+            const url = doc?.sourceUrl
+            const at = doc?.media?.timestamps[s.page - 1]
             return url ? (
               <a
-                href={textFragmentUrl(url, s.text)}
+                href={at !== undefined ? videoAt(url, at) : textFragmentUrl(url, s.text)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 referrerPolicy="no-referrer"
@@ -217,6 +243,22 @@ export function EvidenceList({
               </a>
             ) : null
           })()}
+          {s.kind === 'table' && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+              title="This table was read from the page image, so each value keeps its row and column."
+            >
+              <Table2 className="size-3" /> table
+            </span>
+          )}
+          {s.kind === 'figure' && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-amber-500/40 bg-amber-500/10 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:text-amber-300"
+              title="An AI model described this chart from its image. Values are approximate readings, not numbers printed in the document: check the figure."
+            >
+              <ChartLine className="size-3" /> chart · AI-read
+            </span>
+          )}
           {s.flagged && (
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-brand/30 bg-brand/8 px-1.5 py-px text-[10px] font-medium text-brand"
@@ -228,7 +270,7 @@ export function EvidenceList({
           {viewer && (!s.docId || s.docId === viewer.docId) && (
             <button
               onClick={() => viewer.open({ page: s.page, chunkId: s.chunkId })}
-              className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={`View passage ${i + 1} on page ${s.page}`}
               title="See it highlighted on the original page"
             >
