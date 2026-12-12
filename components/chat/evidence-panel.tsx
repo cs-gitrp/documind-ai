@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, X } from 'lucide-react'
+import { ChartLine, Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, Table2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -243,6 +243,22 @@ export function EvidenceList({
               </a>
             ) : null
           })()}
+          {s.kind === 'table' && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+              title="This table was read from the page image, so each value keeps its row and column."
+            >
+              <Table2 className="size-3" /> table
+            </span>
+          )}
+          {s.kind === 'figure' && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-amber-500/40 bg-amber-500/10 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:text-amber-300"
+              title="An AI model described this chart from its image. Values are approximate readings, not numbers printed in the document: check the figure."
+            >
+              <ChartLine className="size-3" /> chart · AI-read
+            </span>
+          )}
           {s.flagged && (
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-brand/30 bg-brand/8 px-1.5 py-px text-[10px] font-medium text-brand"
@@ -254,7 +270,7 @@ export function EvidenceList({
           {viewer && (!s.docId || s.docId === viewer.docId) && (
             <button
               onClick={() => viewer.open({ page: s.page, chunkId: s.chunkId })}
-              className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={`View passage ${i + 1} on page ${s.page}`}
               title="See it highlighted on the original page"
             >

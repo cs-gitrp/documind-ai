@@ -44,6 +44,8 @@ export interface Source {
   flagged?: boolean
   /** Cited by the document brief (auto mode summaries), not found by a search: no retrieval scores. */
   origin?: 'brief'
+  /** U1: a table read from the page image, or a chart described by a model (approximate values). */
+  kind?: 'table' | 'figure'
 }
 
 export type ChatMode = 'rag' | 'agent' | 'auto'

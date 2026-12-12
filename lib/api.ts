@@ -100,6 +100,7 @@ export function toSource(s: any, filename: string): Source {
     filename,
     flagged: !!s.flagged,
     ...(s.origin === 'brief' && { origin: 'brief' as const }),
+    ...((s.kind === 'table' || s.kind === 'figure') && { kind: s.kind as 'table' | 'figure' }),
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
