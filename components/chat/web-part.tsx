@@ -35,11 +35,11 @@ export function WebPart({
   return (
     <section className="mt-4 rounded-xl border border-border bg-surface/50 px-4 py-3" aria-label="From the web">
       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Globe className="size-3.5" /> From the web · not in your document
+        <Globe className="size-3.5" /> From the web · not from your document
       </p>
       {searching ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-          <Loader2 className="size-3.5 animate-spin" /> Your document doesn’t cover this. Searching the web…
+          <Loader2 className="size-3.5 animate-spin" /> Looking further on the web…
         </p>
       ) : text ? (
         <Markdown content={text} sources={sources} onCite={onCite} citeCount={sources.length || (streaming ? 10 : 0)} webSources={webSources} />

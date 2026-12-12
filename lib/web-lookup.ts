@@ -11,4 +11,4 @@ export function setWebLookup(on: boolean) {
 }
 
 /** The line the server puts before the web part of an answer (routers/chat.py WEB_LABEL). */
-export const WEB_LABEL = '**From the web** · not in your document'
+export const WEB_LABEL = '**From the web** · not from your document'
