@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, createArtifact, getArtifact, getArtifactById } from './api'
+import { waitingLabel } from './queue'
 import type { Artifact } from './types'
 
 export type ArtifactState<P> =
@@ -25,7 +26,9 @@ export function useArtifact<P>(docId: string | undefined, kind: string, enabled:
   const follow = useCallback(async (start: Artifact<P>, token: number) => {
     let a = start
     while (run.current === token && (a.status === 'queued' || a.status === 'running')) {
-      setState({ status: 'working', artifact: a })
+      // R5: while it waits behind other jobs, say so (every panel shows artifact.progress).
+      const waiting = a.status === 'queued' && !a.progress ? waitingLabel(a.queue_position) : undefined
+      setState({ status: 'working', artifact: waiting ? { ...a, progress: { message: waiting } } : a })
       await new Promise((r) => setTimeout(r, POLL_MS))
       if (run.current !== token) return
       a = await getArtifactById<P>(a.id)

@@ -16,11 +16,15 @@ export interface DocumentItem {
   downloadToken?: string
   /** While indexing: what the server is doing now ("Reading scanned page 3 of 12"). */
   progress?: string
+  /** R5: place in line for indexing (0 = running, 1 = next, n = n-1 start first) */
+  queuePosition?: number
   /** U1: pages without a text layer that were read by OCR, and pages over the OCR limit left unread. */
   ocrPages?: number
   ocrSkippedPages?: number
   /** Why indexing failed, when the server knows. */
   error?: string
+  /** D5: the web page or PDF link it was imported from */
+  sourceUrl?: string
 }
 
 /** A retrieved passage the answer was grounded on. */
@@ -129,6 +133,8 @@ export interface ChatMessage {
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
   cached?: CachedInfo
+  /** C4: the web lookup that continued an answer the document couldn't give. */
+  web?: WebLookup
   /** The answer's id on the server (needed to rate it). */
   serverId?: string
   /** This browser's rating of the answer. */
@@ -166,6 +172,8 @@ export interface Artifact<P = unknown> {
   error: string | null
   models: string[]
   progress: { message: string; pct?: number } | null
+  /** R5: place in line while it waits (1 = next, n = n-1 start first) */
+  queue_position?: number | null
 }
 
 /** C1: suggested next questions for one answer ("recovery" = after a refusal). */
@@ -356,4 +364,23 @@ export interface TemplateData {
   }[]
   stats: { found: number; not_found: number; unavailable: number }
   markdown: string
+}
+
+/** C4: a web page passage the answer's web part may cite as [Wn]. */
+export interface WebSource {
+  n: number
+  title: string
+  url: string
+  site: string
+  provider: string
+  text: string
+  cited: boolean
+}
+
+/** C4: the web lookup after an answer the document couldn't (fully) give. */
+export interface WebLookup {
+  status: 'searching' | 'answered' | 'nothing_found' | 'unavailable'
+  sources?: WebSource[]
+  providers?: string[]
+  query?: string
 }

@@ -10,6 +10,7 @@ import { searchEverything, type SearchResults } from '@/lib/api'
 import { plural } from '@/lib/format'
 import { FileBadge, Kbd } from '@/components/shared/brand'
 import { NAV_ITEMS } from './nav'
+import { useFeatures } from '@/lib/features'
 
 interface Item {
   id: string
@@ -23,6 +24,7 @@ interface Item {
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter()
   const { documents, sessions } = useWorkspace()
+  const features = useFeatures()?.features
   const [q, setQ] = useState('')
   const [remote, setRemote] = useState<SearchResults | null>(null)
   const [searching, setSearching] = useState(false)
@@ -79,7 +81,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         },
       },
       { id: 'upload', group: 'Actions', label: 'Upload a document', icon: <Upload className="size-4" />, run: () => go('/documents?upload=1') },
-      ...NAV_ITEMS.map((n) => ({
+      ...NAV_ITEMS.filter((n) => !n.feature || features?.[n.feature]).map((n) => ({
         id: `nav-${n.href}`,
         group: 'Go to',
         label: n.name,
@@ -142,7 +144,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       )
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, documents, sessions, remote])
+  }, [q, documents, sessions, remote, features])
 
   useEffect(() => setActive(0), [q])
 

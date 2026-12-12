@@ -16,7 +16,7 @@ export function speakable(md: string): string {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(new RegExp(`\\*\\*${REASONING.replace(/[()]/g, '\\$&')}\\*\\*`, 'g'), 'My own reasoning, which the document does not state:')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links and images -> their text
-    .replace(/\[(\d{1,2})\]|【\d{1,2}(?:†[^】]*)?】|[[(]Chunks? \d+[\])]/gi, '') // citations stay on screen
+    .replace(/\[(W?\d{1,2})\]|【\d{1,2}(?:†[^】]*)?】|[[(]Chunks? \d+[\])]/gi, '') // citations stay on screen
     .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '') // headings, quotes, list markers
     .replace(/(\*\*|__|\*|_|`|~~)/g, '')
     .replace(/\|/g, ', ')
