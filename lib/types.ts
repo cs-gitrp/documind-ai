@@ -16,6 +16,8 @@ export interface DocumentItem {
   downloadToken?: string
   /** While indexing: what the server is doing now ("Reading scanned page 3 of 12"). */
   progress?: string
+  /** R5: place in line for indexing (0 = running, 1 = next, n = n-1 start first) */
+  queuePosition?: number
   /** U1: pages without a text layer that were read by OCR, and pages over the OCR limit left unread. */
   ocrPages?: number
   ocrSkippedPages?: number
@@ -168,6 +170,8 @@ export interface Artifact<P = unknown> {
   error: string | null
   models: string[]
   progress: { message: string; pct?: number } | null
+  /** R5: place in line while it waits (1 = next, n = n-1 start first) */
+  queue_position?: number | null
 }
 
 /** C1: suggested next questions for one answer ("recovery" = after a refusal). */

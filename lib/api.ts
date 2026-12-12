@@ -1,4 +1,5 @@
 import { parseDate } from './format'
+import { waitingLabel } from './queue'
 import type {
   Artifact,
   ChatMode,
@@ -77,7 +78,8 @@ export function toDocument(d: any): DocumentItem {
     summary: d.summary ?? '',
     demo: !!d.demo,
     ...(d.download_token && { downloadToken: d.download_token }),
-    progress: d.progress || undefined,
+    progress: d.progress || waitingLabel(d.queue_position),
+    queuePosition: d.queue_position ?? undefined,
     ocrPages: d.ocr_pages || undefined,
     ocrSkippedPages: d.ocr_skipped_pages || undefined,
     error: d.error || undefined,
