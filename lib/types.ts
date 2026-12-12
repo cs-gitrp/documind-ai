@@ -267,7 +267,7 @@ export interface ConceptMapData {
   communities: number
   total_concepts: number
   total_links: number
-  stats: { windows: number; passages: number; dropped_uncited?: number; dropped_unsupported?: number; windows_verified?: number }
+  stats: { windows: number; passages: number; dropped_uncited?: number; dropped_unsupported?: number; windows_verified?: number; /** parts the busy models couldn't read: missing from the map */ windows_failed?: number }
 }
 
 /** S4: a visual answer (services/visual.py). `cites` are the answer's passage numbers ([n]). */
@@ -311,7 +311,7 @@ export interface ActionItem {
 
 export interface ActionsData {
   items: ActionItem[]
-  stats: { passages: number; candidates: number; windows: number; dropped_unsupported: number; dropped_due_not_in_text: number; /** left out: looked like a scam */ dropped_suspicious?: number }
+  stats: { passages: number; candidates: number; windows: number; dropped_unsupported: number; dropped_due_not_in_text: number; /** left out: looked like a scam */ dropped_suspicious?: number; /** parts of the document the busy models couldn't read or check */ windows_unverified?: number }
 }
 
 /** R2: which parts of a multi-part question the answer covers; confidence only once its calibration is proven. */

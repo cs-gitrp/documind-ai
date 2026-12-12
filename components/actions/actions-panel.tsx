@@ -8,6 +8,8 @@ import { downloadActionsCalendar } from '@/lib/api'
 import { useArtifact } from '@/lib/use-artifact'
 import type { ActionItem, ActionsData } from '@/lib/types'
 import { useOpenSource } from '@/components/chat/source-viewer'
+import { UnreadNote } from '@/components/shared/unread-note'
+import { plural } from '@/lib/format'
 
 const KIND = { obligation: 'Obligation', deadline: 'Deadline', todo: 'To-do' } as const
 
@@ -92,6 +94,7 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
   }, [state])
   const dated = state.status === 'ready' ? state.artifact.payload.items.filter((i) => i.date).length : 0
 
+  const unread = state.status === 'ready' ? state.artifact.payload.stats.windows_unverified ?? 0 : 0
   const suspicious = state.status === 'ready' ? state.artifact.payload.stats.dropped_suspicious ?? 0 : 0
 
   const calendar = async () => {
@@ -134,6 +137,9 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
             document asks for a login or payment through a link. Be careful with links in it.
           </p>
         )}
+        {state.status === 'ready' && unread > 0 && (
+          <UnreadNote docId={docId} kind="actions" missed={unread} of={state.artifact.payload.stats.windows} onStarted={retry} className="mx-auto mb-5 max-w-2xl" />
+        )}
         {state.status === 'ready' && groups ? (
           groups.length ? (
             <div className="mx-auto max-w-2xl space-y-6">
@@ -151,12 +157,12 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
                 </section>
               ))}
               <p className="text-center text-[11px] text-muted-foreground">
-                Read from {state.artifact.payload.stats.candidates} passages with obligation or deadline language. Every item cites its passage and was
+                Read from {plural(state.artifact.payload.stats.candidates, 'passage')} with obligation or deadline language. Every item cites its passage and was
                 checked against it; due dates are quoted exactly. Ticks are saved in this browser.
               </p>
             </div>
           ) : (
-            <p className="pt-16 text-center text-sm text-muted-foreground">No obligations, deadlines or to-dos were found in this document.</p>
+            <p className="pt-16 text-center text-sm text-muted-foreground">{unread ? 'Nothing was found in the parts that could be read.' : 'No obligations, deadlines or to-dos were found in this document.'}</p>
           )
         ) : state.status === 'failed' ? (
           <div className="flex flex-col items-center gap-3 pt-16 text-center text-sm text-muted-foreground">
