@@ -274,6 +274,13 @@ async function showSource(n, sources) {
     }
     return
   }
+  // A PDF opens in the browser's own viewer, which extensions can't script; DocuMind's viewer
+  // highlights the passage on its page instead.
+  if (doc.file_type === 'pdf') {
+    const s = await getSettings()
+    await chrome.tabs.create({ url: `${s.web}/chat?docId=${doc.id}` })
+    return
+  }
   if (onThePage) {
     try {
       const full = await getChunk(doc.id, src.chunk_id).then((c) => c.text).catch(() => src.text)
@@ -348,7 +355,7 @@ async function sendQuestion(question) {
         b.className = 'source-chip'
         b.textContent = doc.media?.kind === 'youtube'
           ? `${i + 1} · ${fmtTime(doc.media.timestamps?.[s.page - 1] ?? 0)}`
-          : `${i + 1} · ${doc.source_url ? 'show' : `p.${s.page}`}`
+          : `${i + 1} · ${doc.source_url && doc.file_type !== 'pdf' ? 'show' : `p.${s.page}`}`
         b.title = s.text
         b.addEventListener('click', () => showSource(i + 1, sources))
         chips.append(b)
