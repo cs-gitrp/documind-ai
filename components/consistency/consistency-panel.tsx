@@ -83,7 +83,7 @@ export function ConsistencyPanel({ docId, filename, onClose }: { docId: string; 
                   )
                 })}
                 <p className="text-center text-[11px] text-muted-foreground">
-                  Checked {stats.passages} passages: totals and counts by arithmetic, references against the document’s sections
+                  Checked {plural(stats.passages, 'passage')}: totals and counts by arithmetic, references against the document’s sections
                   {stats.statements_checked
                     ? `, and ${plural(stats.candidates, 'pair')} of similar statements by the language model.`
                     : `. The language model was busy and checked ${stats.checked ?? 0} of ${plural(stats.candidates, 'pair')} of similar statements.`}

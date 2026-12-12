@@ -19,9 +19,11 @@ import { Download, Loader2, Network, RotateCcw, ScanText, ShieldCheck, X } from 
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useArtifact } from '@/lib/use-artifact'
+import { plural } from '@/lib/format'
 import { useTheme } from '@/lib/theme'
 import type { ConceptMapData, MapNode } from '@/lib/types'
 import { useOpenSource } from '@/components/chat/source-viewer'
+import { UnreadNote } from '@/components/shared/unread-note'
 
 /**
  * Community colours: the first three slots of the validated categorical palette (blue, orange, aqua). Checked
@@ -309,8 +311,9 @@ function MapBody({ docId, filename }: { docId: string; filename: string }) {
           </div>
           {node && <NodeDetail node={node} data={data} onClose={() => setSelected(null)} onSelect={setSelected} />}
         </div>
+        {!!s.windows_failed && <UnreadNote docId={docId} kind="map" missed={s.windows_failed} of={s.windows} onStarted={retry} className="mx-4 mb-3" />}
         <p className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-          {data.nodes.length} concepts and {data.edges.length} links from {s.passages} passages. Every one cites the passages it comes from and was
+          {plural(data.nodes.length, 'concept')} and {plural(data.edges.length, 'link')} from {plural(s.passages, 'passage')}. Every one cites the passages it comes from and was
           checked against them{s.dropped_unsupported ? `; ${s.dropped_unsupported} that the text didn’t support were left out` : ''}. Click a concept for
           its passages.
         </p>
