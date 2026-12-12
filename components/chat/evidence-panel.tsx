@@ -1,8 +1,16 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, FileSearch, Info, ScanText, ShieldAlert, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useWorkspace } from '@/lib/workspace'
+
+/** A link to the original page that Chrome and Edge open scrolled to (and highlighting) the passage's first words. */
+export function textFragmentUrl(url: string, passage: string): string {
+  const words = passage.replace(/\s+/g, ' ').trim().split(' ').filter((w) => /\w/.test(w)).slice(0, 8)
+  if (words.length < 3) return url
+  return `${url.split('#')[0]}#:~:text=${encodeURIComponent(words.join(' '))}`
+}
 import type { Source } from '@/lib/types'
 import { ScoreMeter } from '@/components/shared/brand'
 import { useOpenSource } from './source-viewer'
@@ -146,6 +154,7 @@ export function EvidenceList({
 }) {
   const terms = keywords(question)
   const viewer = useOpenSource()
+  const { documents } = useWorkspace()
   const refs = useRef<(HTMLLIElement | null)[]>([])
   const [flash, setFlash] = useState<number | null>(null)
   const [copied, setCopied] = useState<number | null>(null)
@@ -192,6 +201,22 @@ export function EvidenceList({
           </span>
           <span className="shrink-0 whitespace-nowrap text-sm font-medium">Page {s.page}</span>
           <span className="truncate text-xs text-muted-foreground">· {s.filename}</span>
+          {(() => {
+            // D5: an imported page links back to the original, scrolled to the cited words where the browser can.
+            const url = documents.find((d) => d.id === s.docId)?.sourceUrl
+            return url ? (
+              <a
+                href={textFragmentUrl(url, s.text)}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                referrerPolicy="no-referrer"
+                className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+                title={`Open the original page: ${url}`}
+              >
+                original <ExternalLink className="size-3" />
+              </a>
+            ) : null
+          })()}
           {s.flagged && (
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-brand/30 bg-brand/8 px-1.5 py-px text-[10px] font-medium text-brand"

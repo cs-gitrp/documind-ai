@@ -157,7 +157,7 @@ export default function ChatContent() {
       (raw || []).map((s) => {
         const src = s as { doc_id?: string }
         const name = documents.find((d) => d.id === (src.doc_id || forDoc))?.filename || 'Document'
-        return toSource(s, name)
+        return { ...toSource(s, name), docId: src.doc_id || forDoc }
       }),
     [documents],
   )
