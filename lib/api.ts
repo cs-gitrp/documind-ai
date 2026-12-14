@@ -86,6 +86,7 @@ export function toDocument(d: any): DocumentItem {
     ocrSkippedPages: d.ocr_skipped_pages || undefined,
     error: d.error || undefined,
     sourceUrl: d.source_url || undefined,
+    origin: d.origin || undefined,
     media: d.media?.kind === 'youtube' && Array.isArray(d.media.timestamps) ? d.media : undefined,
   }
 }
@@ -134,6 +135,15 @@ export function importDocumentFromDrive(fileId: string, accessToken: string) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ file_id: fileId, access_token: accessToken }),
+  })
+}
+
+/** A file picked in the Dropbox Chooser: the server downloads its temporary direct link once. */
+export function importDocumentFromDropbox(url: string, name: string) {
+  return request<{ id: string; filename: string; status: string; origin: string }>('/api/documents/import-dropbox', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, name }),
   })
 }
 

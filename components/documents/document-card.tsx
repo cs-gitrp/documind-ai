@@ -117,6 +117,8 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
                   }
                 })()}
               </span>
+            ) : doc.origin === 'dropbox' ? (
+              <span className="min-w-0 truncate">Dropbox</span>
             ) : null}
             {ready && doc.ocrPages ? (
               <span className="label-mono" title={`${plural(doc.ocrPages, 'scanned page')} read with OCR`}>
