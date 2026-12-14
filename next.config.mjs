@@ -15,10 +15,18 @@ const nextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
           // the microphone is for asking by voice on this site only; nothing else is used
           { key: 'Permissions-Policy', value: 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()' },
-          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          // the Google Picker's and Dropbox Chooser's sign-in popups talk back to this page; still isolated otherwise
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
         ],
       },
     ]
+  },
+  // D6: the Google Picker runs in the browser and needs these public values (the OAuth client id, the API key
+  // restricted to the Picker API and this site, and the project number). GOOGLE_CLIENT_SECRET is never exposed.
+  env: {
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
+    NEXT_PUBLIC_GOOGLE_API_KEY: process.env.GOOGLE_API_KEY || '',
+    NEXT_PUBLIC_GOOGLE_APP_ID: process.env.GOOGLE_APP_ID || '',
   },
 }
 

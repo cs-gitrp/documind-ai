@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { ChartLine, Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, Table2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
+import { isDriveUrl } from '@/lib/format'
 
 /** m:ss (or h:mm:ss) for a moment in a video. */
 export function clock(seconds: number): string {
@@ -232,14 +233,14 @@ export function EvidenceList({
             const at = doc?.media?.timestamps[s.page - 1]
             return url ? (
               <a
-                href={at !== undefined ? videoAt(url, at) : textFragmentUrl(url, s.text)}
+                href={at !== undefined ? videoAt(url, at) : isDriveUrl(url) ? url : textFragmentUrl(url, s.text)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 referrerPolicy="no-referrer"
                 className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
-                title={`Open the original page: ${url}`}
+                title={isDriveUrl(url) ? 'Open the file in Google Drive' : `Open the original page: ${url}`}
               >
-                original <ExternalLink className="size-3" />
+                {isDriveUrl(url) ? 'in Drive' : 'original'} <ExternalLink className="size-3" />
               </a>
             ) : null
           })()}

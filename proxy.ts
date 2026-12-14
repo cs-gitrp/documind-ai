@@ -19,7 +19,8 @@ const API = (() => {
 const EXTRA: Record<string, string[]> = {
   'connect-src': [],
   'img-src': [],
-  'frame-src': [],
+  // D6 Google Drive: the Picker's iframe and Google sign-in's frames (their scripts load through 'strict-dynamic')
+  'frame-src': ['https://docs.google.com', 'https://accounts.google.com', 'https://content.googleapis.com'],
 }
 
 export function csp(nonce: string, dev = process.env.NODE_ENV === 'development'): string {

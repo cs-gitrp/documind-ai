@@ -54,6 +54,11 @@ export function pct(n: number, digits = 0): string {
 }
 
 /** "1 page", "3 pages". */
+/** D6: a document imported from Google Drive links to the file there (no text fragments: Drive's viewer ignores them). */
+export function isDriveUrl(url: string | undefined): boolean {
+  return !!url && /^https:\/\/(drive|docs)\.google\.com\//.test(url)
+}
+
 export function plural(n: number, word: string): string {
   return `${n} ${n === 1 ? word : `${word}s`}`
 }
