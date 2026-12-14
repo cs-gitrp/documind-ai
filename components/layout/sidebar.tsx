@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { AppWindow, ExternalLink, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, Sun, X } from 'lucide-react'
+import { AppWindow, ExternalLink, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, Sun, UserRound, X } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useWorkspace, type ServerState } from '@/lib/workspace'
@@ -11,6 +11,7 @@ import { useTheme, type Theme } from '@/lib/theme'
 import { GithubIcon, Kbd, LogoMark, Wordmark } from '@/components/shared/brand'
 import { NAV_ITEMS, isActive } from './nav'
 import { useFeatures } from '@/lib/features'
+import { useAccount } from '@/lib/account'
 
 interface SidebarProps {
   mobileOpen: boolean
@@ -166,6 +167,7 @@ export function Sidebar({ mobileOpen, collapsed, onToggleCollapsed, onCloseMobil
 
       {/* Footer */}
       <div className={cn('shrink-0 space-y-3 border-t border-sidebar-border p-3', rail && 'px-2.5')}>
+        {features?.accounts && <AccountChip rail={rail} onNavigate={onCloseMobile} />}
         {!rail && storage && (
           <div className="px-1">
             <div className="flex items-center justify-between text-[11px] text-muted-foreground">
@@ -237,6 +239,36 @@ export function Sidebar({ mobileOpen, collapsed, onToggleCollapsed, onCloseMobil
         </div>
       </div>
     </aside>
+  )
+}
+
+/** A1: who is signed in (or a way to sign in); both lead to Settings → Account. */
+function AccountChip({ rail, onNavigate }: { rail: boolean; onNavigate: () => void }) {
+  const account = useAccount()
+  if (account.status !== 'signed_in' && account.status !== 'anonymous') return null
+  const signedIn = account.status === 'signed_in'
+  const label = signedIn ? account.user.name || account.user.email || 'Your account' : 'Sign in to sync'
+  return (
+    <Link
+      href="/settings#account"
+      onClick={onNavigate}
+      title={signedIn ? `Signed in: ${label}` : 'Sign in to keep your library on every device'}
+      aria-label={signedIn ? `Account: ${label}` : 'Sign in'}
+      className={cn(
+        'flex items-center gap-2.5 rounded-lg text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground',
+        rail ? 'size-8 justify-center' : 'px-1.5 py-1.5',
+      )}
+    >
+      {signedIn && account.user.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={account.user.image} alt="" className="size-6 shrink-0 rounded-full border border-sidebar-border" referrerPolicy="no-referrer" />
+      ) : (
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-card">
+          <UserRound className="size-3.5" />
+        </span>
+      )}
+      {!rail && <span className={cn('truncate', signedIn && 'text-foreground')}>{label}</span>}
+    </Link>
   )
 }
 

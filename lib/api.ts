@@ -16,21 +16,14 @@ import type {
   TemplateInfo,
 } from './types'
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'
+import { accountReady, authHeader, hasToken, loadAccount } from './account'
+import { API_BASE, getClientId } from './client-id'
 
-/** Anonymous per-browser identity; the backend scopes documents and sessions to it. */
-export function getClientId(): string {
-  if (typeof window === 'undefined') return ''
-  let id = localStorage.getItem('documind_client_id')
-  if (!id) {
-    id = crypto.randomUUID()
-    localStorage.setItem('documind_client_id', id)
-  }
-  return id
-}
+export { API_BASE, getClientId }
 
+/** The browser's anonymous id, plus the account's API token when signed in (A1: the API then acts for the account). */
 function headers(extra: Record<string, string> = {}): Record<string, string> {
-  return { 'X-Client-Id': getClientId(), ...extra }
+  return { 'X-Client-Id': getClientId(), ...authHeader(), ...extra }
 }
 
 export class ApiError extends Error {
@@ -39,13 +32,22 @@ export class ApiError extends Error {
   }
 }
 
+/** fetch with the identity headers; a sign-in token the API turned down is renewed once and the call retried. */
+async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  await accountReady()
+  const send = () => fetch(url, { ...init, headers: { ...headers(), ...(init.headers as Record<string, string>) } })
+  let res = await send()
+  if (res.status === 401 && hasToken()) {
+    await loadAccount(true)
+    res = await send()
+  }
+  return res
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: { ...headers(), ...(init.headers as Record<string, string>) },
-    })
+    res = await apiFetch(`${API_BASE}${path}`, init)
   } catch {
     throw new ApiError(0, 'Cannot reach the DocuMind server. Is the backend running?')
   }
@@ -126,15 +128,24 @@ export function importDocumentFromUrl(url: string) {
   })
 }
 
+/** D6: a file picked in the Google Picker; the short-lived drive.file token is used once by the server, never kept. */
+export function importDocumentFromDrive(fileId: string, accessToken: string) {
+  return request<{ id: string; filename: string; status: string; source_url: string }>('/api/documents/import-drive', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file_id: fileId, access_token: accessToken }),
+  })
+}
+
 /** Upload with real byte-level progress (fetch can't report upload progress). */
 export function uploadDocument(
   file: File,
   onProgress?: (fraction: number) => void,
 ): Promise<{ id: string; filename: string; status: string }> {
-  return new Promise((resolve, reject) => {
+  return accountReady().then(() => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${API_BASE}/api/documents/upload`)
-    xhr.setRequestHeader('X-Client-Id', getClientId())
+    Object.entries(headers()).forEach(([k, v]) => xhr.setRequestHeader(k, v))
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress?.(e.loaded / e.total)
     }
@@ -151,7 +162,7 @@ export function uploadDocument(
     const form = new FormData()
     form.append('file', file)
     xhr.send(form)
-  })
+  }))
 }
 
 export function deleteDocument(id: string) {
@@ -192,9 +203,9 @@ export function sendMessage(opts: {
   /** C4: false turns the web lookup off for this question (the server's default is on) */
   web?: boolean
 }) {
-  return fetch(`${API_BASE}/api/chat/`, {
+  return apiFetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
-    headers: headers({ 'Content-Type': 'application/json' }),
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       query: opts.query,
       document_id: opts.documentId,
@@ -216,7 +227,7 @@ export async function transcribeAudio(blob: Blob, filename: string, docId?: stri
   if (docId) form.append('doc_id', docId)
   let res: Response
   try {
-    res = await fetch(`${API_BASE}/api/voice/transcribe`, { method: 'POST', headers: headers(), body: form })
+    res = await apiFetch(`${API_BASE}/api/voice/transcribe`, { method: 'POST', body: form })
   } catch {
     throw new ApiError(0, 'Cannot reach the DocuMind server.')
   }
@@ -358,7 +369,7 @@ export function getSharedConversation(id: string) {
 export async function downloadMarkdown(sessionId: string) {
   let res: Response
   try {
-    res = await fetch(`${API_BASE}/api/export/${sessionId}.md`, { headers: headers() })
+    res = await apiFetch(`${API_BASE}/api/export/${sessionId}.md`)
   } catch {
     throw new ApiError(0, 'Cannot reach the DocuMind server.')
   }
@@ -376,7 +387,7 @@ export async function downloadMarkdown(sessionId: string) {
 export async function downloadActionsCalendar(docId: string) {
   let res: Response
   try {
-    res = await fetch(`${API_BASE}/api/documents/${docId}/actions.ics`, { headers: headers() })
+    res = await apiFetch(`${API_BASE}/api/documents/${docId}/actions.ics`)
   } catch {
     throw new ApiError(0, 'Cannot reach the DocuMind server.')
   }
@@ -483,4 +494,28 @@ export async function checkHealth(timeoutMs = 8000): Promise<boolean> {
   } finally {
     clearTimeout(timer)
   }
+}
+
+// ── Account (A1) ───────────────────────────────────────
+
+export type DeviceLink = { id: string; label: 'extension' | 'assistant'; created_at: string; last_used_at: string | null }
+
+export function getAccount() {
+  return request<{ signed_in: boolean; provider?: string; created_at?: string; links?: DeviceLink[] }>('/api/account')
+}
+
+export function createDeviceLink(label: 'extension' | 'assistant') {
+  return request<DeviceLink & { key: string }>('/api/account/links', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ label }),
+  })
+}
+
+export function revokeDeviceLink(id: string) {
+  return request<{ success: boolean }>(`/api/account/links/${id}`, { method: 'DELETE' })
+}
+
+export function deleteAccount() {
+  return request<{ deleted: { documents: number; sessions: number; links: number } }>('/api/account', { method: 'DELETE' })
 }
