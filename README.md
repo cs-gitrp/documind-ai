@@ -180,6 +180,7 @@ GOOGLE_API_KEY=         # restricted to the Google Picker API and this site
 GOOGLE_APP_ID=          # the Google Cloud project number
 GITHUB_ID=              # GitHub OAuth app
 GITHUB_SECRET=
+DROPBOX_APP_KEY=        # Dropbox Chooser; list this site under the app's Chooser/Saver domains
 ```
 
 OAuth callbacks are `<site>/api/auth/callback/google` and `<site>/api/auth/callback/github`. The Drive Picker asks only for `drive.file` (the files a person picks), which needs no Google app verification.

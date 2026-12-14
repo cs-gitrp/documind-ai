@@ -5,8 +5,10 @@ import Link from 'next/link'
 import { ArrowRight, ArrowUp, CheckCircle2, Link2, Loader2, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { importDocumentFromDrive, importDocumentFromUrl, uploadDocument } from '@/lib/api'
+import { importDocumentFromDrive, importDocumentFromDropbox, importDocumentFromUrl, uploadDocument } from '@/lib/api'
 import { driveConfigured, forgetDriveToken, pickFromDrive, preloadDrive } from '@/lib/google-drive'
+import { dropboxConfigured, dropboxReady, pickFromDropbox, preloadDropbox } from '@/lib/dropbox'
+import { DropboxIcon } from '@/components/shared/dropbox-icon'
 import { GoogleDriveIcon } from '@/components/shared/google-drive-icon'
 import { useFeature } from '@/lib/features'
 import { formatBytes, fileExt, plural } from '@/lib/format'
@@ -182,6 +184,40 @@ export function UploadDropzone({
     )
   }
 
+  // Files picked in the Dropbox Chooser join the same list; the server downloads each temporary link once.
+  const dropboxOn = useFeature('dropbox_import') && dropboxConfigured
+  useEffect(() => {
+    if (dropboxOn) preloadDropbox().catch(() => {})
+  }, [dropboxOn])
+  const importDropbox = async () => {
+    if (!dropboxReady()) {
+      preloadDropbox().catch(() => {})
+      toast.message('Dropbox is still loading', { description: 'Try again in a moment.' })
+      return
+    }
+    let picked: Awaited<ReturnType<typeof pickFromDropbox>>
+    try {
+      picked = await pickFromDropbox()   // opened straight from the click, so the popup isn't blocked
+    } catch (err) {
+      toast.error('Dropbox didn’t open', { description: err instanceof Error ? err.message : undefined })
+      return
+    }
+    if (!picked) return
+    const items = picked.map((f) => ({ ...f, key: `dropbox-${Date.now()}-${Math.random()}` }))
+    setQueue((q) => [...items.map((f) => ({ key: f.key, name: f.name, size: f.bytes, phase: 'fetching' as Phase, progress: 0 })), ...q])
+    await Promise.all(
+      items.map(async (f) => {
+        try {
+          const res = await importDocumentFromDropbox(f.link, f.name)
+          update(f.key, { phase: 'indexing', docId: res.id, name: res.filename })
+          refresh()
+        } catch (err) {
+          update(f.key, { phase: 'failed', error: err instanceof Error ? err.message : 'Import failed' })
+        }
+      }),
+    )
+  }
+
   return (
     <div className={cn('space-y-3', className)}>
       <div
@@ -247,7 +283,7 @@ export function UploadDropzone({
         />
       </div>
 
-      {(importOn || driveOn) && (
+      {(importOn || driveOn || dropboxOn) && (
         <div className="space-y-2">
       {importOn && (
         <form onSubmit={importLink} className="flex items-center gap-2">
@@ -272,16 +308,30 @@ export function UploadDropzone({
           </button>
         </form>
       )}
-      {driveOn && (
-        <button
-          type="button"
-          onClick={importDrive}
-          disabled={picking}
-          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
-        >
-          {picking ? <Loader2 className="size-4 animate-spin" /> : <GoogleDriveIcon className="size-4" />}
-          Import from Google Drive
-        </button>
+      {(driveOn || dropboxOn) && (
+        <div className={cn('grid gap-2', driveOn && dropboxOn && 'sm:grid-cols-2')}>
+          {driveOn && (
+            <button
+              type="button"
+              onClick={importDrive}
+              disabled={picking}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
+            >
+              {picking ? <Loader2 className="size-4 animate-spin" /> : <GoogleDriveIcon className="size-4" />}
+              {dropboxOn ? 'Google Drive' : 'Import from Google Drive'}
+            </button>
+          )}
+          {dropboxOn && (
+            <button
+              type="button"
+              onClick={importDropbox}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted"
+            >
+              <DropboxIcon className="size-4" />
+              {driveOn ? 'Dropbox' : 'Import from Dropbox'}
+            </button>
+          )}
+        </div>
       )}
         </div>
       )}

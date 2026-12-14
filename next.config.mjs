@@ -27,6 +27,8 @@ const nextConfig = {
     NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
     NEXT_PUBLIC_GOOGLE_API_KEY: process.env.GOOGLE_API_KEY || '',
     NEXT_PUBLIC_GOOGLE_APP_ID: process.env.GOOGLE_APP_ID || '',
+    // Dropbox Chooser: a public app key (the Dropbox app lists this site under "Chooser/Saver domains").
+    NEXT_PUBLIC_DROPBOX_APP_KEY: process.env.DROPBOX_APP_KEY || '',
   },
 }
 

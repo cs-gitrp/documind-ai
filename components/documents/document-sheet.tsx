@@ -75,6 +75,9 @@ export function DocumentSheet({
               </a>
             </p>
           )}
+          {!doc.sourceUrl && doc.origin === 'dropbox' && (
+            <p className="relative mt-4 text-xs text-muted-foreground">Imported from Dropbox</p>
+          )}
           {doc.status === 'processing' && doc.progress && (
             <p className="relative mt-4 text-sm text-muted-foreground pulse-text">{doc.progress}</p>
           )}
