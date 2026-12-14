@@ -18,7 +18,8 @@ const API = (() => {
 
 const EXTRA: Record<string, string[]> = {
   'connect-src': [],
-  'img-src': [],
+  // A1 sign-in: the account's profile picture from Google or GitHub (sidebar, Settings)
+  'img-src': ['https://lh3.googleusercontent.com', 'https://avatars.githubusercontent.com'],
   // D6 Google Drive: the Picker's iframe and Google sign-in's frames (their scripts load through 'strict-dynamic')
   'frame-src': ['https://docs.google.com', 'https://accounts.google.com', 'https://content.googleapis.com'],
 }
