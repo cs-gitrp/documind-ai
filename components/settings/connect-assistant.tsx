@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, Copy, Eye, EyeOff } from 'lucide-react'
+import { Check, Copy, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { API_BASE, getClientId } from '@/lib/api'
+import { API_BASE, createDeviceLink, getClientId } from '@/lib/api'
+import { useAccount } from '@/lib/account'
 
 type Client = { id: string; label: string; where: string; lang: 'bash' | 'json'; snippet: (url: string, key: string) => string }
 
@@ -89,11 +90,27 @@ export function ConnectAssistant() {
   const [key, setKey] = useState('')
   const [reveal, setReveal] = useState(false)
   const [active, setActive] = useState(CLIENTS[0].id)
-  useEffect(() => setKey(getClientId()), [])
+  const [creating, setCreating] = useState(false)
+  // A1: signed in, the assistant gets its own revocable key for the account (shown once); anonymous, the browser's id.
+  const signedIn = useAccount().status === 'signed_in'
+  useEffect(() => setKey(signedIn ? '' : getClientId()), [signedIn])
+
+  const createKey = async () => {
+    setCreating(true)
+    try {
+      const link = await createDeviceLink('assistant')
+      setKey(link.key)
+      setReveal(true)
+    } catch (e) {
+      toast.error('Could not create a key', { description: e instanceof Error ? e.message : undefined })
+    } finally {
+      setCreating(false)
+    }
+  }
 
   const url = `${API_BASE.replace(/\/$/, '')}/mcp`
   const client = CLIENTS.find((c) => c.id === active) ?? CLIENTS[0]
-  const masked = key ? `${key.slice(0, 4)}${'•'.repeat(8)}${key.slice(-4)}` : '…'
+  const masked = key ? `${key.slice(0, 4)}${'•'.repeat(8)}${key.slice(-4)}` : signedIn ? '<your access key>' : '…'
   const shown = client.snippet(url, reveal ? key : masked)
 
   return (
@@ -106,6 +123,21 @@ export function ConnectAssistant() {
         </div>
         <div className="flex items-center gap-3 px-4 py-3">
           <span className="w-20 shrink-0 text-xs text-muted-foreground">Access key</span>
+          {signedIn && !key ? (
+            <>
+              <span className="min-w-0 flex-1 text-xs text-muted-foreground">Create a key for your account’s library</span>
+              <button
+                type="button"
+                onClick={createKey}
+                disabled={creating}
+                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium transition hover:border-ink/25 disabled:opacity-50"
+              >
+                {creating ? <Loader2 className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}
+                Create key
+              </button>
+            </>
+          ) : (
+            <>
           <code className="min-w-0 flex-1 truncate font-mono text-xs">{reveal ? key : masked}</code>
           <button
             type="button"
@@ -116,6 +148,8 @@ export function ConnectAssistant() {
             {reveal ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
           </button>
           <CopyButton text={key} label="Copy access key" />
+            </>
+          )}
         </div>
       </div>
 
@@ -138,7 +172,7 @@ export function ConnectAssistant() {
         </div>
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
           <span className="truncate font-mono text-[11px] text-muted-foreground">{client.where}</span>
-          <CopyButton text={client.snippet(url, key)} label={`Copy ${client.label} setup`} />
+          {key && <CopyButton text={client.snippet(url, key)} label={`Copy ${client.label} setup`} />}
         </div>
         <pre className="overflow-x-auto px-4 pb-4 pt-2 font-mono text-xs leading-relaxed text-foreground">
           <code>{shown}</code>
@@ -154,8 +188,11 @@ export function ConnectAssistant() {
       </ul>
 
       <p className="text-xs leading-relaxed text-muted-foreground">
-        The access key is this browser&apos;s library id. Anyone who has it can search and read your documents, so treat it like a
-        password. All tools are read-only: an assistant can never upload, change or delete anything.
+        {signedIn
+          ? 'The key opens your account’s library and is shown only once, so copy it now. Turn it off any time under Account. '
+          : 'The access key is this browser’s library id. '}
+        Anyone who has it can search and read your documents, so treat it like a password. All tools are read-only: an
+        assistant can never upload, change or delete anything.
       </p>
     </div>
   )

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, Puzzle } from 'lucide-react'
 import { startPairing } from '@/lib/api'
+import { useAccount } from '@/lib/account'
 
 /** D4: a short code that connects the browser extension to this browser's library (valid 10 minutes, single use). */
 export function ExtensionPairing() {
@@ -11,6 +12,7 @@ export function ExtensionPairing() {
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const signedIn = useAccount().status === 'signed_in'
 
   useEffect(() => {
     if (!code) return
@@ -44,8 +46,11 @@ export function ExtensionPairing() {
         </p>
         <p className="text-xs leading-relaxed text-muted-foreground">
           The extension adds the page, PDF or YouTube video you’re on and answers in a side panel. In the extension, open
-          Settings (the gear) and type this code: it then uses this browser’s library, so documents appear in both. The code
-          works once, for 10 minutes.
+          Settings (the gear) and type this code:{' '}
+          {signedIn
+            ? 'it then uses your account’s library (unlink it any time under Account).'
+            : 'it then uses this browser’s library, so documents appear in both.'}{' '}
+          The code works once, for 10 minutes.
         </p>
         {error && <p className="text-xs text-destructive">{error}</p>}
       </div>

@@ -2,7 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { CLAIMED_EVENT } from './account'
 import { checkHealth, getChatSessions, getDocuments, getStorageStats } from './api'
+import { plural } from './format'
 import type { DocumentItem, SessionItem, StorageStats } from './types'
 
 /**
@@ -86,6 +88,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refresh()
+  }, [refresh])
+
+  // A1: on sign-in, this browser's documents move into the account; show them and say so.
+  useEffect(() => {
+    const onClaimed = (e: Event) => {
+      const n = (e as CustomEvent<number>).detail
+      toast.success(`${plural(n, 'document')} from this browser moved into your account`, {
+        description: 'They now appear wherever you sign in.',
+      })
+      refresh()
+    }
+    window.addEventListener(CLAIMED_EVENT, onClaimed)
+    return () => window.removeEventListener(CLAIMED_EVENT, onClaimed)
   }, [refresh])
 
   // While anything is indexing, poll so status badges update on their own.

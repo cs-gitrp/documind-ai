@@ -15,6 +15,8 @@ import { VoiceSetting } from '@/components/settings/voice-setting'
 import { ReadingLevelSetting } from '@/components/settings/reading-level-setting'
 import { WebLookupSetting } from '@/components/settings/web-lookup-setting'
 import { ExtensionPairing } from '@/components/settings/extension-pairing'
+import { AccountSection } from '@/components/settings/account-section'
+import { useAccount } from '@/lib/account'
 import { useFeature } from '@/lib/features'
 
 const DEFAULTS: RagSettings = { temperature: 0.3, chunk_size: 1024, chunk_overlap: 128, response_mode: 'balanced' }
@@ -167,6 +169,8 @@ export default function SettingsPage() {
   const readingLevelOn = useFeature('reading_level')
   const webLookupOn = useFeature('web_lookup')
   const pairingOn = useFeature('pairing')
+  const accountsOn = useFeature('accounts')
+  const account = useAccount()
   const { theme, setTheme } = useTheme()
   const { storage, refresh } = useWorkspace()
   const confirm = useConfirm()
@@ -244,6 +248,14 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 pb-16 sm:px-6 lg:px-10">
       <PageHeader eyebrow="Settings" title="Make it yours" description="Tune how DocuMind retrieves and writes, and how it looks." className="mb-10" />
+
+      {accountsOn && account.status !== 'off' && (
+        <Section title="Account" description="Optional. Keeps your library on every device you sign in on.">
+          <div id="account" className="scroll-mt-24">
+            <AccountSection />
+          </div>
+        </Section>
+      )}
 
       <Section title="Appearance" description="Follows your system by default.">
         <div className="grid grid-cols-3 gap-3">

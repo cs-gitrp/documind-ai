@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { FileBadge, StatusPill, btn } from '@/components/shared/brand'
 import { cn } from '@/lib/utils'
 import { getDownloadUrl, getEvalSummary } from '@/lib/api'
-import { formatBytes, pct, plural } from '@/lib/format'
+import { formatBytes, isDriveUrl, pct, plural } from '@/lib/format'
 import type { DocumentItem, EvalSummary } from '@/lib/types'
 
 export function DocumentSheet({
@@ -70,7 +70,7 @@ export function DocumentSheet({
             <p className="relative mt-4 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               Imported from
               <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="inline-flex min-w-0 items-center gap-1 text-foreground hover:underline" title={doc.sourceUrl}>
-                <span className="truncate">{doc.sourceUrl.replace(/^https?:\/\//, '')}</span>
+                <span className="truncate">{isDriveUrl(doc.sourceUrl) ? 'Google Drive' : doc.sourceUrl.replace(/^https?:\/\//, '')}</span>
                 <ExternalLink className="size-3 shrink-0" />
               </a>
             </p>

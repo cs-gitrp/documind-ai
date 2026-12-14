@@ -169,6 +169,21 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
 
 Point this to wherever the backend is running — locally on port 8000 by default, or your deployed backend URL in production (it must be HTTPS, because the Vercel site is served over HTTPS).
 
+Optional, for sign-in (Google, GitHub) and Google Drive import. Leave them out and the app stays anonymous, with no Drive button:
+
+```env
+AUTH_SECRET=            # Auth.js session encryption: openssl rand -base64 33
+API_AUTH_SECRET=        # signs API tokens; the same value as the backend's API_AUTH_SECRET
+GOOGLE_CLIENT_ID=       # OAuth web client: sign-in and the Drive Picker
+GOOGLE_CLIENT_SECRET=
+GOOGLE_API_KEY=         # restricted to the Google Picker API and this site
+GOOGLE_APP_ID=          # the Google Cloud project number
+GITHUB_ID=              # GitHub OAuth app
+GITHUB_SECRET=
+```
+
+OAuth callbacks are `<site>/api/auth/callback/google` and `<site>/api/auth/callback/github`. The Drive Picker asks only for `drive.file` (the files a person picks), which needs no Google app verification.
+
 ### Run locally
 
 ```bash

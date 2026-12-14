@@ -5,7 +5,9 @@ import Link from 'next/link'
 import { ArrowRight, ArrowUp, CheckCircle2, Link2, Loader2, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { importDocumentFromUrl, uploadDocument } from '@/lib/api'
+import { importDocumentFromDrive, importDocumentFromUrl, uploadDocument } from '@/lib/api'
+import { driveConfigured, forgetDriveToken, pickFromDrive, preloadDrive } from '@/lib/google-drive'
+import { GoogleDriveIcon } from '@/components/shared/google-drive-icon'
 import { useFeature } from '@/lib/features'
 import { formatBytes, fileExt, plural } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
@@ -26,6 +28,8 @@ interface QueueItem {
   error?: string
   /** D5: imported from a link (named by its host until the server names the document) */
   link?: boolean
+  /** D6: picked in Google Drive */
+  drive?: boolean
 }
 
 export function UploadDropzone({
@@ -143,6 +147,41 @@ export function UploadDropzone({
     }
   }
 
+  // D6: files picked in Google Drive join the same list too; the server downloads each one.
+  const driveOn = useFeature('drive_import') && driveConfigured
+  const [picking, setPicking] = useState(false)
+  useEffect(() => {
+    if (driveOn) preloadDrive().catch(() => {})
+  }, [driveOn])
+  const importDrive = async () => {
+    setPicking(true)
+    let picked: Awaited<ReturnType<typeof pickFromDrive>>
+    try {
+      picked = await pickFromDrive()
+    } catch (err) {
+      toast.error('Google Drive didn’t open', { description: err instanceof Error ? err.message : undefined })
+      return
+    } finally {
+      setPicking(false)
+    }
+    if (!picked) return
+    const items = picked.files.map((f) => ({ ...f, key: `drive-${f.id}-${Date.now()}-${Math.random()}` }))
+    setQueue((q) => [...items.map((f) => ({ key: f.key, name: f.name, size: 0, phase: 'fetching' as Phase, progress: 0, drive: true })), ...q])
+    await Promise.all(
+      items.map(async (f) => {
+        try {
+          const res = await importDocumentFromDrive(f.id, picked.token)
+          update(f.key, { phase: 'indexing', docId: res.id, name: res.filename })
+          refresh()
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Import failed'
+          if (/allow access|Pick it again/i.test(message)) forgetDriveToken()
+          update(f.key, { phase: 'failed', error: message })
+        }
+      }),
+    )
+  }
+
   return (
     <div className={cn('space-y-3', className)}>
       <div
@@ -208,6 +247,8 @@ export function UploadDropzone({
         />
       </div>
 
+      {(importOn || driveOn) && (
+        <div className="space-y-2">
       {importOn && (
         <form onSubmit={importLink} className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -230,6 +271,19 @@ export function UploadDropzone({
             Import
           </button>
         </form>
+      )}
+      {driveOn && (
+        <button
+          type="button"
+          onClick={importDrive}
+          disabled={picking}
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
+        >
+          {picking ? <Loader2 className="size-4 animate-spin" /> : <GoogleDriveIcon className="size-4" />}
+          Import from Google Drive
+        </button>
+      )}
+        </div>
       )}
 
       {queue.length > 0 && (
