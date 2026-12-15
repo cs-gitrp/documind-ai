@@ -45,6 +45,15 @@ a.link-btn { font-size: 13px; }
 #library { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .card h2 { margin: 0 0 4px; font-size: 14px; }
+.check-result { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.check-result .verdict { font-weight: 600; margin: 0 0 6px; }
+.check-result ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.check-result li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; font-size: 13px; }
+.check-result .mark { font-weight: 700; text-align: center; }
+.check-result .ok { color: #1f8a4c; } .check-result .part { color: #b7791f; } .check-result .no { color: var(--error); } .check-result .na { color: var(--muted); }
+.check-result .error { color: var(--error); }
+.check-result .src { color: var(--muted); font-size: 12px; }
+.check-result blockquote { margin: 4px 0 0; padding-left: 8px; border-left: 2px solid var(--border); color: var(--muted); font-size: 12px; }
 .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .row input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); letter-spacing: .08em; text-transform: uppercase; }
 .page-head { display: flex; gap: 10px; align-items: flex-start; }

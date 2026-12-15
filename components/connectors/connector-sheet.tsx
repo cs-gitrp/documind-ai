@@ -521,7 +521,17 @@ export function ConnectorSheet({
               <div><dt className="text-xs text-muted-foreground">How it connects</dt><dd>{c.how}</dd></div>
               <div><dt className="text-xs text-muted-foreground">What DocuMind can see</dt><dd>{c.sees}</dd></div>
             </dl>
-            {c.id === 'extension' && <ExtensionPairing />}
+            {(c.id === 'gmail' || c.id === 'docs') && (
+              <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+                <li>Install the DocuMind extension and link it to this library (below).</li>
+                <li>In the extension’s settings, switch the bubble on for <b className="text-foreground">{c.id === 'gmail' ? 'Gmail' : 'Google Docs'}</b>.</li>
+                <li>
+                  On {c.id === 'gmail' ? 'an email' : 'a document'}, click the bubble, then <b className="text-foreground">Check against my documents</b>
+                  {c.id === 'gmail' ? ' or Add this page.' : '. Select a passage first to check just that part.'}
+                </li>
+              </ol>
+            )}
+            {(c.id === 'extension' || c.id === 'gmail' || c.id === 'docs') && <ExtensionPairing />}
             {c.id === 'assistants' && <ConnectAssistant />}
             {c.open_in && (
               <Link href={c.open_in} className={cn(btn.primary, 'h-10 w-full')}>

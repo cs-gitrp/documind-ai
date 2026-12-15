@@ -1,7 +1,7 @@
 // DocuMind side panel (D4): add the page / PDF / YouTube video you're on, ask about it, jump to what answers cite.
 import { CONFIG } from './config.js'
 import {
-  ApiError, ask, claimPairing, features, forgetSession, getChunk, getSettings, importText, importUrl, listDocuments,
+  ApiError, ask, checkText, claimPairing, features, forgetSession, getChunk, getSettings, importText, importUrl, listDocuments,
   rememberSession, sessionFor, setSettings, transcribe,
 } from './lib/api.js'
 import { parseStream } from './lib/stream.js'
@@ -66,6 +66,7 @@ async function refreshTab() {
   $('page-title').textContent = tab?.title || 'Open a web page, PDF or YouTube video'
   $('page-host').textContent = tab?.url && kind ? new URL(tab.url).hostname : 'This page can’t be added (browser and extension pages are private).'
   $('add').disabled = !kind || state.busy
+  $('check').disabled = !kind || kind !== 'page' || state.busy
   const match = kind ? state.docs.find((d) => d.source_url && canonical(d.source_url) === canonical(tab.url)) : null
   if (match) {
     $('add').textContent = match.status === 'indexed' ? 'Added' : 'Adding…'
@@ -167,6 +168,54 @@ async function addPage() {
     state.busy = false
     await refreshDocs()
     await refreshTab()
+  }
+}
+
+// ── Checking the page against the library (inside the app: an email, a draft, a doc) ──
+
+const MARK = { supported: ['✓', 'ok', 'Supported'], partial: ['~', 'part', 'Partly supported'],
+  unsupported: ['✗', 'no', 'Not supported'], 'not covered': ['–', 'na', 'Not in your documents'] }
+
+async function checkPage() {
+  const tab = state.tab
+  if (!tab?.url) return
+  const box = $('check-result')
+  box.hidden = false
+  box.replaceChildren(Object.assign(document.createElement('p'), { className: 'muted small', textContent: 'Reading what to check…' }))
+  $('check').disabled = true
+  try {
+    // the selection if there is one, else the page's readable text (the open email or document)
+    const picked = await inTab(tab, [], () => String(globalThis.getSelection?.() || '').trim())
+    let text = picked && picked.split(/\s+/).length >= 5 ? picked : ''
+    if (!text) {
+      const captured = await inTab(tab, ['vendor/Readability.js', 'page/capture.js'], () => globalThis.__documindCapture())
+      if (!captured || captured.error) throw new Error(captured?.error || 'Couldn’t read this page.')
+      text = captured.pages.map((p) => p.text).join('\n\n')
+    }
+    text = text.slice(0, 8000)
+    box.firstChild.textContent = 'Checking each claim against your documents…'
+    const r = await checkText(text)
+    const head = Object.assign(document.createElement('p'), { className: 'verdict' })
+    head.textContent = r.claims.length
+      ? `${r.verdict[0].toUpperCase()}${r.verdict.slice(1)}: ${r.counts.supported} of ${r.claims.length} claims backed by your documents`
+      : 'No factual claims to check here.'
+    const list = document.createElement('ul')
+    for (const c of r.claims) {
+      const [sym, cls, label] = MARK[c.verdict] || MARK.unsupported
+      const li = document.createElement('li')
+      const mark = Object.assign(document.createElement('span'), { className: `mark ${cls}`, textContent: sym, title: label })
+      const body = document.createElement('div')
+      body.append(document.createTextNode(c.text))
+      if (c.source) body.append(Object.assign(document.createElement('div'), { className: 'src', textContent: `${c.source.filename}, page ${c.source.page}` }))
+      if (c.evidence) body.append(Object.assign(document.createElement('blockquote'), { textContent: c.evidence }))
+      li.append(mark, body)
+      list.append(li)
+    }
+    box.replaceChildren(head, list)
+  } catch (e) {
+    box.replaceChildren(Object.assign(document.createElement('p'), { className: 'small error', textContent: e.message || String(e) }))
+  } finally {
+    $('check').disabled = false
   }
 }
 
@@ -530,6 +579,7 @@ async function unpair() {
 // ── Wiring ──
 
 $('add').addEventListener('click', addPage)
+$('check').addEventListener('click', checkPage)
 $('doc').addEventListener('change', updateDoc)
 $('composer').addEventListener('submit', (e) => {
   e.preventDefault()

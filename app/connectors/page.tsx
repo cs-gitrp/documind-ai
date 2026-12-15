@@ -24,7 +24,7 @@ const CATEGORIES = [
 const CAPS: Record<string, string[]> = {
   drive: ['Import'], dropbox: ['Import'], web: ['Import'], extension: ['Import', 'Read'], assistants: ['Read'],
   calendar: ['Read', 'Acts'], linear: ['Read', 'Acts'], atlassian: ['Read', 'Acts'], github: ['Read', 'Acts'],
-  slack: ['Acts'], gmail: ['Read', 'Import'], docs: ['Read'],
+  slack: ['Acts'], gmail: ['Read', 'Import'], docs: ['Read', 'Import'],
 }
 
 function caps(c: ConnectorInfo) {

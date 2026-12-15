@@ -64,6 +64,11 @@ export async function importText({ title, url, kind, pages }) {
   return (await call('/api/documents/import-text', json({ title, url, kind, pages }))).json()
 }
 
+/** Check text (an email, a draft, a selection) against the library: each claim with its verdict and passage. */
+export async function checkText(text) {
+  return (await call('/api/check', json({ text }))).json()
+}
+
 export async function importUrl(url) {
   return (await call('/api/documents/import-url', json({ url }))).json()
 }
