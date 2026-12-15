@@ -657,7 +657,7 @@ export function getLinearTeams() {
 export type McpConsent = { client_id: string; redirect_uri: string; code_challenge: string; code_challenge_method: string; state?: string | null }
 
 export function getMcpApp(clientId: string, redirectUri: string) {
-  return request<{ name: string; callback_host: string }>(
+  return request<{ name: string; callback_host: string; known: boolean }>(
     `/api/mcp-oauth/app?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
   )
 }

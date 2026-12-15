@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { BookOpenCheck, Check, Loader2, Search, ShieldCheck, X } from 'lucide-react'
+import { BookOpenCheck, Check, Loader2, Search, ShieldCheck, TriangleAlert, X } from 'lucide-react'
 import { approveMcp, denyMcp, getMcpApp, type McpConsent } from '@/lib/api'
 import { useAccount } from '@/lib/account'
 import { LogoMark, btn } from '@/components/shared/brand'
@@ -25,7 +25,7 @@ function Consent() {
     }),
     [params],
   )
-  const [app, setApp] = useState<{ name: string; callback_host: string } | null>(null)
+  const [app, setApp] = useState<{ name: string; callback_host: string; known: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null)
 
@@ -87,6 +87,15 @@ function Consent() {
               <li className="flex gap-2.5"><BookOpenCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> Ask DocuMind and fact-check answers against your documents</li>
               <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" /> Read-only: it can’t upload, change or delete anything</li>
             </ul>
+            {!app.known && (
+              <p className="mt-4 flex gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />
+                <span>
+                  This doesn’t return to a known assistant. The name “{app.name}” is chosen by whoever set it up, so only allow it if you
+                  started this from an app you trust on <b>{app.callback_host}</b>.
+                </span>
+              </p>
+            )}
             <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
               You’ll return to <span className="font-mono text-foreground">{app.callback_host}</span>. You can disconnect it any time in
               Connectors → Claude, Cursor, VS Code.
