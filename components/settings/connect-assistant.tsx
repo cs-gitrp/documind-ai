@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, Copy, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react'
+import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, LogIn, Unplug } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { API_BASE, createDeviceLink, getClientId } from '@/lib/api'
+import { API_BASE, createDeviceLink, getClientId, getMcpConnections, revokeMcpConnection } from '@/lib/api'
 import { useAccount } from '@/lib/account'
 
 type Client = { id: string; label: string; where: string; lang: 'bash' | 'json'; snippet: (url: string, key: string) => string }
@@ -86,6 +86,46 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   )
 }
 
+/** Assistants that signed in through DocuMind (Claude.ai, ChatGPT…), each with Disconnect. */
+function SignedInAssistants() {
+  const [list, setList] = useState<{ id: string; name: string; connected_at: string; last_used_at: string | null }[] | null>(null)
+  const load = () => getMcpConnections().then((r) => setList(r.connections)).catch(() => setList([]))
+  useEffect(() => {
+    load()
+  }, [])
+  if (!list?.length) return null
+  return (
+    <ul className="divide-y divide-border border-t border-border">
+      {list.map((c) => (
+        <li key={c.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+          <span className="size-2 shrink-0 rounded-full bg-success" />
+          <span className="min-w-0 flex-1 truncate">
+            {c.name}
+            <span className="ml-2 text-xs text-muted-foreground">
+              {c.last_used_at ? `used ${new Date(c.last_used_at).toLocaleDateString()}` : `connected ${new Date(c.connected_at).toLocaleDateString()}`}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await revokeMcpConnection(c.id)
+                toast.success(`${c.name} disconnected`)
+                load()
+              } catch (e) {
+                toast.error('Could not disconnect', { description: e instanceof Error ? e.message : undefined })
+              }
+            }}
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs text-muted-foreground transition hover:border-destructive/40 hover:text-destructive"
+          >
+            <Unplug className="size-3.5" /> Disconnect
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function ConnectAssistant() {
   const [key, setKey] = useState('')
   const [reveal, setReveal] = useState(false)
@@ -115,6 +155,21 @@ export function ConnectAssistant() {
 
   return (
     <div className="space-y-4">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+        <div className="flex gap-3 px-4 py-3.5">
+          <LogIn className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-medium">Claude.ai, ChatGPT and other apps that sign in</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Add a custom connector with the server URL below. The app opens DocuMind to ask your OK, so there’s no key to copy.
+            </p>
+          </div>
+          <CopyButton text={`${API_BASE.replace(/\/$/, '')}/mcp`} label="Copy server URL for sign-in" />
+        </div>
+        <SignedInAssistants />
+      </div>
+
+      <p className="text-xs font-medium text-muted-foreground">Or with a key (Claude Code, Cursor, VS Code)</p>
       <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-soft">
         <div className="flex items-center gap-3 px-4 py-3">
           <span className="w-20 shrink-0 text-xs text-muted-foreground">Server</span>

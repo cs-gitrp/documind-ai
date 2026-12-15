@@ -653,6 +653,40 @@ export function getLinearTeams() {
   return request<{ teams: TaskTarget[] }>('/api/connectors/linear/teams')
 }
 
+/* DocuMind's own sign-in for assistants (Claude.ai, ChatGPT…) that connect to its MCP server: the consent page. */
+export type McpConsent = { client_id: string; redirect_uri: string; code_challenge: string; code_challenge_method: string; state?: string | null }
+
+export function getMcpApp(clientId: string, redirectUri: string) {
+  return request<{ name: string; callback_host: string }>(
+    `/api/mcp-oauth/app?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
+  )
+}
+
+/** The person's Allow: returns where to send the browser (the assistant's callback with a single-use code). */
+export function approveMcp(body: McpConsent) {
+  return request<{ redirect: string }>('/api/mcp-oauth/approve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function denyMcp(body: McpConsent) {
+  return request<{ redirect: string }>('/api/mcp-oauth/deny', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function getMcpConnections() {
+  return request<{ connections: { id: string; name: string; connected_at: string; last_used_at: string | null }[] }>('/api/mcp-oauth/connections')
+}
+
+export function revokeMcpConnection(id: string) {
+  return request<{ success: boolean }>(`/api/mcp-oauth/connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
 /** "Update from Notion": fetch an imported page again; it's re-indexed only when it changed. */
 export function refreshNotionDocument(docId: string) {
   return request<{ status: 'unchanged' | 'updating'; id: string }>(`/api/connectors/notion/refresh/${encodeURIComponent(docId)}`, { method: 'POST' })
