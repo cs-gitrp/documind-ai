@@ -104,7 +104,7 @@ export function NewChatHome({
   const floating = FLOATING.filter((id) => byId[id]).slice(0, SPOTS.length)
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
+    <div className="nc-home relative flex h-full min-h-0 flex-col overflow-hidden">
       {/* the stage: a soft field with the apps floating around it */}
       <div className="nc-stage pointer-events-none absolute inset-0" aria-hidden="true" />
       <DotField className="nc-field pointer-events-none absolute inset-0 size-full text-foreground" />
@@ -197,7 +197,7 @@ export function NewChatHome({
             <p className="mb-2 text-xs font-medium text-muted-foreground">Recent documents</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {recent.map((d) => (
-                <button key={d.id} onClick={() => add(d.id)} className="group flex items-center gap-2.5 rounded-xl border border-border bg-card/70 px-3 py-2 text-left text-sm shadow-soft backdrop-blur transition-colors hover:border-ink/25 hover:bg-card">
+                <button key={d.id} onClick={() => add(d.id)} className="group flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm shadow-soft transition-colors hover:border-ink/25 hover:bg-card">
                   <FileBadge filename={d.filename} type={d.fileType} size="sm" />
                   <span className="min-w-0 flex-1 truncate">{d.filename}</span>
                   <Plus className="size-3.5 text-muted-foreground transition-transform group-hover:rotate-90 group-hover:text-foreground" />
@@ -215,7 +215,7 @@ export function NewChatHome({
 
 function AddButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 text-xs font-medium text-muted-foreground shadow-soft backdrop-blur transition-colors hover:border-ink/25 hover:text-foreground">
+    <button onClick={onClick} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground shadow-soft transition-colors hover:border-ink/25 hover:text-foreground">
       {icon} {label}
     </button>
   )

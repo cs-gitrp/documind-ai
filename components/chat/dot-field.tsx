@@ -34,7 +34,7 @@ export function DotField({ className }: { className?: string }) {
     if (!ctx) return
     let w = 0
     let h = 0
-    let dots: { x: number; y: number; ox: number; oy: number }[] = []
+    let dots: { x: number; y: number; ox: number; oy: number; calm: number }[] = []
     let dotColor = 'rgba(128,128,128,0.35)'
     const target = { x: -9999, y: -9999 }
     const cur = { x: -9999, y: -9999 }
@@ -52,7 +52,15 @@ export function DotField({ className }: { className?: string }) {
       canvas.height = Math.round(h * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       dots = []
-      for (let y = SPACING / 2; y < h; y += SPACING) for (let x = SPACING / 2; x < w; x += SPACING) dots.push({ x, y, ox: 0, oy: 0 })
+      // behind the content column (centred, about 800px wide) the dots fade out so text and cards stay clear
+      const rx = Math.min(w * 0.5, 430)
+      const ry = h * 0.4
+      for (let y = SPACING / 2; y < h; y += SPACING)
+        for (let x = SPACING / 2; x < w; x += SPACING) {
+          const e = ((x - w / 2) / rx) ** 2 + ((y - h / 2) / ry) ** 2
+          const calm = e < 1 ? 0 : e > 1.8 ? 2 : 1          // 0 behind the content, 1 at its edge, 2 outside
+          dots.push({ x, y, ox: 0, oy: 0, calm })
+        }
       const fg = getComputedStyle(canvas).color || 'rgb(128,128,128)'
       // light theme: faint dots that stay out of the text's way; dark theme: a touch brighter so they're still seen
       // the theme's colours may be oklch/lab, so paint one pixel and read it back as plain RGB
@@ -87,7 +95,7 @@ export function DotField({ className }: { className?: string }) {
       cur.y += (target.y - cur.y) * 0.07
       strength += ((inside && !reduced ? 1 : 0) - strength) * 0.04
       ctx.clearRect(0, 0, w, h)
-      const plain = new Path2D()
+      const plain = [new Path2D(), new Path2D(), new Path2D()]
       for (const d of dots) {
         const dx = d.x - cur.x
         const dy = d.y - cur.y
@@ -106,7 +114,7 @@ export function DotField({ className }: { className?: string }) {
           const f = ((ang + Math.PI) / (Math.PI * 2)) * (HUES.length - 1)
           const i = Math.floor(f)
           ctx.strokeStyle = mix(HUES[i], HUES[i + 1], f - i)
-          ctx.globalAlpha = Math.min(0.9, 0.2 + near * 0.9)
+          ctx.globalAlpha = Math.min(0.9, 0.2 + near * 0.9) * (d.calm === 0 ? 0.6 : 1)
           ctx.lineWidth = 2
           ctx.lineCap = 'round'
           const len = 1 + near * 5.5
@@ -116,12 +124,16 @@ export function DotField({ className }: { className?: string }) {
           ctx.stroke()
           ctx.globalAlpha = 1
         } else {
-          plain.moveTo(px + DOT, py)
-          plain.arc(px, py, DOT, 0, Math.PI * 2)
+          plain[d.calm].moveTo(px + DOT, py)
+          plain[d.calm].arc(px, py, DOT, 0, Math.PI * 2)
         }
       }
       ctx.fillStyle = dotColor
-      ctx.fill(plain)           // every plain dot in one path
+      ;[0.18, 0.55, 1].forEach((a, i) => {                  // three paths: behind the content, its edge, outside
+        ctx.globalAlpha = a
+        ctx.fill(plain[i])
+      })
+      ctx.globalAlpha = 1
       if (!document.hidden) raf = requestAnimationFrame(draw)
     }
 
