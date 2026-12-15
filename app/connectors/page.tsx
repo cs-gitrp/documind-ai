@@ -80,8 +80,10 @@ function Featured({ c, onOpen }: { c: ConnectorInfo; onOpen: () => void }) {
   }
   const steps = [
     { icon: Plug, title: `Sign in to ${c.name}`, text: 'In its own window. DocuMind registers itself, nothing to set up.' },
-    { icon: MousePointerClick, title: 'Approve in Notion', text: 'DocuMind reads what you can open; it never changes anything without you.' },
-    { icon: MessageSquareQuote, title: 'Ask as usual', text: 'When a document doesn’t cover it, answers cite your pages.' },
+    { icon: MousePointerClick, title: `Approve in ${c.name}`, text: 'DocuMind reads what you can open; it never changes anything without you.' },
+    c.discover
+      ? { icon: MessageSquareQuote, title: 'Choose what it may do', text: `Reading is allowed; anything that changes ${c.name} asks you first.` }
+      : { icon: MessageSquareQuote, title: 'Ask as usual', text: 'When a document doesn’t cover it, answers cite your pages.' },
   ]
   return (
     <div className="relative overflow-hidden rounded-2xl border border-brand/30 bg-card shadow-soft">
@@ -109,9 +111,10 @@ function Featured({ c, onOpen }: { c: ConnectorInfo; onOpen: () => void }) {
             </li>
           ))}
         </ol>
-        <div className="flex flex-col gap-2 lg:w-44">
-          <button onClick={go} disabled={busy} className={cn(btn.accent, 'h-11 w-full text-sm')}>
-            {busy ? <Loader2 className="animate-spin" /> : <Plug />} Connect {c.name}
+        <div className="flex flex-col gap-2 lg:w-48">
+          <button onClick={go} disabled={busy} className={cn(btn.accent, 'h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center text-sm leading-snug')}>
+            {busy ? <Loader2 className="animate-spin" /> : <Plug />}
+            <span>Connect {c.name}</span>
           </button>
           <button onClick={onOpen} className={cn(btn.ghost, 'h-9 w-full text-xs')}>
             Rules and details
