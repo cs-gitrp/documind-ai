@@ -1,6 +1,7 @@
 // Opens the DocuMind panel from the toolbar button (or Alt+Shift+D): Chrome/Edge side panel, Firefox sidebar.
 // Clicking the button is also what grants activeTab, so the panel may then read that tab when asked to.
 
+import { features } from './lib/api.js'
 import { restoreSites } from './lib/sites.js'
 
 if (globalThis.chrome?.sidePanel?.setPanelBehavior) {
@@ -11,6 +12,18 @@ if (globalThis.chrome?.sidePanel?.setPanelBehavior) {
 
 // The library id is in this storage: scripts on web pages (the tile) must not be able to read it.
 chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch?.(() => {})
+
+// Can the server fact-check? Asked once in a while, for the tile's quick actions.
+let canCheck = { at: 0, on: false }
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg?.type !== 'documind:can-check') return
+  if (Date.now() - canCheck.at < 10 * 60_000) return reply(canCheck.on)
+  features().then((f) => {
+    canCheck = { at: Date.now(), on: !!f?.check }
+    reply(canCheck.on)
+  }, () => reply(false))
+  return true
+})
 
 // Where the tile was left, as two shares of the window.
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {

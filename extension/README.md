@@ -44,7 +44,7 @@ DocuMind's own website from the start, where the extension answers from DocuMind
 on those sites: press it to open the panel, or point at it for quick actions (the main points, a plain explanation, a
 fact-check; with text selected, they're about that). Drag it anywhere; it stays where you put it.
 
-**Pair with the web app:** in DocuMind on the web, open **Connectors → Browser extension → Show a pairing
+**Pair with the web app:** in DocuMind on the web, open **Settings → Browser extension → Show a pairing
 code**. In the extension, open Settings (the gear) and type the code. Codes last 10 minutes and work once.
 To go back to a separate library for this browser, use the link under the code box.
 

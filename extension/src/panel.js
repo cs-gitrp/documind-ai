@@ -796,7 +796,7 @@ async function fromBubble() {
   const on = place(state.tab)
   if (openedFrom.url && canonical(openedFrom.url) !== on.url) return status('The page changed before DocuMind could read it. Press the tile again.')
   if (!then) return $('question').focus()
-  if (then === 'check') return checkPage()
+  if (then === 'check') return $('check').hidden ? $('question').focus() : checkPage()
   const question = await Promise.resolve(QUICK[then]?.()).catch(() => null)
   if (still(on) && $('page').dataset.state === 'new') await addPage()
   for (let i = 0; i < 60 && still(on) && $('page').dataset.state === 'reading'; i++) {      // it was already on its way in
@@ -827,7 +827,7 @@ async function showSettings(open) {
   $('link-says').replaceChildren(
     ...(s.paired
       ? ['Plugged in to your DocuMind. Pages you add here show up there too.']
-      : ['Share one library with DocuMind on the web: open ', el('b', '', 'Connectors → Browser extension'), ' there, and type the code it shows.']),
+      : ['Share one library with DocuMind on the web: open ', el('b', '', 'Settings → Browser extension'), ' there, and type the code it shows.']),
   )
   $('pair-form').hidden = s.paired
   $('unpair').hidden = !s.paired
@@ -926,6 +926,7 @@ chrome.tabs.onUpdated.addListener((_id, info) => {
   await showSettings(false)
   const f = await features()
   if (f && Object.keys(f).length && !f.pairing) $('settings-btn').title = 'Settings (pairing needs a newer DocuMind server)'
+  $('check').hidden = !f?.check                 // a server without it would only answer with an error
   state.libraryOn = !!f?.collections
   showStarters()
   await refreshDocs()

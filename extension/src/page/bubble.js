@@ -39,8 +39,10 @@
   const offers = () => {
     if (document.querySelector('meta[name="application-name"]')?.content === 'DocuMind' && !location.pathname.startsWith('/share/')) return ON_DOCUMIND
     if (/(^|\.)youtube\.com$/.test(location.hostname)) return location.pathname === '/watch' ? ON_VIDEO : []
-    return picked() ? ON_SELECTION : ACTIONS
+    const list = picked() ? ON_SELECTION : ACTIONS
+    return checkOn ? list : list.filter((a) => a.id !== 'check')
   }
+  let checkOn = false                     // only once the server says it can (background.js)
   const picked = () => String(getSelection?.() || '').trim().split(/\s+/).length >= 5
 
   const host = document.createElement('div')
@@ -222,6 +224,7 @@
     tell({ at }).catch(() => {})
   }
   place()
+  chrome.runtime.sendMessage({ type: 'documind:can-check' }).then((on) => (checkOn = !!on), () => {})
   tell({}).then((b) => {
     const share = (n) => typeof n === 'number' && n >= 0 && n <= 1
     if (b && share(b.x) && share(b.y)) {
