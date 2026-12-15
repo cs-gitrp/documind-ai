@@ -6,8 +6,9 @@ import { usePrefersReducedMotion } from '@/lib/motion'
 /** DocuMind's colours for the dashes around the cursor, picked by the dash's angle. */
 const HUES = ['#e2552b', '#f59e0b', '#8b5cf6', '#3b82f6', '#e2552b']
 const SPACING = 22          // px between dots
-const RADIUS = 230          // px: how far the cursor reaches
-const PUSH = 16             // px: how far dots move away at the centre
+const RADIUS = 320          // px: how far the cursor reaches
+const PUSH = 10             // px: how far dots move away at the centre
+const DOT = 0.9             // px: dot radius
 
 function mix(a: string, b: string, t: number) {
   const pa = parseInt(a.slice(1), 16)
@@ -53,7 +54,15 @@ export function DotField({ className }: { className?: string }) {
       dots = []
       for (let y = SPACING / 2; y < h; y += SPACING) for (let x = SPACING / 2; x < w; x += SPACING) dots.push({ x, y, ox: 0, oy: 0 })
       const fg = getComputedStyle(canvas).color || 'rgb(128,128,128)'
-      dotColor = fg.replace('rgb(', 'rgba(').replace(')', ', 0.28)')
+      // light theme: faint dots that stay out of the text's way; dark theme: a touch brighter so they're still seen
+      // the theme's colours may be oklch/lab, so paint one pixel and read it back as plain RGB
+      ctx.clearRect(0, 0, 1, 1)
+      ctx.fillStyle = fg
+      ctx.fillRect(0, 0, 1, 1)
+      const [cr, cg, cb] = ctx.getImageData(0, 0, 1, 1).data
+      ctx.clearRect(0, 0, 1, 1)
+      const lightText = (cr * 299 + cg * 587 + cb * 114) / 1000 > 128
+      dotColor = `rgba(${cr},${cg},${cb},${lightText ? 0.3 : 0.11})`
     }
 
     const onMove = (e: PointerEvent) => {
@@ -74,10 +83,11 @@ export function DotField({ className }: { className?: string }) {
 
     const draw = (now: number) => {
       const time = (now - t0) / 1000
-      cur.x += (target.x - cur.x) * 0.12
-      cur.y += (target.y - cur.y) * 0.12
-      strength += ((inside && !reduced ? 1 : 0) - strength) * 0.06
+      cur.x += (target.x - cur.x) * 0.07
+      cur.y += (target.y - cur.y) * 0.07
+      strength += ((inside && !reduced ? 1 : 0) - strength) * 0.04
       ctx.clearRect(0, 0, w, h)
+      const plain = new Path2D()
       for (const d of dots) {
         const dx = d.x - cur.x
         const dy = d.y - cur.y
@@ -87,8 +97,8 @@ export function DotField({ className }: { className?: string }) {
         const wave = reduced ? 0 : Math.sin(d.x * 0.012 + time * 0.9) * Math.cos(d.y * 0.012 + time * 0.7) * 1.6 * (1 - strength)
         const tx = near ? (dx / (dist || 1)) * PUSH * near * near : 0
         const ty = near ? (dy / (dist || 1)) * PUSH * near * near : wave
-        d.ox += (tx - d.ox) * 0.18
-        d.oy += (ty - d.oy) * 0.18
+        d.ox += (tx - d.ox) * 0.08
+        d.oy += (ty - d.oy) * 0.08
         const px = d.x + d.ox
         const py = d.y + d.oy
         if (near > 0.04) {
@@ -96,20 +106,22 @@ export function DotField({ className }: { className?: string }) {
           const f = ((ang + Math.PI) / (Math.PI * 2)) * (HUES.length - 1)
           const i = Math.floor(f)
           ctx.strokeStyle = mix(HUES[i], HUES[i + 1], f - i)
-          ctx.globalAlpha = Math.min(1, 0.25 + near * 1.1)
-          ctx.lineWidth = 1.6
+          ctx.globalAlpha = Math.min(0.9, 0.2 + near * 0.9)
+          ctx.lineWidth = 2
           ctx.lineCap = 'round'
-          const len = 1.5 + near * 7
+          const len = 1 + near * 5.5
           ctx.beginPath()
           ctx.moveTo(px - Math.cos(ang) * len * 0.5, py - Math.sin(ang) * len * 0.5)
           ctx.lineTo(px + Math.cos(ang) * len * 0.5, py + Math.sin(ang) * len * 0.5)
           ctx.stroke()
           ctx.globalAlpha = 1
         } else {
-          ctx.fillStyle = dotColor
-          ctx.fillRect(px - 0.75, py - 0.75, 1.5, 1.5)
+          plain.moveTo(px + DOT, py)
+          plain.arc(px, py, DOT, 0, Math.PI * 2)
         }
       }
+      ctx.fillStyle = dotColor
+      ctx.fill(plain)           // every plain dot in one path
       if (!document.hidden) raf = requestAnimationFrame(draw)
     }
 
