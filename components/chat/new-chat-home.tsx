@@ -14,6 +14,7 @@ import { dropboxConfigured, dropboxReady, pickFromDropbox, preloadDropbox } from
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { FileBadge, LogoMark } from '@/components/shared/brand'
 import { AppIcon } from '@/components/connectors/app-icon'
+import { DotField } from './dot-field'
 
 /** Where the apps float around the greeting (percent of the stage), left side then right side. */
 const SPOTS = [
@@ -106,6 +107,7 @@ export function NewChatHome({
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
       {/* the stage: a soft field with the apps floating around it */}
       <div className="nc-stage pointer-events-none absolute inset-0" aria-hidden="true" />
+      <DotField className="nc-field pointer-events-none absolute inset-0 size-full text-foreground" />
       <div className="absolute inset-0 hidden lg:block">
         {floating.map((id, i) => {
           const a = byId[id]

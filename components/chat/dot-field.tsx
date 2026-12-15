@@ -1,0 +1,144 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import { usePrefersReducedMotion } from '@/lib/motion'
+
+/** DocuMind's colours for the dashes around the cursor, picked by the dash's angle. */
+const HUES = ['#e2552b', '#f59e0b', '#8b5cf6', '#3b82f6', '#e2552b']
+const SPACING = 22          // px between dots
+const RADIUS = 230          // px: how far the cursor reaches
+const PUSH = 16             // px: how far dots move away at the centre
+
+function mix(a: string, b: string, t: number) {
+  const pa = parseInt(a.slice(1), 16)
+  const pb = parseInt(b.slice(1), 16)
+  const ch = (s: number) => Math.round(((pa >> s) & 255) + ((((pb >> s) & 255) - ((pa >> s) & 255)) * t))
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`
+}
+
+/**
+ * The new chat's background: a field of dots that ripples around the cursor. Near it, dots move outward and stretch
+ * into short dashes coloured by direction; the cursor is followed with a soft lag, and dots spring back when it
+ * leaves. Without a cursor a slow wave keeps the field alive. One canvas, redrawn each frame only while visible;
+ * still for people who prefer reduced motion.
+ */
+export function DotField({ className }: { className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const reduced = usePrefersReducedMotion()
+
+  useEffect(() => {
+    const canvas = ref.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    let w = 0
+    let h = 0
+    let dots: { x: number; y: number; ox: number; oy: number }[] = []
+    let dotColor = 'rgba(128,128,128,0.35)'
+    const target = { x: -9999, y: -9999 }
+    const cur = { x: -9999, y: -9999 }
+    let strength = 0          // 0..1: fades the ripple in when the cursor arrives and out when it leaves
+    let inside = false
+    let raf = 0
+    let t0 = performance.now()
+
+    const resize = () => {
+      const r = canvas.getBoundingClientRect()
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      w = r.width
+      h = r.height
+      canvas.width = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      dots = []
+      for (let y = SPACING / 2; y < h; y += SPACING) for (let x = SPACING / 2; x < w; x += SPACING) dots.push({ x, y, ox: 0, oy: 0 })
+      const fg = getComputedStyle(canvas).color || 'rgb(128,128,128)'
+      dotColor = fg.replace('rgb(', 'rgba(').replace(')', ', 0.28)')
+    }
+
+    const onMove = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect()
+      const x = e.clientX - r.left
+      const y = e.clientY - r.top
+      inside = x >= 0 && y >= 0 && x <= r.width && y <= r.height
+      if (inside) {
+        target.x = x
+        target.y = y
+        if (cur.x < -999) {
+          cur.x = x
+          cur.y = y
+        }
+      }
+    }
+    const onLeave = () => (inside = false)
+
+    const draw = (now: number) => {
+      const time = (now - t0) / 1000
+      cur.x += (target.x - cur.x) * 0.12
+      cur.y += (target.y - cur.y) * 0.12
+      strength += ((inside && !reduced ? 1 : 0) - strength) * 0.06
+      ctx.clearRect(0, 0, w, h)
+      for (const d of dots) {
+        const dx = d.x - cur.x
+        const dy = d.y - cur.y
+        const dist = Math.hypot(dx, dy)
+        const near = strength > 0.01 && dist < RADIUS ? (1 - dist / RADIUS) * strength : 0
+        // ambient wave when idle, the cursor's push when near; both eased so nothing jumps
+        const wave = reduced ? 0 : Math.sin(d.x * 0.012 + time * 0.9) * Math.cos(d.y * 0.012 + time * 0.7) * 1.6 * (1 - strength)
+        const tx = near ? (dx / (dist || 1)) * PUSH * near * near : 0
+        const ty = near ? (dy / (dist || 1)) * PUSH * near * near : wave
+        d.ox += (tx - d.ox) * 0.18
+        d.oy += (ty - d.oy) * 0.18
+        const px = d.x + d.ox
+        const py = d.y + d.oy
+        if (near > 0.04) {
+          const ang = Math.atan2(dy, dx)
+          const f = ((ang + Math.PI) / (Math.PI * 2)) * (HUES.length - 1)
+          const i = Math.floor(f)
+          ctx.strokeStyle = mix(HUES[i], HUES[i + 1], f - i)
+          ctx.globalAlpha = Math.min(1, 0.25 + near * 1.1)
+          ctx.lineWidth = 1.6
+          ctx.lineCap = 'round'
+          const len = 1.5 + near * 7
+          ctx.beginPath()
+          ctx.moveTo(px - Math.cos(ang) * len * 0.5, py - Math.sin(ang) * len * 0.5)
+          ctx.lineTo(px + Math.cos(ang) * len * 0.5, py + Math.sin(ang) * len * 0.5)
+          ctx.stroke()
+          ctx.globalAlpha = 1
+        } else {
+          ctx.fillStyle = dotColor
+          ctx.fillRect(px - 0.75, py - 0.75, 1.5, 1.5)
+        }
+      }
+      if (!document.hidden) raf = requestAnimationFrame(draw)
+    }
+
+    const onVisible = () => {
+      cancelAnimationFrame(raf)
+      if (!document.hidden) {
+        t0 = performance.now()
+        raf = requestAnimationFrame(draw)
+      }
+    }
+
+    resize()
+    const ro = new ResizeObserver(resize)
+    ro.observe(canvas)
+    const themeWatch = new MutationObserver(resize)
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
+    window.addEventListener('pointermove', onMove, { passive: true })
+    document.addEventListener('pointerleave', onLeave)
+    document.addEventListener('visibilitychange', onVisible)
+    raf = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      themeWatch.disconnect()
+      window.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerleave', onLeave)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [reduced])
+
+  return <canvas ref={ref} aria-hidden="true" className={className} />
+}

@@ -554,12 +554,11 @@ input[type='range'].range::-moz-range-thumb {
 }
 
 /* ── New chat: the stage and the floating apps ────────── */
+/* the dots themselves are drawn by DotField (a canvas that ripples around the cursor); this is the warm glow */
 .nc-stage {
-  background:
-    radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 0) 0 0 / 26px 26px,
-    radial-gradient(60% 55% at 50% 45%, color-mix(in oklab, var(--brand) 7%, transparent), transparent 70%);
-  mask-image: radial-gradient(85% 80% at 50% 50%, #000 55%, transparent 100%);
+  background: radial-gradient(60% 55% at 50% 45%, color-mix(in oklab, var(--brand) 7%, transparent), transparent 70%);
 }
+.nc-field { mask-image: radial-gradient(90% 85% at 50% 50%, #000 60%, transparent 100%); }
 /* centring comes from the translate property (Tailwind); the drift uses transform, so the two never clash */
 .nc-float { animation: nc-float 7s ease-in-out infinite; will-change: transform; }
 .nc-float:nth-child(2n) { animation-duration: 8.5s; }
