@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Loader2, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { createCalendarEvent, createTask, getConnectors, getJiraProjects, getJiraSites, getLinearTeams, type TaskTarget } from '@/lib/api'
+import { createCalendarEvent, createTask, getConnectors } from '@/lib/api'
 import type { ActionItem } from '@/lib/types'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { btn } from '@/components/shared/brand'
 import { AppIcon } from './app-icon'
+import { TaskTargetFields, useTaskTargets } from './task-targets'
 
 type App = 'linear' | 'atlassian' | 'calendar'
 const NAME: Record<App, string> = { linear: 'Linear', atlassian: 'Jira', calendar: 'Google Calendar' }
@@ -69,16 +70,10 @@ export function SendTaskDialog({
   const [title, setTitle] = useState('')
   const [desc, setDesc] = useState('')
   const [due, setDue] = useState('')
-  const [teams, setTeams] = useState<TaskTarget[] | null>(null)
-  const [sites, setSites] = useState<TaskTarget[] | null>(null)
-  const [projects, setProjects] = useState<{ key: string; name: string }[] | null>(null)
-  const [team, setTeam] = useState('')
-  const [site, setSite] = useState('')
-  const [project, setProject] = useState('')
   const [start, setStart] = useState('')         // Calendar: empty means all day
   const [minutes, setMinutes] = useState(30)
   const [busy, setBusy] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const t = useTaskTargets(app, open)
 
   useEffect(() => {
     if (!open) return
@@ -93,39 +88,7 @@ export function SendTaskDialog({
     setMinutes(30)
   }, [open, item, filename, apps])
 
-  useEffect(() => {
-    if (!open) return
-    setLoadError(null)
-    if (app === 'linear' && teams === null) {
-      getLinearTeams()
-        .then((r) => {
-          setTeams(r.teams)
-          setTeam((t) => t || r.teams[0]?.id || '')
-        })
-        .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list your Linear teams'))
-    }
-    if (app === 'atlassian' && sites === null) {
-      getJiraSites()
-        .then((r) => {
-          setSites(r.sites)
-          setSite((s) => s || r.sites[0]?.id || '')
-        })
-        .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list your Jira sites'))
-    }
-  }, [open, app, teams, sites])
-
-  useEffect(() => {
-    if (app !== 'atlassian' || !site) return
-    setProjects(null)
-    getJiraProjects(site)
-      .then((r) => {
-        setProjects(r.projects)
-        setProject(r.projects[0]?.key || '')
-      })
-      .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list the Jira projects'))
-  }, [app, site])
-
-  const ready = title.trim() && (app === 'linear' ? !!team : app === 'calendar' ? !!due : !!(site && project))
+  const ready = title.trim() && (app === 'calendar' ? !!due : t.ready)
 
   const approve = async () => {
     setBusy(true)
@@ -153,7 +116,7 @@ export function SendTaskDialog({
         title: title.trim(),
         description: desc,
         due: due || null,
-        ...(app === 'linear' ? { team } : { site, project }),
+        ...t.body,
       })
       const sent = sentFor(docId)
       sent[item.id] = { app, key: made.key, url: made.url }
@@ -196,7 +159,7 @@ export function SendTaskDialog({
             ))}
           </div>
         )}
-        {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+        {t.loadError && <p className="text-sm text-destructive">{t.loadError}</p>}
         {app === 'calendar' ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <label className="col-span-2 block text-xs font-medium text-muted-foreground sm:col-span-1">
@@ -219,31 +182,8 @@ export function SendTaskDialog({
                 : start ? `On your main calendar, in your time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).` : 'All day on your main calendar. Add a time to make it a meeting.'}
             </p>
           </div>
-        ) : app === 'linear' ? (
-          <label className="block text-xs font-medium text-muted-foreground">
-            Team
-            <select value={team} onChange={(e) => setTeam(e.target.value)} className={cn(field, 'mt-1')} disabled={!teams}>
-              {!teams && <option>Loading…</option>}
-              {teams?.map((t) => <option key={t.id} value={t.id}>{t.name}{t.key ? ` (${t.key})` : ''}</option>)}
-            </select>
-          </label>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block text-xs font-medium text-muted-foreground">
-              Site
-              <select value={site} onChange={(e) => setSite(e.target.value)} className={cn(field, 'mt-1')} disabled={!sites}>
-                {!sites && <option>Loading…</option>}
-                {sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            <label className="block text-xs font-medium text-muted-foreground">
-              Project
-              <select value={project} onChange={(e) => setProject(e.target.value)} className={cn(field, 'mt-1')} disabled={!projects}>
-                {!projects && <option>Loading…</option>}
-                {projects?.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
-              </select>
-            </label>
-          </div>
+          <TaskTargetFields app={app} t={t} />
         )}
         <label className="block text-xs font-medium text-muted-foreground">
           Title
