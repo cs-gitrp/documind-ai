@@ -212,6 +212,8 @@ export function sendMessage(opts: {
   level?: string
   /** C4: false turns the web lookup off for this question (the server's default is on) */
   web?: boolean
+  /** connectors: false keeps this question out of the person's Notion (the composer's Notion switch) */
+  notion?: boolean
 }) {
   return apiFetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
@@ -225,6 +227,7 @@ export function sendMessage(opts: {
       ...(opts.language && { language: opts.language }),
       ...(opts.level && opts.level !== 'standard' && { level: opts.level }),
       ...(opts.web === false && { web: false }),
+      ...(opts.notion === false && { notion: false }),
     }),
     signal: opts.signal,
   })
@@ -593,6 +596,11 @@ export function setConnectorRule(id: string, tool: string, mode: string) {
 
 export function getConnectorActivity(id: string) {
   return request<{ activity: ConnectorActivity[] }>(`/api/connectors/${id}/activity`)
+}
+
+/** The pages DocuMind can see in this person's Notion (no search words needed). */
+export function getNotionPages() {
+  return request<{ pages: NotionHit[] }>('/api/connectors/notion/pages')
 }
 
 export function searchNotion(query: string) {

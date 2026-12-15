@@ -11,16 +11,45 @@ import { btn } from '@/components/shared/brand'
 import { AppIcon } from './app-icon'
 
 /* Whether this browser's owner can save to Notion: connected, and "Save an answer as a page" not switched off. */
-let state: { ready: boolean } = { ready: false }
+let state: { ready: boolean; connected: boolean } = { ready: false, connected: false }
 let loaded = false
 const subs = new Set<() => void>()
 
 export function refreshNotionState() {
   getConnectors().then((d) => {
     const n = d?.connectors.find((c) => c.id === 'notion')
-    state = { ready: Boolean(d?.available && n?.connected && n.rules?.create !== 'off') }
+    state = {
+      ready: Boolean(d?.available && n?.connected && n.rules?.create !== 'off'),
+      connected: Boolean(d?.available && n?.connected),
+    }
     subs.forEach((f) => f())
   })
+}
+
+/** Whether this browser's owner has Notion connected (the chat shows its Notion switch then). */
+export function useNotionConnected(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      subs.add(f)
+      if (!loaded) {
+        loaded = true
+        refreshNotionState()
+      }
+      return () => subs.delete(f)
+    },
+    () => state.connected,
+    () => false,
+  )
+}
+
+const CHAT_KEY = 'documind_notion_in_chat'
+/** The composer's switch: may this browser's chats look in Notion? On by default; saved in this browser. */
+export function getNotionInChat(): boolean {
+  if (typeof window === 'undefined') return true
+  return localStorage.getItem(CHAT_KEY) !== 'off'
+}
+export function setNotionInChat(on: boolean) {
+  localStorage.setItem(CHAT_KEY, on ? 'on' : 'off')
 }
 
 export function useNotionReady(): boolean {

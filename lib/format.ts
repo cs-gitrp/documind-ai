@@ -61,7 +61,7 @@ export function isDriveUrl(url: string | undefined): boolean {
 
 /** Connectors: a page imported from Notion links back to it (Notion's viewer ignores text fragments too). */
 export function isNotionUrl(url: string | undefined): boolean {
-  return !!url && /^https:\/\/(www\.)?notion\.(so|site)\//.test(url)
+  return !!url && /^https:\/\/((www|app)\.)?notion\.(so|site|com)\//.test(url)
 }
 
 export function plural(n: number, word: string): string {

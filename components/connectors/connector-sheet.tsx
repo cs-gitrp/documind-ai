@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -11,8 +12,10 @@ import {
   Clock3,
   Download,
   Eye,
+  FileText,
   Loader2,
   Lock,
+  MessageSquareText,
   PenLine,
   Plug,
   Search,
@@ -26,6 +29,8 @@ import { timeAgo } from '@/lib/format'
 import {
   disconnectConnector,
   getConnectorActivity,
+  getDocuments,
+  getNotionPages,
   importNotionPage,
   searchNotion,
   setConnectorRule,
@@ -144,19 +149,47 @@ function ActivityList({ items }: { items: ConnectorActivity[] | null }) {
   )
 }
 
-function NotionSearch({ canImport }: { canImport: boolean }) {
+const untitled = (t: string) => (!t || t === 'Untitled' ? 'Untitled page' : t)
+
+/** Wait until an imported page is indexed, so "Ask" opens a chat that can answer right away. */
+async function whenIndexed(id: string, timeoutMs = 90_000): Promise<boolean> {
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    const doc = (await getDocuments().catch(() => [])).find((d) => d.id === id)
+    if (doc?.status === 'indexed') return true
+    if (doc && (doc.status === 'failed' || doc.status === 'error')) return false
+    await new Promise((r) => setTimeout(r, 1500))
+  }
+  return false
+}
+
+/**
+ * The person's Notion, listed: every page DocuMind can see, newest first, with a search that narrows it.
+ * Ask imports the page and opens a chat on it; Import only adds it to the library.
+ */
+function NotionPages({ canImport, canSearch }: { canImport: boolean; canSearch: boolean }) {
+  const router = useRouter()
   const { refresh } = useWorkspace()
+  const [all, setAll] = useState<NotionHit[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const [hits, setHits] = useState<NotionHit[] | null>(null)
+  const [found, setFound] = useState<NotionHit[] | null>(null)
   const [busy, setBusy] = useState(false)
-  const [state, setState] = useState<Record<string, 'importing' | 'done' | string>>({})
+  const [state, setState] = useState<Record<string, 'importing' | 'preparing' | 'done' | string>>({})
+
+  useEffect(() => {
+    if (!canSearch) return
+    getNotionPages()
+      .then((r) => setAll(r.pages))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Couldn’t list your pages'))
+  }, [canSearch])
 
   const run = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!q.trim()) return
+    if (!q.trim()) return setFound(null)
     setBusy(true)
     try {
-      setHits((await searchNotion(q.trim())).results)
+      setFound((await searchNotion(q.trim())).results)
     } catch (err) {
       toast.error('Notion search didn’t work', { description: err instanceof Error ? err.message : undefined })
     } finally {
@@ -164,26 +197,39 @@ function NotionSearch({ canImport }: { canImport: boolean }) {
     }
   }
 
-  const doImport = async (h: NotionHit) => {
-    setState((s) => ({ ...s, [h.id]: 'importing' }))
+  const bring = async (h: NotionHit, ask: boolean) => {
+    setState((s) => ({ ...s, [h.id]: ask ? 'preparing' : 'importing' }))
     try {
-      await importNotionPage(h.id)
-      setState((s) => ({ ...s, [h.id]: 'done' }))
+      const doc = await importNotionPage(h.id)
       refresh()
-      toast.success(`${h.title} is being added to your library`)
+      if (!ask) {
+        setState((s) => ({ ...s, [h.id]: 'done' }))
+        toast.success(`${untitled(doc.filename.replace(/\.txt$/, ''))} is being added to your library`)
+        return
+      }
+      if (await whenIndexed(doc.id)) {
+        await refresh()          // the chat page opens the document from the library list: make sure it's there
+        router.push(`/chat?docId=${doc.id}`)
+      }
+      else setState((s) => ({ ...s, [h.id]: 'That page couldn’t be prepared for questions.' }))
     } catch (err) {
       setState((s) => ({ ...s, [h.id]: err instanceof Error ? err.message : 'Import failed' }))
     }
   }
 
+  if (!canSearch) return <p className="text-sm text-muted-foreground">Listing and searching pages is switched off in the rules below.</p>
+  const list = found ?? all
   return (
     <div>
       <form onSubmit={run} className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search the pages you shared"
+          onChange={(e) => {
+            setQ(e.target.value)
+            if (!e.target.value) setFound(null)
+          }}
+          placeholder="Search your Notion"
           aria-label="Search your Notion"
           className="h-11 w-full rounded-xl border border-input bg-card pl-9 pr-24 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ink/40 sm:text-sm"
         />
@@ -191,42 +237,62 @@ function NotionSearch({ canImport }: { canImport: boolean }) {
           {busy ? <Loader2 className="animate-spin" /> : 'Search'}
         </button>
       </form>
-      {hits && (
-        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {hits.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">No pages matched. Try a word from the page’s title or text.</li>}
-          {hits.map((h) => {
+      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+        <span>{found ? `${found.length} found for “${q.trim()}”` : all ? `${all.length} page${all.length === 1 ? '' : 's'} you can open in Notion` : ''}</span>
+        {found && (
+          <button onClick={() => { setFound(null); setQ('') }} className="font-medium hover:text-foreground">Show all pages</button>
+        )}
+      </div>
+      {error ? (
+        <p className="mt-2 text-sm text-destructive">{error}</p>
+      ) : !list ? (
+        <div className="mt-2 space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-surface" />)}</div>
+      ) : (
+        <ul className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {list.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">{found ? 'No page matches. Try another word from its title or text.' : 'No pages yet.'}</li>}
+          {list.map((h) => {
             const st = state[h.id]
+            const failed = st && !['importing', 'preparing', 'done'].includes(st)
             return (
-              <li key={h.id} className="flex items-center gap-3 px-4 py-2.5">
+              <li key={h.id} className="group flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-surface/60">
                 <AppIcon id="notion" size="sm" className="shadow-none" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{h.title}</p>
-                  {st && st !== 'importing' && st !== 'done' ? (
+                  <p className={cn('truncate text-sm font-medium', untitled(h.title) === 'Untitled page' && 'text-muted-foreground')}>{untitled(h.title)}</p>
+                  {failed ? (
                     <p className="truncate text-xs text-destructive">{st}</p>
+                  ) : st === 'preparing' ? (
+                    <p className="text-xs text-muted-foreground">Reading the page… the chat opens when it’s ready</p>
                   ) : h.edited ? (
                     <p className="text-xs text-muted-foreground">Edited {timeAgo(new Date(h.edited))}</p>
                   ) : null}
                 </div>
                 {h.url && (
-                  <a href={h.url} target="_blank" rel="noopener noreferrer" className={btn.iconSm} aria-label={`Open ${h.title} in Notion`} title="Open in Notion">
+                  <a href={h.url} target="_blank" rel="noopener noreferrer" className={btn.iconSm} aria-label={`Open ${untitled(h.title)} in Notion`} title="Open in Notion">
                     <ArrowUpRight />
                   </a>
                 )}
                 {canImport &&
                   (st === 'done' ? (
-                    <Link href="/documents" className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-success hover:bg-success/10">
+                    <Link href="/documents" className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-success hover:bg-success/10">
                       <Check className="size-3.5" /> In library
                     </Link>
                   ) : (
-                    <button onClick={() => doImport(h)} disabled={st === 'importing'} className={cn(btn.secondary, 'h-8 px-2.5 text-xs')}>
-                      {st === 'importing' ? <Loader2 className="animate-spin" /> : <Download />} Import
-                    </button>
+                    <>
+                      <button onClick={() => bring(h, false)} disabled={!!st && !failed} className={cn(btn.ghost, 'h-8 px-2 text-xs')} title="Add to your library">
+                        {st === 'importing' ? <Loader2 className="animate-spin" /> : <Download />}
+                        <span className="hidden sm:inline">Import</span>
+                      </button>
+                      <button onClick={() => bring(h, true)} disabled={!!st && !failed} className={cn(btn.primary, 'h-8 px-2.5 text-xs')} title="Open a chat about this page">
+                        {st === 'preparing' ? <Loader2 className="animate-spin" /> : <MessageSquareText />} Ask
+                      </button>
+                    </>
                   ))}
               </li>
             )
           })}
         </ul>
       )}
+      {!canImport && <p className="mt-2 text-xs text-muted-foreground">Importing is switched off in the rules below, so pages can be opened but not added.</p>}
     </div>
   )
 }
@@ -373,6 +439,12 @@ export function ConnectorSheet({
               )}
             </Section>
 
+            {c.connected && c.id === 'notion' && (
+              <Section title="Your pages" icon={FileText} aside={<span className="text-[11px] text-muted-foreground">Ask opens a chat on the page</span>}>
+                <NotionPages canImport={rules.import !== 'off'} canSearch={rules.search !== 'off'} />
+              </Section>
+            )}
+
             <Section title="Tools and your rules" icon={ShieldCheck} aside={<span className="text-[11px] text-muted-foreground">Saved for you</span>}>
               <ul className="divide-y divide-border">
                 {c.tools.map((t) => (
@@ -385,15 +457,6 @@ export function ConnectorSheet({
               </p>
             </Section>
 
-            {c.connected && c.id === 'notion' && (
-              <Section title="Search and import" icon={Search}>
-                {rules.search === 'off' ? (
-                  <p className="text-sm text-muted-foreground">Searching is switched off above.</p>
-                ) : (
-                  <NotionSearch canImport={rules.import !== 'off'} />
-                )}
-              </Section>
-            )}
 
             <Section title="Activity" icon={Clock3} aside={activity && activity.length > 0 ? <button onClick={loadActivity} className="text-[11px] text-muted-foreground hover:text-foreground">Refresh</button> : undefined}>
               <ActivityList items={activity} />

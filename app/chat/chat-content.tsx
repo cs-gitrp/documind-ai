@@ -27,6 +27,8 @@ import { SourceViewerProvider } from '@/components/chat/source-viewer'
 import { GlossaryProvider } from '@/components/chat/glossary'
 import { getReadingLevel } from '@/lib/reading-level'
 import { getWebLookup } from '@/lib/web-lookup'
+import { NotionChip, useNotionInChat } from '@/components/connectors/notion-chip'
+import { useNotionConnected } from '@/components/connectors/save-to-notion'
 
 // S3: React Flow + ELK load only when a map is opened.
 const ConceptMap = dynamic(() => import('@/components/map/concept-map').then((m) => m.ConceptMap), { ssr: false })
@@ -104,6 +106,8 @@ export default function ChatContent() {
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
+  const notionConnected = useNotionConnected()
+  const [notionInChat, setNotionInChat] = useNotionInChat()
   // Voice: refs so callbacks created once (hands-free) always see the latest send/busy/speaker.
   const speakerRef = useRef<Speaker | null>(null)
   const busyRef = useRef(false)
@@ -284,6 +288,7 @@ export default function ChatContent() {
           language: voice?.lang,
           level: readingLevelOn ? getReadingLevel() : undefined,
           web: webLookupOn ? getWebLookup() : undefined,
+          notion: notionConnected ? notionInChat : undefined,
         })
         if (res.status === 404 && sessionId) {
           // Session vanished (deleted elsewhere): start a fresh one.
@@ -361,7 +366,7 @@ export default function ChatContent() {
         abortRef.current = null
       }
     },
-    [docId, mode, sessionId, mapSources, refresh, readingLevelOn],
+    [docId, mode, sessionId, mapSources, refresh, readingLevelOn, notionConnected, notionInChat],
   )
   sendRef.current = send
 
@@ -747,7 +752,14 @@ export default function ChatContent() {
             mode={mode}
             onModeChange={changeMode}
             placeholder={doc ? `Ask about ${doc.filename}…` : 'Choose a document first'}
-            extra={!handsFree && <VoiceControls disabled={!doc || busy} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />}
+            extra={
+              !handsFree && (
+                <>
+                  {notionConnected && <NotionChip on={notionInChat} onChange={setNotionInChat} />}
+                  <VoiceControls disabled={!doc || busy} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />
+                </>
+              )
+            }
           />
         </div>
       </div>
