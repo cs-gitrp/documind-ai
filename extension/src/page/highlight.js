@@ -54,8 +54,8 @@
     if (document.getElementById(STYLE_ID)) return
     const style = document.createElement('style')
     style.id = STYLE_ID
-    style.textContent = `::highlight(${NAME}) { background: #ffd54a; color: #1a1a1a; }
-      mark.${NAME} { background: #ffd54a; color: #1a1a1a; border-radius: 2px; }`
+    style.textContent = `::highlight(${NAME}) { background-color: #ffe066; color: #1c1a16; }
+      mark.${NAME} { background: #ffe066; color: #1c1a16; border-radius: 2px; }`
     document.documentElement.appendChild(style)
   }
 
@@ -77,22 +77,59 @@
     return anchorEnd
   }
 
+  /** Draws the highlighter from one end of the passage to the other. */
+  let drawing = 0
+  function draw(map, from, to) {
+    const run = ++drawing
+    const range = document.createRange()
+    range.setStart(map[from][0], map[from][1])
+    const reach = (k) => {
+      const [node, offset] = map[k]
+      range.setEnd(node, Math.min(offset + 1, node.nodeValue.length))
+      CSS.highlights.set(NAME, new Highlight(range))
+    }
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden
+    if (still) return reach(to)
+    reach(from)
+    const wait = 420                                  // while the page scrolls to it
+    const time = Math.max(450, Math.min(1500, (to - from) * 4.5))
+    const start = performance.now() + wait
+    const frame = (now) => {
+      if (run !== drawing) return
+      const t = Math.max(0, Math.min(1, (now - start) / time))
+      try {
+        reach(from + Math.round((to - from) * (1 - (1 - t) ** 2)))
+      } catch {
+        return                                        // the page changed under it
+      }
+      if (t < 1) requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }
+
   globalThis.__documindHighlight = (passage) => {
+    drawing++
     clearOld()
     const { text, map } = index()
     for (const a of anchors(passage)) {
-      const at = text.indexOf(a)
+      let at = text.indexOf(a)
       if (at === -1) continue
-      const end = endOf(passage, text, at, at + a.length - 1)
+      const anchorEnd = at + a.length - 1
+      // the words before the anchor, as far back as the page still agrees with the passage
+      const whole = normalised(passage).replace(/\s+/g, ' ').trim()
+      for (let i = whole.indexOf(a); i > 0 && at > 0 && whole[i - 1] === text[at - 1]; i--) at--
+      while (text[at] === ' ') at++
+      const end = endOf(passage, text, at, anchorEnd)
+      const last = Math.min(end, map.length - 1)
       const [sn, so] = map[at]
-      const [en, eo] = map[Math.min(end, map.length - 1)]
-      const range = document.createRange()
-      range.setStart(sn, so)
-      range.setEnd(en, Math.min(eo + 1, en.nodeValue.length))
+      const [en, eo] = map[last]
       ensureStyle()
       if (globalThis.CSS?.highlights && globalThis.Highlight) {
-        CSS.highlights.set(NAME, new Highlight(range))
+        draw(map, at, last)
       } else {
+        const range = document.createRange()
+        range.setStart(sn, so)
+        range.setEnd(en, Math.min(eo + 1, en.nodeValue.length))
         try {
           const mark = document.createElement('mark')
           mark.className = NAME

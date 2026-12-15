@@ -7,73 +7,124 @@
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
-    <header class="top">
-      <img src="icons/32.png" alt="" width="20" height="20" />
-      <span class="brand">DocuMind</span>
-      <span id="library" class="muted small" title="Which library this panel uses"></span>
-      <button id="settings-btn" class="icon-btn" aria-label="Settings" title="Settings">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
-      </button>
-    </header>
+    <!-- every icon in the panel, drawn here (nothing is fetched) -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol viewBox="0 0 24 24" id="i-gear"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-x"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-plus"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-up"><path d="M12 19V5M6 11l6-6 6 6" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-out"><path d="M8 16 17 7M9 7h8v8" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-tick"><path d="m5 12.5 4.5 4.5L19 7.5" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-down"><path d="m6 9 6 6 6-6" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-scales"><path d="M12 4v16M7 20h10M5 8h14M5 8l-2.6 6a2.9 2.9 0 0 0 5.2 0zM19 8l-2.6 6a2.9 2.9 0 0 0 5.2 0z" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-mic"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-globe"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-mail"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-doc"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-hash"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-people"><circle cx="9" cy="8" r="3.4" /><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 4.8a3.4 3.4 0 0 1 0 6.4M18 14.6a6.2 6.2 0 0 1 3.2 5.4" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-triangle"><path d="M12 4 3 20h18z" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-kanban"><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M8.5 7.5v9M12 7.5v4M15.5 7.5v6.5" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-notion"><rect x="4" y="3.5" width="16" height="17" rx="3" /><path d="M9 16V8.5l6 7V8" /></symbol>
+        <symbol viewBox="0 0 24 24" id="i-github"><path d="M15 21v-3.5c0-1 .1-1.500-.5-2 2.800-.300 5.500-1.400 5.500-6a4.600 4.600 0 0 0-1.300-3.200 4.200 4.200 0 0 0-.100-3.200s-1.100-.300-3.500 1.300a12.300 12.300 0 0 0-6.200 0C6.500 2.800 5.400 3.100 5.400 3.100a4.200 4.200 0 0 0-.100 3.200A4.600 4.600 0 0 0 4 9.500c0 4.600 2.700 5.700 5.500 6-.600.600-.600 1.200-.500 2V21M9 18.500c-4 1.200-4.500-2-6-2.500" /></symbol>
+      </defs>
+    </svg>
 
-    <section id="settings" class="card" hidden>
-      <h2>Connect to your library</h2>
-      <p class="muted small">
-        In DocuMind on the web, open <b>Connectors → Browser extension</b> and type the code it shows. The extension then uses
-        the same library, so pages you add here appear there too.
-      </p>
-      <form id="pair-form" class="row">
-        <input id="pair-code" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false" maxlength="12" aria-label="Pairing code" />
-        <button type="submit">Connect</button>
-      </form>
-      <button id="unpair" class="link-btn" hidden>Use a separate library for this browser instead</button>
-      <h2 class="bubble-h">DocuMind bubble</h2>
-      <p class="muted small">A DocuMind button on the sites you choose: one click opens this panel, ready to answer about that page.</p>
-      <div id="bubble-sites" class="bubble-sites"></div>
-      <p id="bubble-status" class="muted tiny" aria-live="polite"></p>
-      <div id="server-row" class="row" hidden>
-        <label for="server" class="small muted">Server</label>
-        <select id="server"></select>
-      </div>
-      <p class="muted tiny" id="version"></p>
-    </section>
+    <div class="desk">
+      <header class="top">
+        <svg class="logo" viewBox="0 0 28 28" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="27" height="27" rx="7.5" class="logo-tile" />
+          <rect x="7" y="7.5" width="11" height="2" rx="1" class="logo-line" opacity="0.55" />
+          <rect x="6" y="12.6" width="16" height="4.2" rx="1.4" class="logo-mark" />
+          <rect x="7" y="13.6" width="13" height="2" rx="1" class="logo-line" />
+          <rect x="7" y="19.5" width="8" height="2" rx="1" class="logo-line" opacity="0.55" />
+        </svg>
+        <span class="brand">DocuMind</span>
+        <span id="library" class="library" title="Which library this panel uses"></span>
+        <button id="settings-btn" class="icon-btn" aria-label="Settings" title="Settings"><svg class="i"><use href="#i-gear" /></svg></button>
+      </header>
 
-    <section id="page" class="card">
-      <div class="page-head">
-        <span id="kind" class="badge">Page</span>
-        <div class="page-text">
-          <p id="page-title" class="title">Open a web page, PDF or YouTube video</p>
-          <p id="page-host" class="muted small"></p>
+      <!-- the page you're on, hanging from its cord -->
+      <section id="page" class="hang" data-state="none" aria-label="The page you’re on">
+        <canvas id="cord" width="220" height="96" aria-hidden="true"></canvas>
+        <div class="tag">
+          <span class="eyelet" aria-hidden="true"></span>
+          <div class="tag-head">
+            <span class="mini" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="tag-text">
+              <p class="tag-where"><span id="kind" class="kind">Page</span><span id="page-host"></span></p>
+              <p id="page-title" class="title"><span>Open a web page, PDF or YouTube video</span></p>
+            </div>
+          </div>
+          <div class="tag-row">
+            <p id="page-status" class="tag-status" aria-live="polite"></p>
+            <div class="tag-acts">
+            <button id="add" class="btn accent" disabled><svg class="i"><use href="#i-plus" /></svg><span id="add-text">Add this page</span></button>
+            <button id="check" type="button" class="btn quiet" disabled title="Check what this page (or the text you selected) says against your documents"><svg class="i"><use href="#i-scales" /></svg>Fact-check</button>
+            <a id="open-web" class="btn quiet" target="_blank" rel="noopener" hidden>Open<svg class="i"><use href="#i-out" /></svg></a>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="row">
-        <button id="add" disabled>Add this page</button>
-        <button id="check" type="button" disabled title="Check what this page (or the text you selected) says against your documents">Check against my documents</button>
-        <a id="open-web" class="link-btn" target="_blank" rel="noopener" hidden>Open in DocuMind ↗</a>
-      </div>
-      <p id="page-status" class="muted small" aria-live="polite"></p>
-      <div id="check-result" class="check-result" hidden></div>
-    </section>
+      </section>
 
-    <div class="doc-pick row">
-      <label for="doc" class="small muted">Ask about</label>
-      <select id="doc"><option value="">Choose a document…</option></select>
+      <main id="chat-scroll">
+        <section id="check-result" class="check-result" hidden aria-live="polite"></section>
+        <div id="starters" class="starters"></div>
+        <div id="chat" aria-live="polite"></div>
+      </main>
+
+      <footer>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <form id="composer">
+          <textarea id="question" rows="1" placeholder="Ask about this page" aria-label="Question"></textarea>
+          <div class="composer-row">
+            <span class="doc-pick">
+              <select id="doc" aria-label="Ask about"><option value="">Choose a document</option></select>
+            </span>
+            <button type="button" id="mic" class="icon-btn" aria-label="Ask by voice" title="Ask by voice"><svg class="i"><use href="#i-mic" /></svg></button>
+            <button type="submit" id="send" class="send" aria-label="Ask" title="Ask" disabled><svg class="i"><use href="#i-up" /></svg></button>
+          </div>
+        </form>
+      </footer>
     </div>
 
-    <main id="chat" aria-live="polite">
-      <p class="muted small empty">Add the page, then ask anything about it. Every answer cites the text it came from; click a citation to see it on the page.</p>
-    </main>
-
-    <form id="composer">
-      <textarea id="question" rows="2" placeholder="Ask about this page…" aria-label="Question"></textarea>
-      <div class="composer-actions">
-        <button type="button" id="mic" class="icon-btn" aria-label="Ask by voice" title="Ask by voice">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>
-        </button>
-        <button type="submit" id="send" disabled>Ask</button>
+    <section id="settings" hidden aria-label="Settings">
+      <div class="settings-head">
+        <h1>Make it <em>yours</em></h1>
+        <button id="settings-close" class="icon-btn" aria-label="Close settings" title="Close"><svg class="i"><use href="#i-x" /></svg></button>
       </div>
-    </form>
-    <p id="status" class="status small" role="status" aria-live="polite"></p>
+
+      <div class="group">
+        <h2>Your library</h2>
+        <div id="link" class="link" data-on="false" aria-hidden="true">
+          <span class="link-end"><svg class="i"><use href="#i-globe" /></svg></span>
+          <svg class="link-cord" viewBox="0 0 120 44" preserveAspectRatio="none"><path class="on" d="M0 12 C 40 46, 80 46, 120 12" /><path class="off" d="M0 12 C 26 14, 34 22, 34 40" /><path class="off" d="M120 12 C 94 14, 86 22, 86 40" /></svg>
+          <span class="link-end"><svg class="logo" viewBox="0 0 28 28"><rect x="0.5" y="0.5" width="27" height="27" rx="7.5" class="logo-tile" /><rect x="7" y="7.5" width="11" height="2" rx="1" class="logo-line" opacity="0.55" /><rect x="6" y="12.6" width="16" height="4.2" rx="1.4" class="logo-mark" /><rect x="7" y="13.6" width="13" height="2" rx="1" class="logo-line" /><rect x="7" y="19.5" width="8" height="2" rx="1" class="logo-line" opacity="0.55" /></svg></span>
+        </div>
+        <p id="link-says" class="say"></p>
+        <form id="pair-form" class="pair">
+          <input id="pair-code" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false" maxlength="12" aria-label="Pairing code" />
+          <button type="submit" class="btn ink">Plug in</button>
+        </form>
+        <button id="unpair" class="text-btn" hidden>Use a separate library for this browser instead</button>
+        <p id="pair-status" class="say" role="status"></p>
+      </div>
+
+      <div class="group">
+        <h2>On the sites you use</h2>
+        <p class="say">A little DocuMind tile on the sites you pick, with quick actions. Drag it anywhere; press it and this panel opens.</p>
+        <div id="bubble-sites" class="sites"></div>
+        <p id="bubble-status" class="say" aria-live="polite"></p>
+      </div>
+
+      <div id="server-row" class="group" hidden>
+        <h2>Server</h2>
+        <span class="doc-pick wide"><select id="server" aria-label="Server"></select></span>
+      </div>
+
+      <p class="foot"><span><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>D</kbd> opens DocuMind anywhere</span><span id="version"></span></p>
+    </section>
 
     <script type="module" src="panel.js"></script>
   </body>

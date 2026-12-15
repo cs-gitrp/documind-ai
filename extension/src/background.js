@@ -13,13 +13,13 @@ chrome.runtime.onInstalled.addListener(async () => {
   if (!clientId) await chrome.storage.local.set({ clientId: crypto.randomUUID(), paired: false })
 })
 
-// The bubble (page/bubble.js) asks to open the panel for its tab. Opening must happen straight away, while the
-// browser still counts the click; the panel then adds the page (it reads openedFrom).
+// The tile (page/bubble.js) asks to open the panel for its tab. Opening must happen straight away, while the browser
+// still counts the click; the panel then adds the page and does what was asked (it reads openedFrom).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== 'documind:open-panel' || !sender.tab?.id) return
   const tabId = sender.tab.id
   const done = (ok) => {
-    if (ok) chrome.storage.session?.set({ openedFrom: { tabId, url: msg.url, at: Date.now() } }).catch(() => {})
+    if (ok) chrome.storage.session?.set({ openedFrom: { tabId, url: msg.url, then: typeof msg.then === 'string' ? msg.then : null, at: Date.now() } }).catch(() => {})
     reply({ ok })
   }
   try {
