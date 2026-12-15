@@ -620,7 +620,9 @@ function link(turn) {
   for (const [type, on] of [['pointerover', true], ['pointerout', false], ['focusin', true], ['focusout', false]]) turn.addEventListener(type, (e) => light(e, on))
 }
 
-async function sendQuestion(question) {
+/** `fresh`: a new conversation. The tile's quick actions are about the page, not the last answer: as a follow-up,
+ *  "Give me the main points." summed up the previous answer (12 Dec 2026). */
+async function sendQuestion(question, { fresh = false } = {}) {
   if (!state.doc || state.busy || !question.trim()) return
   const doc = state.doc
   const says = (msg) => state.doc?.id === doc.id && status(msg, true)      // not under another document's conversation
@@ -638,7 +640,7 @@ async function sendQuestion(question) {
   turn.style.minHeight = `${scroll.clientHeight - 30}px`
   turn.scrollIntoView({ block: 'start', behavior: 'smooth' })
   try {
-    const res = await ask({ question, docId: doc.library ? undefined : doc.id, sessionId: await sessionFor(doc.id), web: !isHome(doc.source_url) })
+    const res = await ask({ question, docId: doc.library ? undefined : doc.id, sessionId: fresh ? null : await sessionFor(doc.id), web: !isHome(doc.source_url) })
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
@@ -808,7 +810,7 @@ async function fromBubble() {
   if (!still(on)) return status('That page is in your library. Go back to it to ask about it.')
   if (question && $('page').dataset.state === 'added' && !state.busy) {
     selectDoc(docOfPage(state.tab.url)?.id)
-    return sendQuestion(question)
+    return sendQuestion(question, { fresh: true })
   }
   $('question').focus()
 }
