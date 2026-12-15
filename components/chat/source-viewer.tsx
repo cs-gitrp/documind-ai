@@ -13,6 +13,8 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 export interface SourceTarget {
   page: number
   chunkId?: number
+  /** The exact sentences the answer relies on (inside the passage): marked more strongly than the rest. */
+  quotes?: string[]
 }
 
 const ViewerContext = createContext<{ open: (t: SourceTarget) => void; docId?: string } | null>(null)
@@ -61,6 +63,11 @@ function SourceViewer({ doc, target, onClose }: { doc: DocumentItem; target: Sou
   const [page, setPage] = useState(target.page)
   const [passage, setPassage] = useState<{ text: string; page: number; span: [number, number] | null } | null>(null)
   const [quality, setQuality] = useState<MatchQuality | null>(null)
+  const [focused, setFocused] = useState(false)
+  const onQuality = useCallback((q: MatchQuality | null, f = false) => {
+    setQuality(q)
+    setFocused(f)
+  }, [])
   const [pages, setPages] = useState(doc.pages || 1)
   const [error, setError] = useState<string | null>(null)
   const isPdf = doc.fileType === 'pdf'
@@ -110,7 +117,7 @@ function SourceViewer({ doc, target, onClose }: { doc: DocumentItem; target: Sou
         {error ? (
           <p className="mx-auto mt-16 max-w-sm text-center text-sm text-muted-foreground">{error}</p>
         ) : isPdf ? (
-          <PdfPage doc={doc} page={page} passage={onPassagePage ? passage.text : null} onPages={setPages} onQuality={setQuality} onError={setError} />
+          <PdfPage doc={doc} page={page} passage={onPassagePage ? passage.text : null} quotes={onPassagePage ? target.quotes : undefined} onPages={setPages} onQuality={onQuality} onError={setError} />
         ) : (
           <TextPage doc={doc} page={page} passage={onPassagePage ? passage : null} onQuality={setQuality} onError={setError} />
         )}
@@ -118,8 +125,13 @@ function SourceViewer({ doc, target, onClose }: { doc: DocumentItem; target: Sou
 
       {passage && (
         <footer className="flex items-start gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-          <span className="mt-0.5 inline-block size-2.5 shrink-0 rounded-[2px] bg-[oklch(0.86_0.15_95)]" />
-          {onPassagePage && quality ? QUALITY_NOTE[quality] : <button onClick={() => setPage(passage.page)} className="underline underline-offset-2 hover:text-foreground">Back to the cited passage on page {passage.page}</button>}
+          <span className="mt-0.5 inline-block size-2.5 shrink-0 rounded-[2px] bg-[oklch(0.8_0.17_85)]" />
+          {onPassagePage && quality ? (
+            <span>
+              {focused ? <>The strong highlight is the exact text the answer relies on; the light tint is the rest of the cited passage. </> : null}
+              {QUALITY_NOTE[quality]}
+            </span>
+          ) : <button onClick={() => setPage(passage.page)} className="underline underline-offset-2 hover:text-foreground">Back to the cited passage on page {passage.page}</button>}
         </footer>
       )}
     </div>
@@ -131,6 +143,7 @@ function PdfPage({
   doc,
   page,
   passage,
+  quotes,
   onPages,
   onQuality,
   onError,
@@ -138,8 +151,9 @@ function PdfPage({
   doc: DocumentItem
   page: number
   passage: string | null
+  quotes?: string[]
   onPages: (n: number) => void
-  onQuality: (q: MatchQuality | null) => void
+  onQuality: (q: MatchQuality | null, focused?: boolean) => void
   onError: (e: string) => void
 }) {
   const wrap = useRef<HTMLDivElement>(null)
@@ -188,8 +202,18 @@ function PdfPage({
         if (passage) {
           const m = matchPassage(text.textContentItemsStr, passage)
           m.items.forEach((i) => text.textDivs[i]?.classList.add('dm-hl'))
-          onQuality(m.quality)
-          text.textDivs[m.items[0]]?.scrollIntoView({ block: 'center' })
+          // The sentences the answer relies on: looked for within the passage's own items, so the same
+          // phrase elsewhere on the page isn't marked.
+          const inPassage = m.items.length ? m.items : text.textContentItemsStr.map((_, i) => i)
+          const focus = new Set<number>()
+          for (const q of quotes ?? []) {
+            const f = matchPassage(inPassage.map((i) => text.textContentItemsStr[i]), q)
+            if (f.quality === 'exact' || f.quality === 'anchors') f.items.forEach((k) => focus.add(inPassage[k]))
+          }
+          focus.forEach((i) => text.textDivs[i]?.classList.add('dm-hl-focus'))
+          onQuality(m.quality, focus.size > 0)
+          const first = focus.size ? Math.min(...focus) : m.items[0]
+          text.textDivs[first]?.scrollIntoView({ block: 'center' })
         } else {
           onQuality(null)
         }
@@ -203,7 +227,7 @@ function PdfPage({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc.id, page, passage])
+  }, [doc.id, page, passage, quotes?.join('\u0000')])
 
   return (
     <div className="relative mx-auto w-fit">

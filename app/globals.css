@@ -450,16 +450,21 @@ input[type='range'].range::-moz-range-thumb {
   padding-left: 0.9em;
   color: var(--muted-foreground);
 }
+/* The wrapper scrolls and draws the frame; the table fills it, so cells wrap instead of leaving a blank strip. */
+.prose-answer .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 0.9em 0;
+}
 .prose-answer table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.86rem;
-  display: block;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  margin: 0;
 }
+.prose-answer td { min-width: 8rem; } /* many columns: scroll rather than squeeze words to a letter wide */
 .prose-answer th, .prose-answer td {
   padding: 0.5rem 0.75rem;
   text-align: left;
@@ -487,6 +492,7 @@ input[type='range'].range::-moz-range-thumb {
 /* ── S2 source viewer: the pdf.js text layer (minimal rules from pdfjs-dist/web/pdf_viewer.css) ── */
 .textLayer {
   position: absolute;
+  mix-blend-mode: multiply; /* highlights tint the page beneath, the printed text stays fully dark */
   inset: 0;
   overflow: clip;
   line-height: 1;
@@ -518,12 +524,18 @@ input[type='range'].range::-moz-range-thumb {
 .textLayer .markedContent { display: contents; }
 .textLayer ::selection { background: color-mix(in srgb, AccentColor, transparent 75%); }
 .textLayer .endOfContent { display: none; }
-/* The cited passage: the highlighter tone used for evidence everywhere else. */
+/* The cited passage: a light highlighter tint. The page is always white (the PDF's own paper), so these
+   colours don't follow the theme. */
 .textLayer .dm-hl {
-  background-color: oklch(0.86 0.15 95 / 55%);
+  background-color: oklch(0.93 0.09 95);
   border-radius: 2px;
   margin: -1px;
   padding: 1px;
+}
+/* The exact sentences the answer relies on: a strong marker with an underline, so it reads at a glance. */
+.textLayer .dm-hl-focus {
+  background-color: oklch(0.82 0.17 85);
+  box-shadow: inset 0 -2px 0 oklch(0.62 0.16 60);
 }
 
 /* ── Connectors: the orbit ───────────────────────────── */
