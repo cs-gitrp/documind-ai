@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarPlus, CircleAlert, ListChecks, Loader2, RotateCcw, ScanText, X } from 'lucide-react'
+import { ArrowUpRight, CalendarPlus, CircleAlert, ListChecks, Loader2, RotateCcw, ScanText, Send, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { downloadActionsCalendar } from '@/lib/api'
@@ -10,6 +10,8 @@ import type { ActionItem, ActionsData } from '@/lib/types'
 import { useOpenSource } from '@/components/chat/source-viewer'
 import { UnreadNote } from '@/components/shared/unread-note'
 import { plural } from '@/lib/format'
+import { APP_NAME, SendTaskDialog, sentFor, useWorkApps } from '@/components/connectors/send-task'
+import { AppIcon } from '@/components/connectors/app-icon'
 
 const KIND = { obligation: 'Obligation', deadline: 'Deadline', todo: 'To-do' } as const
 
@@ -38,8 +40,12 @@ function useDone(docId: string) {
   return { done, toggle }
 }
 
-function Row({ it, done, onToggle }: { it: ActionItem; done: boolean; onToggle: () => void }) {
+function Row({ it, done, onToggle, docId, filename }: { it: ActionItem; done: boolean; onToggle: () => void; docId: string; filename: string }) {
   const viewer = useOpenSource()
+  const apps = useWorkApps()
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState<ReturnType<typeof sentFor>[string] | undefined>(undefined)
+  useEffect(() => setSent(sentFor(docId)[it.id]), [docId, it.id])
   return (
     <li className="flex gap-3 rounded-lg border border-border bg-card p-3">
       <input
@@ -72,8 +78,31 @@ function Row({ it, done, onToggle }: { it: ActionItem; done: boolean; onToggle: 
               <span key={c.chunk_id}>Page {c.page}</span>
             ),
           )}
+          {sent ? (
+            <a
+              href={sent.url ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto inline-flex items-center gap-1 rounded-md bg-success/10 px-1.5 py-0.5 font-medium text-success hover:underline"
+              title={`Sent to ${APP_NAME[sent.app]}`}
+            >
+              <AppIcon id={sent.app} size="sm" className="size-4 rounded border-0 bg-transparent shadow-none [&_svg]:size-3" />
+              {sent.key ?? 'Sent'} <ArrowUpRight className="size-3" />
+            </a>
+          ) : apps.length > 0 ? (
+            <button
+              onClick={() => setSending(true)}
+              className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium hover:bg-muted hover:text-foreground"
+              title={`Send to ${apps.map((a) => APP_NAME[a]).join(' or ')}`}
+            >
+              <Send className="size-3.5" /> Send
+            </button>
+          ) : null}
         </div>
       </div>
+      {apps.length > 0 && (
+        <SendTaskDialog item={it} docId={docId} filename={filename} apps={apps} open={sending} onOpenChange={setSending} onSent={() => setSent(sentFor(docId)[it.id])} />
+      )}
     </li>
   )
 }
@@ -151,7 +180,7 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
                   {g.note && <p className="mb-2 text-xs text-muted-foreground">{g.note}</p>}
                   <ul className="space-y-2">
                     {g.items.map((it) => (
-                      <Row key={it.id} it={it} done={done.has(it.id)} onToggle={() => toggle(it.id)} />
+                      <Row key={it.id} it={it} done={done.has(it.id)} onToggle={() => toggle(it.id)} docId={docId} filename={filename} />
                     ))}
                   </ul>
                 </section>

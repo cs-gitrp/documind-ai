@@ -450,16 +450,21 @@ input[type='range'].range::-moz-range-thumb {
   padding-left: 0.9em;
   color: var(--muted-foreground);
 }
+/* The wrapper scrolls and draws the frame; the table fills it, so cells wrap instead of leaving a blank strip. */
+.prose-answer .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 0.9em 0;
+}
 .prose-answer table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.86rem;
-  display: block;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  margin: 0;
 }
+.prose-answer td { min-width: 8rem; } /* many columns: scroll rather than squeeze words to a letter wide */
 .prose-answer th, .prose-answer td {
   padding: 0.5rem 0.75rem;
   text-align: left;
@@ -487,6 +492,7 @@ input[type='range'].range::-moz-range-thumb {
 /* ── S2 source viewer: the pdf.js text layer (minimal rules from pdfjs-dist/web/pdf_viewer.css) ── */
 .textLayer {
   position: absolute;
+  mix-blend-mode: multiply; /* highlights tint the page beneath, the printed text stays fully dark */
   inset: 0;
   overflow: clip;
   line-height: 1;
@@ -518,10 +524,78 @@ input[type='range'].range::-moz-range-thumb {
 .textLayer .markedContent { display: contents; }
 .textLayer ::selection { background: color-mix(in srgb, AccentColor, transparent 75%); }
 .textLayer .endOfContent { display: none; }
-/* The cited passage: the highlighter tone used for evidence everywhere else. */
+/* The cited passage: a light highlighter tint. The page is always white (the PDF's own paper), so these
+   colours don't follow the theme. */
 .textLayer .dm-hl {
-  background-color: oklch(0.86 0.15 95 / 55%);
+  background-color: oklch(0.93 0.09 95);
   border-radius: 2px;
   margin: -1px;
   padding: 1px;
+}
+/* The exact sentences the answer relies on: a strong marker with an underline, so it reads at a glance. */
+.textLayer .dm-hl-focus {
+  background-color: oklch(0.82 0.17 85);
+  box-shadow: inset 0 -2px 0 oklch(0.62 0.16 60);
+}
+
+/* ── Connectors: the orbit ───────────────────────────── */
+.orbit-space {
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 0) 0 0 / 22px 22px,
+    radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--brand) 8%, var(--card)), var(--surface) 72%);
+}
+/* data flows from the app to DocuMind (the line starts at the centre) */
+.orbit-flow { animation: orbit-flow 1.1s linear infinite; }
+@keyframes orbit-flow { to { stroke-dashoffset: 20; } }
+.orbit-core::before,
+.orbit-core::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--brand) 45%, transparent);
+  animation: orbit-pulse 3.6s var(--ease-out-expo) infinite;
+}
+.orbit-core::after { animation-delay: 1.8s; }
+@keyframes orbit-pulse {
+  0% { transform: scale(0.85); opacity: 0.9; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-flow, .orbit-core::before, .orbit-core::after { animation: none; }
+}
+
+/* ── New chat: the stage and the floating apps ────────── */
+/* the dots themselves are drawn by DotField (a canvas that ripples around the cursor); this is the warm glow */
+.nc-stage {
+  background: radial-gradient(60% 55% at 50% 45%, color-mix(in oklab, var(--brand) 7%, transparent), transparent 70%);
+}
+.nc-field { mask-image: radial-gradient(90% 85% at 50% 50%, #000 60%, transparent 100%); }
+/* Dark theme on the new chat: lift every surface a step above the dotted background so nothing blends into it */
+.dark .nc-home {
+  --card: oklch(0.225 0.005 70);
+  --border: oklch(0.32 0.006 70);
+  --input: oklch(0.34 0.006 70);
+}
+.dark .nc-home :is(.bg-card) {
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.05), 0 1px 2px oklch(0 0 0 / 0.45), 0 8px 24px -12px oklch(0 0 0 / 0.6);
+}
+/* centring comes from the translate property (Tailwind); the drift uses transform, so the two never clash */
+.nc-float { animation: nc-float 7s ease-in-out infinite; will-change: transform; }
+.nc-float:nth-child(2n) { animation-duration: 8.5s; }
+.nc-float:nth-child(3n) { animation-duration: 6.2s; }
+.nc-float:hover, .nc-float:focus-visible { animation-play-state: paused; }
+@keyframes nc-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(5px, -9px, 0) rotate(2deg); }
+  50% { transform: translate3d(0, -14px, 0) rotate(0deg); }
+  75% { transform: translate3d(-5px, -7px, 0) rotate(-2deg); }
+}
+.nc-mark { animation: nc-glow 5s ease-in-out infinite; }
+@keyframes nc-glow {
+  0%, 100% { box-shadow: var(--shadow-md); }
+  50% { box-shadow: var(--shadow-md), 0 0 0 6px color-mix(in oklab, var(--brand) 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc-float, .nc-mark { animation: none; }
 }

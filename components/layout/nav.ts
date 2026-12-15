@@ -1,4 +1,4 @@
-import { Boxes, Gauge, Home, Library, MessagesSquare, History, SlidersHorizontal } from 'lucide-react'
+import { Blocks, Boxes, Gauge, Home, Library, MessagesSquare, History, SlidersHorizontal } from 'lucide-react'
 
 /** feature: shown only when the backend reports that feature on (an older backend hides the page). */
 export const NAV_ITEMS: { name: string; href: string; icon: typeof Home; description: string; feature?: string }[] = [
@@ -6,6 +6,7 @@ export const NAV_ITEMS: { name: string; href: string; icon: typeof Home; descrip
   { name: 'Library', href: '/documents', icon: Library, description: 'Upload and manage documents' },
   { name: 'Ask', href: '/chat', icon: MessagesSquare, description: 'Chat with a document' },
   { name: 'History', href: '/history', icon: History, description: 'Past conversations' },
+  { name: 'Connectors', href: '/connectors', icon: Blocks, description: 'Connect Notion and other apps', feature: 'connectors' },
   { name: 'Benchmarks', href: '/benchmarks', icon: Gauge, description: 'Retrieval quality study' },
   { name: 'Models', href: '/models', icon: Boxes, description: 'The models DocuMind trained, with their numbers', feature: 'models_page' },
   { name: 'Settings', href: '/settings', icon: SlidersHorizontal, description: 'Retrieval and appearance' },

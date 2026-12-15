@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { ChartLine, Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, Table2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
-import { isDriveUrl } from '@/lib/format'
+import { isDriveUrl, isNotionUrl } from '@/lib/format'
 
 /** m:ss (or h:mm:ss) for a moment in a video. */
 export function clock(seconds: number): string {
@@ -26,7 +26,7 @@ export function textFragmentUrl(url: string, passage: string): string {
   if (words.length < 3) return url
   return `${url.split('#')[0]}#:~:text=${encodeURIComponent(words.join(' '))}`
 }
-import type { Source } from '@/lib/types'
+import type { CheckedClaim, Source } from '@/lib/types'
 import { ScoreMeter } from '@/components/shared/brand'
 import { useOpenSource } from './source-viewer'
 import { useGlossaryText } from './glossary'
@@ -154,16 +154,43 @@ export function citedNumbers(answer: string): Set<number> {
   return new Set(Array.from(answer.matchAll(re), (m) => Number(m[1] ?? m[2] ?? m[3])))
 }
 
+const WORD = /[\p{L}\p{N}]{3,}/gu
+
+/**
+ * The sentences inside passage `n` that the answer relies on, for the source viewer's strong highlight: the
+ * self-check's verified quotes when there are any, else the passage sentence sharing the most words with the
+ * answer's sentences that cite [n].
+ */
+export function focusQuotes(n: number, passage: string, answer: string, claims?: CheckedClaim[] | null): string[] {
+  const verified = (claims ?? []).filter((c) => c.cited?.includes(n) && c.evidence_verified && c.evidence).map((c) => c.evidence!)
+  if (verified.length) return verified
+  const citing = answer.split(/(?<=[.!?])\s+/).filter((s) => new RegExp(`\\[${n}\\]`).test(s))
+  if (!citing.length) return []
+  const said = new Set(citing.join(' ').toLowerCase().match(WORD) ?? [])
+  const sentences = passage.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 25)
+  let best = ''
+  let score = 0
+  for (const s of sentences) {
+    const words = s.toLowerCase().match(WORD) ?? []
+    const hits = words.filter((w) => said.has(w)).length / Math.max(words.length, 1)
+    if (hits > score) [best, score] = [s, hits]
+  }
+  return score >= 0.3 ? [best] : []
+}
+
 export function EvidenceList({
   sources,
   question,
   answer = '',
+  claims,
   focus,
 }: {
   sources: Source[]
   question: string
   /** The answer these passages belong to: used to tell cited passages from the rest. */
   answer?: string
+  /** The answer's checked claims: their verified quotes are marked strongly in the source viewer. */
+  claims?: CheckedClaim[] | null
   /** 1-based passage to scroll to and flash. */
   focus?: { n: number; nonce: number } | null
 }) {
@@ -233,14 +260,14 @@ export function EvidenceList({
             const at = doc?.media?.timestamps[s.page - 1]
             return url ? (
               <a
-                href={at !== undefined ? videoAt(url, at) : isDriveUrl(url) ? url : textFragmentUrl(url, s.text)}
+                href={at !== undefined ? videoAt(url, at) : isDriveUrl(url) || isNotionUrl(url) ? url : textFragmentUrl(url, s.text)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 referrerPolicy="no-referrer"
                 className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
-                title={isDriveUrl(url) ? 'Open the file in Google Drive' : `Open the original page: ${url}`}
+                title={isDriveUrl(url) ? 'Open the file in Google Drive' : isNotionUrl(url) ? 'Open the page in Notion' : `Open the original page: ${url}`}
               >
-                {isDriveUrl(url) ? 'in Drive' : 'original'} <ExternalLink className="size-3" />
+                {isDriveUrl(url) ? 'in Drive' : isNotionUrl(url) ? 'in Notion' : 'original'} <ExternalLink className="size-3" />
               </a>
             ) : null
           })()}
@@ -270,7 +297,7 @@ export function EvidenceList({
           )}
           {viewer && (!s.docId || s.docId === viewer.docId) && (
             <button
-              onClick={() => viewer.open({ page: s.page, chunkId: s.chunkId })}
+              onClick={() => viewer.open({ page: s.page, chunkId: s.chunkId, quotes: focusQuotes(i + 1, s.text, answer, claims) })}
               className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={`View passage ${i + 1} on page ${s.page}`}
               title="See it highlighted on the original page"
@@ -381,6 +408,7 @@ export function EvidencePanel({
   sources,
   question,
   answer,
+  claims,
   focus,
   onClose,
   className,
@@ -391,6 +419,7 @@ export function EvidencePanel({
   sources: Source[]
   question: string
   answer?: string
+  claims?: CheckedClaim[] | null
   focus?: { n: number; nonce: number } | null
   onClose?: () => void
   className?: string
@@ -434,7 +463,7 @@ export function EvidencePanel({
               </p>
             )}
             {onPick && <SourceMap sources={sources.filter((s) => !s.docId || s.docId === docId)} totalChunks={totalChunks} onPick={onPick} />}
-            <EvidenceList sources={sources} question={question} answer={answer} focus={focus} />
+            <EvidenceList sources={sources} question={question} answer={answer} claims={claims} focus={focus} />
           </>
         )}
       </div>

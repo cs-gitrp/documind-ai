@@ -226,6 +226,8 @@ export interface SessionItem {
   title: string
   documentId: string
   documentName: string
+  /** chats across documents: their chosen documents, or 'all' for the whole library */
+  sources?: 'all' | string[]
   messageCount: number
   createdAt: Date
   updatedAt: Date
@@ -395,6 +397,8 @@ export interface WebSource {
 /** C4: the web lookup after an answer the document couldn't (fully) give. */
 export interface WebLookup {
   status: 'searching' | 'answered' | 'nothing_found' | 'unavailable'
+  /** connectors: 'notion' when the part came from the person's Notion instead of the web */
+  origin?: 'notion' | 'apps'
   sources?: WebSource[]
   providers?: string[]
   query?: string

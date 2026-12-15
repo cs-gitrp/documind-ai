@@ -200,7 +200,10 @@ export function getDownloadUrl(doc: Pick<DocumentItem, 'id' | 'downloadToken'>, 
 
 export function sendMessage(opts: {
   query: string
+  /** one document; empty for a chat across documents (the new chat screen) */
   documentId: string
+  /** that chat's chosen documents; leave out to ask the whole library */
+  documentIds?: string[]
   sessionId?: string | null
   mode: ChatMode
   signal?: AbortSignal
@@ -212,19 +215,22 @@ export function sendMessage(opts: {
   level?: string
   /** C4: false turns the web lookup off for this question (the server's default is on) */
   web?: boolean
+  /** connectors: false keeps this question out of the person's Notion (the composer's Notion switch) */
+  notion?: boolean
 }) {
   return apiFetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       query: opts.query,
-      document_id: opts.documentId,
+      ...(opts.documentId ? { document_id: opts.documentId } : opts.documentIds?.length ? { document_ids: opts.documentIds } : {}),
       session_id: opts.sessionId || null,
       mode: opts.mode,
       ...(opts.voice && { voice: true }),
       ...(opts.language && { language: opts.language }),
       ...(opts.level && opts.level !== 'standard' && { level: opts.level }),
       ...(opts.web === false && { web: false }),
+      ...(opts.notion === false && { notion: false }),
     }),
     signal: opts.signal,
   })
@@ -259,8 +265,13 @@ export async function getChatSessions(docNames: Record<string, string> = {}): Pr
   return (Array.isArray(data) ? data : []).map((s) => ({
     id: s.id,
     title: s.title || 'Untitled conversation',
-    documentId: s.document_id,
-    documentName: docNames[s.document_id] || 'Removed document',
+    documentId: s.document_id || '',
+    documentName: s.document_id
+      ? docNames[s.document_id] || 'Removed document'
+      : Array.isArray(s.sources)
+        ? `${s.sources.length} document${s.sources.length === 1 ? '' : 's'}`
+        : 'Your library',
+    sources: s.document_id ? undefined : s.sources === 'all' || !s.sources ? 'all' : s.sources,
     messageCount: s.message_count || 0,
     createdAt: parseDate(s.created_at),
     updatedAt: parseDate(s.updated_at || s.created_at),
@@ -528,4 +539,188 @@ export function revokeDeviceLink(id: string) {
 
 export function deleteAccount() {
   return request<{ deleted: { documents: number; sessions: number; links: number } }>('/api/account', { method: 'DELETE' })
+}
+
+// ── Connectors ─────────────────────────────────────────
+
+export type ConnectorTool = {
+  id: string
+  label: string
+  kind: 'read' | 'import' | 'act'
+  default: 'on' | 'ask' | 'off'
+  detail: string
+  modes: ('on' | 'ask' | 'off')[]
+}
+
+export type ConnectorInfo = {
+  id: string
+  name: string
+  category: 'notes' | 'files' | 'work' | 'code' | 'web' | 'ai'
+  status: 'connect' | 'builtin' | 'planned'
+  summary: string
+  how: string
+  sees: string
+  tools: ConnectorTool[]
+  open_in: string | null
+  phase: string | null
+  /** its tools are listed from the app once connected (Linear, Jira and Confluence) */
+  discover?: boolean
+  connected: boolean
+  expired?: boolean
+  label?: string | null
+  connected_at?: string | null
+  last_used_at?: string | null
+  rules?: Record<string, 'on' | 'ask' | 'off'>
+}
+
+export type ConnectorActivity = { tool: string; actor: 'you' | 'assistant'; status: 'ok' | 'failed' | 'refused'; summary: string; at: string }
+export type NotionHit = { id: string; title: string; url: string | null; edited: string | null }
+
+export async function getConnectors(): Promise<{ available: boolean; connectors: ConnectorInfo[] } | null> {
+  try {
+    return await request<{ available: boolean; connectors: ConnectorInfo[] }>('/api/connectors')
+  } catch {
+    return null
+  }
+}
+
+export function startConnect(id: string) {
+  return request<{ url: string }>(`/api/connectors/${id}/connect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ return_to: `${window.location.origin}/connectors` }),
+  })
+}
+
+export function disconnectConnector(id: string) {
+  return request<{ success: boolean }>(`/api/connectors/${id}`, { method: 'DELETE' })
+}
+
+export function setConnectorRule(id: string, tool: string, mode: string) {
+  return request<{ rules: Record<string, 'on' | 'ask' | 'off'> }>(`/api/connectors/${id}/rules`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tool, mode }),
+  })
+}
+
+export type ConnectorToolState = ConnectorTool & { mode: 'on' | 'ask' | 'off' }
+
+/** What DocuMind can do in a connected app, each tool with this owner's rule. */
+export function getConnectorTools(id: string) {
+  return request<{ tools: ConnectorToolState[] }>(`/api/connectors/${id}/tools`)
+}
+
+export function getConnectorActivity(id: string) {
+  return request<{ activity: ConnectorActivity[] }>(`/api/connectors/${id}/activity`)
+}
+
+/** The pages DocuMind can see in this person's Notion (no search words needed). */
+export function getNotionPages() {
+  return request<{ pages: NotionHit[] }>('/api/connectors/notion/pages')
+}
+
+export function searchNotion(query: string) {
+  return request<{ results: NotionHit[] }>('/api/connectors/notion/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  })
+}
+
+export function importNotionPage(page: string) {
+  return request<{ id: string; filename: string; status: string; source_url: string | null }>('/api/connectors/notion/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page }),
+  })
+}
+
+/** An act: call it only from the person's Approve on the preview. */
+export function createNotionPage(title: string, content: string) {
+  return request<{ url: string | null; title: string }>('/api/connectors/notion/pages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, content }),
+  })
+}
+
+// ── Action items into work apps (Linear, Jira) ─────────
+
+export type TaskTarget = { id: string; name: string; key?: string; url?: string }
+
+export function getLinearTeams() {
+  return request<{ teams: TaskTarget[] }>('/api/connectors/linear/teams')
+}
+
+/* DocuMind's own sign-in for assistants (Claude.ai, ChatGPT…) that connect to its MCP server: the consent page. */
+export type McpConsent = { client_id: string; redirect_uri: string; code_challenge: string; code_challenge_method: string; state?: string | null }
+
+export function getMcpApp(clientId: string, redirectUri: string) {
+  return request<{ name: string; callback_host: string; known: boolean }>(
+    `/api/mcp-oauth/app?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
+  )
+}
+
+/** The person's Allow: returns where to send the browser (the assistant's callback with a single-use code). */
+export function approveMcp(body: McpConsent) {
+  return request<{ redirect: string }>('/api/mcp-oauth/approve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function denyMcp(body: McpConsent) {
+  return request<{ redirect: string }>('/api/mcp-oauth/deny', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function getMcpConnections() {
+  return request<{ connections: { id: string; name: string; connected_at: string; last_used_at: string | null }[] }>('/api/mcp-oauth/connections')
+}
+
+export function revokeMcpConnection(id: string) {
+  return request<{ success: boolean }>(`/api/mcp-oauth/connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+/** "Update from Notion": fetch an imported page again; it's re-indexed only when it changed. */
+export function refreshNotionDocument(docId: string) {
+  return request<{ status: 'unchanged' | 'updating'; id: string }>(`/api/connectors/notion/refresh/${encodeURIComponent(docId)}`, { method: 'POST' })
+}
+
+export function getGithubRepos() {
+  return request<{ repos: { id: string; name: string; private: boolean }[] }>('/api/connectors/github/repos')
+}
+
+export function getJiraSites() {
+  return request<{ sites: TaskTarget[] }>('/api/connectors/atlassian/sites')
+}
+
+export function getJiraProjects(site: string) {
+  return request<{ projects: { key: string; name: string }[] }>(`/api/connectors/atlassian/projects?site=${encodeURIComponent(site)}`)
+}
+
+/** An act: call it only from the person's Approve on the preview. Without `start` the event is all day. */
+export function createCalendarEvent(body: { title: string; description: string; date: string; start?: string | null; minutes?: number; timezone?: string }) {
+  return request<{ id: string | null; url: string | null; title: string }>('/api/connectors/calendar/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+/** An act: call it only from the person's Approve on the preview. */
+export function createTask(
+  app: 'linear' | 'atlassian' | 'github',
+  body: { title: string; description: string; due?: string | null; team?: string; site?: string; project?: string; repo?: string },
+) {
+  return request<{ url: string | null; key: string | null }>(`/api/connectors/${app}/tasks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }

@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Source, WebSource } from '@/lib/types'
 import { matchLevel } from './evidence-panel'
+import { letterFor } from '@/lib/web-lookup'
 
 /**
  * Turn inline citations into links the renderer can style:
@@ -47,17 +48,18 @@ export function WebCitationChip({ n, source }: { n: number; source?: WebSource }
         rel="noopener noreferrer nofollow"
         referrerPolicy="no-referrer"
         className="mx-[1px] inline-flex h-[17px] min-w-[17px] -translate-y-[1px] items-center justify-center rounded-[4px] border border-border bg-surface-2 px-[3px] font-mono text-[10.5px] font-semibold text-foreground no-underline transition-[background-color,color,transform] duration-150 hover:-translate-y-[2px] hover:bg-ink hover:text-ink-foreground"
-        aria-label={`Web source ${n}${source ? `: ${source.site}` : ''} (opens in a new tab)`}
+        aria-label={`${source?.site || 'Web'} source ${n}${source ? `: ${source.title || source.site}` : ''} (opens in a new tab)`}
       >
-        W{n}
+        {letterFor(source?.provider)}
+        {n}
       </a>
       {source && (
         <span
           role="tooltip"
-          className="pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,visibility] duration-150 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
+          className="pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
         >
           <span className="label-mono mb-1.5 block !text-foreground">
-            [W{n}] · {source.site}
+            [{letterFor(source.provider)}{n}] · {source.site}
           </span>
           <span className="mb-1 block font-medium">{source.title}</span>
           <span className="line-clamp-4 border-l-2 border-border pl-2 text-muted-foreground">{source.text}</span>
@@ -81,7 +83,7 @@ export function CitationChip({ n, source, onClick }: { n: number; source?: Sourc
       {source && (
         <span
           role="tooltip"
-          className="pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,visibility] duration-150 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
+          className="pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
         >
           <span className="mb-1.5 flex items-center justify-between">
             <span className="label-mono !text-foreground">
@@ -97,6 +99,33 @@ export function CitationChip({ n, source, onClick }: { n: number; source?: Sourc
       )}
     </span>
   )
+}
+
+/**
+ * Models sometimes write a two-column table header, then put each row's whole text in the first cell (seen 8 Dec:
+ * "Feature | How the system treats it" with every second cell empty). Drop any column that is empty in every
+ * row, header included, so the answer doesn't show a blank column.
+ */
+export function dropEmptyColumns(md: string): string {
+  const lines = md.split('\n')
+  const cells = (l: string) => l.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/)
+  const isDelim = (l: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l)
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (!lines[i].includes('|') || !isDelim(lines[i + 1])) continue
+    let end = i + 2
+    while (end < lines.length && lines[end].trim().startsWith('|')) end++
+    const head = cells(lines[i])
+    const rows = lines.slice(i + 2, end).map(cells)
+    const empty = head.map((_, c) => rows.length > 0 && rows.every((r) => !(r[c] ?? '').trim()))
+    if (empty.some(Boolean) && !empty.every(Boolean)) {
+      const keep = (r: string[]) => `| ${r.filter((_, c) => !empty[c]).map((x) => x.trim()).join(' | ')} |`
+      lines[i] = keep(head)
+      lines[i + 1] = keep(cells(lines[i + 1]))
+      rows.forEach((r, k) => (lines[i + 2 + k] = keep(head.map((_, c) => r[c] ?? ''))))
+    }
+    i = end - 1
+  }
+  return lines.join('\n')
 }
 
 export const Markdown = memo(function Markdown({
@@ -129,6 +158,12 @@ export const Markdown = memo(function Markdown({
               image not loaded{alt ? `: ${alt}` : ''}
             </span>
           ),
+          // The wrapper scrolls (a table with too many columns); the table itself stays full width so text wraps.
+          table: ({ children }) => (
+            <div className="table-wrap">
+              <table>{children}</table>
+            </div>
+          ),
           a: ({ href, children }) => {
             const w = /^#web-(\d+)$/.exec(href || '')
             if (w) return <WebCitationChip n={Number(w[1])} source={webSources[Number(w[1]) - 1]} />
@@ -146,7 +181,7 @@ export const Markdown = memo(function Markdown({
           },
         }}
       >
-        {linkCitations(content, citeCount ?? sources.length, webSources.length)}
+        {linkCitations(dropEmptyColumns(content), citeCount ?? sources.length, webSources.length)}
       </ReactMarkdown>
     </div>
   )

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, Mic, ShieldAlert, Square, ThumbsDown, ThumbsUp, Volume2, X , Zap } from 'lucide-react'
+import { BookmarkPlus, AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, Mic, ShieldAlert, Square, ThumbsDown, ThumbsUp, Volume2, X , Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
@@ -14,6 +14,8 @@ import { AgentTrace, SelfCheck } from './agent-trace'
 import { RouteChip } from './route-chip'
 import { CoverageChips } from './coverage-chips'
 import { WebPart, splitWeb } from './web-part'
+import { SAVE_NAME, SaveAnswerDialog, useSaveTargets } from '@/components/connectors/save-to-notion'
+import { APPS } from '@/components/connectors/app-icon'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
@@ -201,6 +203,10 @@ export function AssistantMessage({
   isLast: boolean
 }) {
   const [copied, setCopied] = useState(false)
+  const saveTargets = useSaveTargets()
+  const [saving, setSaving] = useState(false)
+  const saveNames = saveTargets.map((a) => SAVE_NAME[a])
+  const saveLabel = `Save to ${saveNames.length > 1 ? `${saveNames.slice(0, -1).join(', ')} or ${saveNames.at(-1)}` : saveNames[0]}`
   const [asking, setAsking] = useState(false)
   const [reading, setReading] = useState(false)
   const readerRef = useRef<Speaker | null>(null)
@@ -247,6 +253,7 @@ export function AssistantMessage({
 
   return (
     <article className="group animate-in fade-in-0 duration-300">
+      {saveTargets.length > 0 && <SaveAnswerDialog message={message} targets={saveTargets} open={saving} onOpenChange={setSaving} />}
       {message.route && <RouteChip route={message.route} onReask={message.status === 'streaming' ? undefined : onReask} />}
       {message.steps && message.steps.length > 0 && <AgentTrace steps={message.steps} live={streaming && !message.content} />}
 
@@ -396,6 +403,16 @@ export function AssistantMessage({
                   title={reading ? 'Stop' : 'Read aloud'}
                 >
                   <Volume2 className="size-3.5" />
+                </button>
+              )}
+              {saveTargets.length > 0 && !streaming && (
+                <button
+                  onClick={() => setSaving(true)}
+                  className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground"
+                  aria-label={saveLabel}
+                  title={saveLabel}
+                >
+                  {saveTargets.length === 1 ? APPS[saveTargets[0]].mark('size-4') : <BookmarkPlus className="size-3.5" />}
                 </button>
               )}
               {isLast && onRegenerate && (

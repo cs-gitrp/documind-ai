@@ -45,6 +45,18 @@ export function lastBoundary(text: string, from: number): number {
   return end
 }
 
+/**
+ * True when what the microphone heard is mostly the answer's own words coming back through the speakers
+ * (laptop speakers + mic: echo cancellation doesn't always catch the system voice).
+ */
+export function isEcho(heard: string, answer: string): boolean {
+  const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const said = new Set(words(answer))
+  const h = words(heard).filter((w) => w.length > 2)
+  if (!h.length || !said.size) return false
+  return h.filter((w) => said.has(w)).length / h.length >= 0.6
+}
+
 export type SpeakerState = 'idle' | 'speaking'
 
 function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
@@ -72,6 +84,8 @@ export class Speaker {
   private firstStart: number | null = null
 
   private unavailable = false
+  /** The answer being spoken, as plain words (to tell the user's voice from the answer's own echo). */
+  text = ''
 
   constructor(
     private lang = 'en',
@@ -88,6 +102,7 @@ export class Speaker {
   feed(markdown: string, final = false) {
     if (this.stopped || !canSpeak()) return
     const text = speakable(markdown)
+    this.text = text
     const end = final ? text.length : lastBoundary(text, this.said)
     if (end <= this.said) return
     const chunk = text.slice(this.said, end).trim()

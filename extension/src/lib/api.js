@@ -64,6 +64,11 @@ export async function importText({ title, url, kind, pages }) {
   return (await call('/api/documents/import-text', json({ title, url, kind, pages }))).json()
 }
 
+/** Check text (an email, a draft, a selection) against the library: each claim with its verdict and passage. */
+export async function checkText(text) {
+  return (await call('/api/check', json({ text }))).json()
+}
+
 export async function importUrl(url) {
   return (await call('/api/documents/import-url', json({ url }))).json()
 }
@@ -74,7 +79,9 @@ export async function getChunk(docId, chunkId) {
 }
 
 export async function claimPairing(code) {
-  return (await call('/api/pair/claim', json({ code }))).json()
+  const s = await getSettings()
+  // the first time, the pages this browser added on its own come along
+  return (await call('/api/pair/claim', json({ code, ...(!s.paired && { library: s.clientId }) }))).json()
 }
 
 export async function features() {
@@ -86,9 +93,9 @@ export async function features() {
 }
 
 /** Ask a question; returns the streaming Response (parsed by stream.js). */
-export async function ask({ question, docId, sessionId, signal }) {
+export async function ask({ question, docId, sessionId, web = true, signal }) {
   return call('/api/chat/', {
-    ...json({ query: question, document_id: docId, session_id: sessionId || null, mode: 'rag' }),
+    ...json({ query: question, document_id: docId, session_id: sessionId || null, mode: 'rag', web }),
     signal,
   })
 }
