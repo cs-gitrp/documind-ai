@@ -12,6 +12,7 @@ import { SensitivityCard } from '@/components/benchmarks/sensitivity-card'
 import { AnswerQuality } from '@/components/benchmarks/answer-quality'
 import { AgentVsRag } from '@/components/benchmarks/agent-vs-rag'
 import { UserFeedback } from '@/components/benchmarks/user-feedback'
+import { LiveEval } from '@/components/benchmarks/live-eval'
 import { FeatureEvals } from '@/components/benchmarks/feature-evals'
 import { CONFIG_META, fmt2, fmtMs, getBenchmark, signed, type Benchmark } from '@/lib/benchmark'
 import { useReveal } from '@/lib/motion'
@@ -158,6 +159,7 @@ export default function BenchmarksPage() {
           </section>
 
           <UserFeedback />
+          <LiveEval />
           <FeatureEvals data={data} />
           <AblationChart data={data} />
           <SignificanceChart data={data} />

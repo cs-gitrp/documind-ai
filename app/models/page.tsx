@@ -13,7 +13,7 @@ interface ModelInfo {
   role: string
   base: string
   method: string
-  status: 'in_use' | 'hybrid' | 'planned'
+  status: 'in_use' | 'hybrid' | 'trained' | 'planned'
   languages: string[]
   license: string
   headline: {
@@ -33,6 +33,7 @@ const REPO = 'https://github.com/cs-gitrp/documind-backend/tree/main/training'
 const STATUS = {
   in_use: { label: 'In use', className: 'border-success/40 text-success' },
   hybrid: { label: 'In use with an LLM', className: 'border-brand/40 text-brand' },
+  trained: { label: 'Trained, not the default', className: 'border-border text-foreground' },
   planned: { label: 'Planned', className: 'border-border text-muted-foreground' },
 } as const
 
@@ -43,7 +44,7 @@ function fmt(metric: string, v: number) {
 
 function ModelCard({ m }: { m: ModelInfo }) {
   const h = m.headline
-  const s = STATUS[m.status]
+  const s = STATUS[m.status] ?? STATUS.planned          // a status this page doesn't know yet: shown quietly, never a crash
   return (
     <article className="flex flex-col rounded-xl border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
