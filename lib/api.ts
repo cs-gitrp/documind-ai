@@ -661,6 +661,15 @@ export function getJiraProjects(site: string) {
   return request<{ projects: { key: string; name: string }[] }>(`/api/connectors/atlassian/projects?site=${encodeURIComponent(site)}`)
 }
 
+/** An act: call it only from the person's Approve on the preview. Without `start` the event is all day. */
+export function createCalendarEvent(body: { title: string; description: string; date: string; start?: string | null; minutes?: number; timezone?: string }) {
+  return request<{ id: string | null; url: string | null; title: string }>('/api/connectors/calendar/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
 /** An act: call it only from the person's Approve on the preview. */
 export function createTask(
   app: 'linear' | 'atlassian',

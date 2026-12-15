@@ -24,7 +24,7 @@ const SPOTS = [
 const FLOATING = ['notion', 'drive', 'dropbox', 'linear', 'atlassian', 'extension', 'web', 'github']
 const LABEL: Record<string, string> = {
   notion: 'Notion', drive: 'Google Drive', dropbox: 'Dropbox', linear: 'Linear', atlassian: 'Jira and Confluence',
-  extension: 'Browser extension', web: 'Web link', github: 'GitHub',
+  extension: 'Browser extension', web: 'Web link', github: 'GitHub', calendar: 'Google Calendar',
 }
 
 type Picker = 'library' | 'notion' | 'link' | null
@@ -59,7 +59,7 @@ export function NewChatHome({
 
   const byId = Object.fromEntries(apps.map((a) => [a.id, a]))
   const notionOn = !!byId.notion?.connected
-  const appsOn = ['notion', 'linear', 'atlassian'].filter((id) => byId[id]?.connected)
+  const appsOn = ['notion', 'linear', 'atlassian', 'calendar'].filter((id) => byId[id]?.connected)
   const add = (id: string) => onScope(scope.includes(id) ? scope : [...scope, id])
   const added = async (p: Promise<{ id: string }>, label: string) => {
     try {

@@ -10,7 +10,7 @@ import type { ActionItem, ActionsData } from '@/lib/types'
 import { useOpenSource } from '@/components/chat/source-viewer'
 import { UnreadNote } from '@/components/shared/unread-note'
 import { plural } from '@/lib/format'
-import { SendTaskDialog, sentFor, useWorkApps } from '@/components/connectors/send-task'
+import { APP_NAME, SendTaskDialog, sentFor, useWorkApps } from '@/components/connectors/send-task'
 import { AppIcon } from '@/components/connectors/app-icon'
 
 const KIND = { obligation: 'Obligation', deadline: 'Deadline', todo: 'To-do' } as const
@@ -84,7 +84,7 @@ function Row({ it, done, onToggle, docId, filename }: { it: ActionItem; done: bo
               target="_blank"
               rel="noopener noreferrer"
               className="ml-auto inline-flex items-center gap-1 rounded-md bg-success/10 px-1.5 py-0.5 font-medium text-success hover:underline"
-              title={`Sent to ${sent.app === 'linear' ? 'Linear' : 'Jira'}`}
+              title={`Sent to ${APP_NAME[sent.app]}`}
             >
               <AppIcon id={sent.app} size="sm" className="size-4 rounded border-0 bg-transparent shadow-none [&_svg]:size-3" />
               {sent.key ?? 'Sent'} <ArrowUpRight className="size-3" />
@@ -93,7 +93,7 @@ function Row({ it, done, onToggle, docId, filename }: { it: ActionItem; done: bo
             <button
               onClick={() => setSending(true)}
               className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium hover:bg-muted hover:text-foreground"
-              title={`Send to ${apps.map((a) => (a === 'linear' ? 'Linear' : 'Jira')).join(' or ')}`}
+              title={`Send to ${apps.map((a) => APP_NAME[a]).join(' or ')}`}
             >
               <Send className="size-3.5" /> Send
             </button>

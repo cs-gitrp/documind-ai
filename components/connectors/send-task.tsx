@@ -4,14 +4,18 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Loader2, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { createTask, getConnectors, getJiraProjects, getJiraSites, getLinearTeams, type TaskTarget } from '@/lib/api'
+import { createCalendarEvent, createTask, getConnectors, getJiraProjects, getJiraSites, getLinearTeams, type TaskTarget } from '@/lib/api'
 import type { ActionItem } from '@/lib/types'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { btn } from '@/components/shared/brand'
 import { AppIcon } from './app-icon'
 
-type App = 'linear' | 'atlassian'
-const NAME: Record<App, string> = { linear: 'Linear', atlassian: 'Jira' }
+type App = 'linear' | 'atlassian' | 'calendar'
+const NAME: Record<App, string> = { linear: 'Linear', atlassian: 'Jira', calendar: 'Google Calendar' }
+export const APP_NAME = NAME
+/** The tool each app's "create" rule is stored under. */
+const CREATE_TOOL: Record<App, string> = { linear: 'save_issue', atlassian: 'createJiraIssue', calendar: 'create' }
+const LENGTHS = [15, 30, 45, 60, 90, 120]
 
 /** Which work apps this browser's owner has connected (and hasn't switched creating off in). */
 let cached: App[] | null = null
@@ -21,8 +25,8 @@ export function useWorkApps(): App[] {
     if (cached) return
     getConnectors().then((d) => {
       const on = (d?.connectors ?? [])
-        .filter((c) => (c.id === 'linear' || c.id === 'atlassian') && c.connected)
-        .filter((c) => c.rules?.[c.id === 'linear' ? 'save_issue' : 'createJiraIssue'] !== 'off')
+        .filter((c) => c.id in CREATE_TOOL && c.connected)
+        .filter((c) => c.rules?.[CREATE_TOOL[c.id as App]] !== 'off')
         .map((c) => c.id as App)
       cached = on
       setApps(on)
@@ -71,6 +75,8 @@ export function SendTaskDialog({
   const [team, setTeam] = useState('')
   const [site, setSite] = useState('')
   const [project, setProject] = useState('')
+  const [start, setStart] = useState('')         // Calendar: empty means all day
+  const [minutes, setMinutes] = useState(30)
   const [busy, setBusy] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -83,6 +89,8 @@ export function SendTaskDialog({
       `${item.text}\n\nFrom “${filename}”${pages ? `, page ${pages}` : ''}.${item.due && !item.date ? `\nThe document says: “${item.due}”.` : ''}${item.support ? `\n\n> ${item.support.replace(/\s+/g, ' ').slice(0, 400)}` : ''}\n\n_Created from DocuMind after approval._`,
     )
     setDue(item.date ?? '')
+    setStart('')
+    setMinutes(30)
   }, [open, item, filename, apps])
 
   useEffect(() => {
@@ -117,11 +125,30 @@ export function SendTaskDialog({
       .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list the Jira projects'))
   }, [app, site])
 
-  const ready = title.trim() && (app === 'linear' ? !!team : !!(site && project))
+  const ready = title.trim() && (app === 'linear' ? !!team : app === 'calendar' ? !!due : !!(site && project))
 
   const approve = async () => {
     setBusy(true)
     try {
+      if (app === 'calendar') {
+        const ev = await createCalendarEvent({
+          title: title.trim(),
+          description: desc,
+          date: due,
+          start: start || null,
+          minutes,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        })
+        const sent = sentFor(docId)
+        sent[item.id] = { app, key: 'Event', url: ev.url }
+        localStorage.setItem(sentKey(docId), JSON.stringify(sent))
+        onSent()
+        onOpenChange(false)
+        toast.success('Added to Google Calendar', {
+          action: ev.url ? { label: 'Open', onClick: () => window.open(ev.url!, '_blank', 'noopener') } : undefined,
+        })
+        return
+      }
       const made = await createTask(app, {
         title: title.trim(),
         description: desc,
@@ -148,11 +175,11 @@ export function SendTaskDialog({
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent className="sm:max-w-xl">
         <div>
-          <DialogTitle className="text-base font-semibold">Send to a work app</DialogTitle>
+          <DialogTitle className="text-base font-semibold">{apps.length === 1 && app === 'calendar' ? 'Add to Google Calendar' : 'Send to a work app'}</DialogTitle>
           <DialogDescription className="text-xs">Check it before it’s created. You can change anything.</DialogDescription>
         </div>
         {apps.length > 1 && (
-          <div role="radiogroup" aria-label="App" className="grid grid-cols-2 gap-2">
+          <div role="radiogroup" aria-label="App" className={cn('grid gap-2', apps.length > 2 ? 'grid-cols-3' : 'grid-cols-2')}>
             {apps.map((a) => (
               <button
                 key={a}
@@ -164,13 +191,35 @@ export function SendTaskDialog({
                   app === a ? 'border-ink bg-card shadow-soft' : 'border-border text-muted-foreground hover:text-foreground',
                 )}
               >
-                <AppIcon id={a} size="sm" className="shadow-none" /> {NAME[a]}
+                <AppIcon id={a} size="sm" className="shadow-none" /> <span className="truncate">{a === 'calendar' ? 'Calendar' : NAME[a]}</span>
               </button>
             ))}
           </div>
         )}
         {loadError && <p className="text-sm text-destructive">{loadError}</p>}
-        {app === 'linear' ? (
+        {app === 'calendar' ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <label className="col-span-2 block text-xs font-medium text-muted-foreground sm:col-span-1">
+              Date
+              <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={cn(field, 'mt-1')} />
+            </label>
+            <label className="block text-xs font-medium text-muted-foreground">
+              Time
+              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={cn(field, 'mt-1')} />
+            </label>
+            <label className="block text-xs font-medium text-muted-foreground">
+              Length
+              <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} disabled={!start} className={cn(field, 'mt-1')}>
+                {LENGTHS.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
+              </select>
+            </label>
+            <p className="col-span-2 text-[11px] text-muted-foreground sm:col-span-3">
+              {!due
+                ? item.due ? `The document says “${item.due}” without an exact date; choose one.` : 'Choose a date.'
+                : start ? `On your main calendar, in your time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).` : 'All day on your main calendar. Add a time to make it a meeting.'}
+            </p>
+          </div>
+        ) : app === 'linear' ? (
           <label className="block text-xs font-medium text-muted-foreground">
             Team
             <select value={team} onChange={(e) => setTeam(e.target.value)} className={cn(field, 'mt-1')} disabled={!teams}>
@@ -200,12 +249,12 @@ export function SendTaskDialog({
           Title
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={250} className={cn(field, 'mt-1')} />
         </label>
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+        <div className={cn('grid gap-2', app !== 'calendar' && 'sm:grid-cols-[1fr_auto]')}>
           <label className="block text-xs font-medium text-muted-foreground">
             Description
             <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={6} className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-xs leading-relaxed outline-none focus-visible:border-ink/40" />
           </label>
-          <label className="block text-xs font-medium text-muted-foreground sm:w-40">
+          <label className={cn('block text-xs font-medium text-muted-foreground sm:w-40', app === 'calendar' && 'hidden')}>
             Due date
             <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={cn(field, 'mt-1')} />
             {!item.date && item.due && <span className="mt-1 block text-[11px] font-normal">No exact date in the document; set one if you like.</span>}
@@ -217,7 +266,7 @@ export function SendTaskDialog({
         <div className="flex justify-end gap-2">
           <button onClick={() => onOpenChange(false)} disabled={busy} className={btn.secondary}>Cancel</button>
           <button onClick={approve} disabled={busy || !ready} className={btn.accent}>
-            {busy ? <Loader2 className="animate-spin" /> : <ArrowUpRight />} Create in {NAME[app]}
+            {busy ? <Loader2 className="animate-spin" /> : <ArrowUpRight />} {app === 'calendar' ? 'Add to Calendar' : `Create in ${NAME[app]}`}
           </button>
         </div>
       </DialogContent>

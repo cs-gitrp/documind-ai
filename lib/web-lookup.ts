@@ -18,5 +18,5 @@ export const NOTION_LABEL = '**From your Notion** · not from your document'
 export const APPS_LABEL = '**From your connected apps** · not from your document'
 
 /** The letter a citation shows for where its passage came from. */
-export const SOURCE_LETTER: Record<string, string> = { notion: 'N', linear: 'L', jira: 'J', confluence: 'C' }
+export const SOURCE_LETTER: Record<string, string> = { notion: 'N', linear: 'L', jira: 'J', confluence: 'C', calendar: 'E' }
 export const letterFor = (provider?: string) => SOURCE_LETTER[provider ?? ''] ?? 'W'

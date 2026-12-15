@@ -13,7 +13,7 @@ export function useConnectedApps(): string[] {
   useEffect(() => {
     if (cached) return
     getConnectors().then((d) => {
-      cached = (d?.connectors ?? []).filter((c) => ['notion', 'linear', 'atlassian'].includes(c.id) && c.connected).map((c) => c.id)
+      cached = (d?.connectors ?? []).filter((c) => ['notion', 'linear', 'atlassian', 'calendar'].includes(c.id) && c.connected).map((c) => c.id)
       setApps(cached)
     })
   }, [])
@@ -25,7 +25,7 @@ export function useConnectedApps(): string[] {
  * question (and cite what they use); off, the chat stays with your documents and the web.
  */
 export function AppsChip({ apps, on, onChange }: { apps: string[]; on: boolean; onChange: (on: boolean) => void }) {
-  const names = apps.map((a) => (a === 'atlassian' ? 'Jira' : a[0].toUpperCase() + a.slice(1))).join(', ')
+  const names = apps.map((a) => (a === 'atlassian' ? 'Jira' : a === 'calendar' ? 'Calendar' : a[0].toUpperCase() + a.slice(1))).join(', ')
   return (
     <button
       type="button"
