@@ -1,10 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowUpRight, Download, ExternalLink, Info, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Download, ExternalLink, Info, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatBytes, isDriveUrl, isNotionUrl, plural, timeAgo } from '@/lib/format'
-import { getDownloadUrl } from '@/lib/api'
+import { getDownloadUrl, refreshNotionDocument } from '@/lib/api'
+import { useWorkspace } from '@/lib/workspace'
 import type { DocumentItem } from '@/lib/types'
 import { FileBadge, Panel, StatusPill } from '@/components/shared/brand'
 import {
@@ -34,6 +36,20 @@ export interface DocumentHandlers {
 }
 
 export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className }: DocumentHandlers & { doc: DocumentItem; className?: string }) {
+  const { refresh } = useWorkspace()
+  const updateFromNotion = async () => {
+    const t = toast.loading('Checking Notion for changes…')
+    try {
+      const r = await refreshNotionDocument(doc.id)
+      if (r.status === 'unchanged') toast.success('Already up to date with Notion', { id: t })
+      else {
+        toast.success('Updating from Notion', { id: t, description: 'It’s being read again; answers will use the new text.' })
+        await refresh()
+      }
+    } catch (err) {
+      toast.error('Couldn’t update from Notion', { id: t, description: err instanceof Error ? err.message : undefined })
+    }
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -56,6 +72,11 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc), '_blank', 'noopener')}>
           <Download className="size-4" /> Download
         </DropdownMenuItem>
+        {!doc.demo && doc.origin === 'notion' && doc.sourceUrl && (
+          <DropdownMenuItem className="cursor-pointer gap-2" disabled={doc.status === 'processing'} onClick={updateFromNotion}>
+            <RefreshCw className="size-4" /> Update from Notion
+          </DropdownMenuItem>
+        )}
         {!doc.demo && (
           <>
             <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => onRename(doc)}>

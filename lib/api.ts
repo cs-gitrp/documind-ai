@@ -653,6 +653,11 @@ export function getLinearTeams() {
   return request<{ teams: TaskTarget[] }>('/api/connectors/linear/teams')
 }
 
+/** "Update from Notion": fetch an imported page again; it's re-indexed only when it changed. */
+export function refreshNotionDocument(docId: string) {
+  return request<{ status: 'unchanged' | 'updating'; id: string }>(`/api/connectors/notion/refresh/${encodeURIComponent(docId)}`, { method: 'POST' })
+}
+
 export function getGithubRepos() {
   return request<{ repos: { id: string; name: string; private: boolean }[] }>('/api/connectors/github/repos')
 }
