@@ -403,3 +403,23 @@ export interface WebLookup {
   providers?: string[]
   query?: string
 }
+
+/** R4: a nightly sample of real answers judged for groundedness on the server; aggregates only. */
+export interface LiveEvalDay {
+  day: string
+  answers: number
+  groundedness: number | null
+  citation_accuracy: number | null
+  citation_coverage: number | null
+  abstained: number
+  judges: string[]
+}
+
+export interface LiveEvalReport {
+  days: number
+  sample_per_day: number
+  answers: number
+  groundedness: number | null
+  citation_accuracy: number | null
+  by_day: LiveEvalDay[]
+}

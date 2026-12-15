@@ -1,6 +1,7 @@
 import { parseDate } from './format'
 import { waitingLabel } from './queue'
 import type {
+  LiveEvalReport,
   Artifact,
   ChatMode,
   DocumentItem,
@@ -448,6 +449,11 @@ export function getFollowups(messageId: string) {
 
 export function getQuality(days = 30) {
   return request<QualityReport>(`/api/quality?days=${days}`)
+}
+
+/** R4: groundedness of real answers, judged nightly on the server (numbers only). */
+export function getLiveEval(days = 30) {
+  return request<LiveEvalReport>(`/api/eval/live?days=${days}`)
 }
 
 /** What the backend can serve. Older backends have no /api/features: treat everything new as off. */
