@@ -29,6 +29,7 @@ import { timeAgo } from '@/lib/format'
 import {
   disconnectConnector,
   getConnectorActivity,
+  getConnectorTools,
   getDocuments,
   getNotionPages,
   importNotionPage,
@@ -38,6 +39,7 @@ import {
   type ConnectorActivity,
   type ConnectorInfo,
   type ConnectorTool,
+  type ConnectorToolState,
   type NotionHit,
 } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace'
@@ -92,7 +94,7 @@ function RuleRow({ tool, mode, onChange, busy }: { tool: ConnectorTool; mode: st
             {KIND_LABEL[tool.kind]}
           </span>
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{tool.detail}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground" title={tool.detail}>{tool.detail}</p>
       </div>
       <div role="radiogroup" aria-label={`Rule for ${tool.label}`} className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5">
         {tool.modes.map((m) => (
@@ -312,7 +314,22 @@ export function ConnectorSheet({
   const [busy, setBusy] = useState<string | null>(null)
   const [rules, setRules] = useState<Record<string, string>>({})
   const [activity, setActivity] = useState<ConnectorActivity[] | null>(null)
+  const [found, setFound] = useState<ConnectorToolState[] | null>(null)
+  const [toolsError, setToolsError] = useState<string | null>(null)
   const id = c?.id
+
+  // Apps whose tools come from the app itself: list them once connected.
+  useEffect(() => {
+    setFound(null)
+    setToolsError(null)
+    if (!open || !c?.discover || !c.connected) return
+    getConnectorTools(c.id)
+      .then((r) => {
+        setFound(r.tools)
+        setRules(Object.fromEntries(r.tools.map((t) => [t.id, t.mode])))
+      })
+      .catch((err) => setToolsError(err instanceof Error ? err.message : 'Couldn’t list the tools'))
+  }, [open, c?.id, c?.discover, c?.connected])
 
   useEffect(() => setRules(c?.rules ?? {}), [c])
 
@@ -462,11 +479,29 @@ export function ConnectorSheet({
             )}
 
             <Section title="Tools and your rules" icon={ShieldCheck} aside={<span className="text-[11px] text-muted-foreground">Saved for you</span>}>
-              <ul className="divide-y divide-border">
-                {c.tools.map((t) => (
-                  <RuleRow key={t.id} tool={t} mode={rules[t.id] ?? t.default} busy={busy === `rule-${t.id}`} onChange={(m) => changeRule(t.id, m)} />
-                ))}
-              </ul>
+              {c.discover && !c.connected ? (
+                <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+                  After you connect, DocuMind lists the tools {c.name} offers. Tools that only read start as <b className="text-foreground">Allowed</b>;
+                  anything that changes {c.name} starts as <b className="text-foreground">Ask first</b>, and can never be fully automatic.
+                </p>
+              ) : c.discover && toolsError ? (
+                <p className="text-sm text-destructive">{toolsError}</p>
+              ) : c.discover && !found ? (
+                <div className="space-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-surface" />)}</div>
+              ) : (
+                <>
+                  {c.discover && found && (
+                    <p className="mb-1 text-xs text-muted-foreground">
+                      {found.filter((t) => t.kind === 'read').length} that read · {found.filter((t) => t.kind === 'act').length} that change {c.name}, as {c.name} labels them
+                    </p>
+                  )}
+                  <ul className="divide-y divide-border">
+                    {(c.discover ? found ?? [] : c.tools).map((t) => (
+                      <RuleRow key={t.id} tool={t} mode={rules[t.id] ?? t.default} busy={busy === `rule-${t.id}`} onChange={(m) => changeRule(t.id, m)} />
+                    ))}
+                  </ul>
+                </>
+              )}
               <p className="mt-2 flex gap-2 rounded-lg bg-surface px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                 <CircleSlash className="mt-0.5 size-3.5 shrink-0" />
                 Text from {c.name} is treated like an upload: checked for hidden instructions, and it can never make DocuMind act on its own.

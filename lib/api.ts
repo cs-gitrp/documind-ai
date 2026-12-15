@@ -555,6 +555,8 @@ export type ConnectorInfo = {
   tools: ConnectorTool[]
   open_in: string | null
   phase: string | null
+  /** its tools are listed from the app once connected (Linear, Jira and Confluence) */
+  discover?: boolean
   connected: boolean
   expired?: boolean
   label?: string | null
@@ -592,6 +594,13 @@ export function setConnectorRule(id: string, tool: string, mode: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tool, mode }),
   })
+}
+
+export type ConnectorToolState = ConnectorTool & { mode: 'on' | 'ask' | 'off' }
+
+/** What DocuMind can do in a connected app, each tool with this owner's rule. */
+export function getConnectorTools(id: string) {
+  return request<{ tools: ConnectorToolState[] }>(`/api/connectors/${id}/tools`)
 }
 
 export function getConnectorActivity(id: string) {
