@@ -560,10 +560,16 @@ input[type='range'].range::-moz-range-thumb {
     radial-gradient(60% 55% at 50% 45%, color-mix(in oklab, var(--brand) 7%, transparent), transparent 70%);
   mask-image: radial-gradient(85% 80% at 50% 50%, #000 55%, transparent 100%);
 }
-.nc-float { animation: nc-float 6.4s ease-in-out infinite; }
+/* centring comes from the translate property (Tailwind); the drift uses transform, so the two never clash */
+.nc-float { animation: nc-float 7s ease-in-out infinite; will-change: transform; }
+.nc-float:nth-child(2n) { animation-duration: 8.5s; }
+.nc-float:nth-child(3n) { animation-duration: 6.2s; }
+.nc-float:hover, .nc-float:focus-visible { animation-play-state: paused; }
 @keyframes nc-float {
-  0%, 100% { transform: translate(-50%, -50%) translateY(0); }
-  50% { transform: translate(-50%, -50%) translateY(-10px); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(5px, -9px, 0) rotate(2deg); }
+  50% { transform: translate3d(0, -14px, 0) rotate(0deg); }
+  75% { transform: translate3d(-5px, -7px, 0) rotate(-2deg); }
 }
 .nc-mark { animation: nc-glow 5s ease-in-out infinite; }
 @keyframes nc-glow {

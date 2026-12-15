@@ -27,7 +27,7 @@ import { SourceViewerProvider } from '@/components/chat/source-viewer'
 import { GlossaryProvider } from '@/components/chat/glossary'
 import { getReadingLevel } from '@/lib/reading-level'
 import { getWebLookup } from '@/lib/web-lookup'
-import { NotionChip, useNotionInChat } from '@/components/connectors/notion-chip'
+import { AppsChip, useConnectedApps, useNotionInChat } from '@/components/connectors/notion-chip'
 import { useNotionConnected } from '@/components/connectors/save-to-notion'
 
 // S3: React Flow + ELK load only when a map is opened.
@@ -109,7 +109,9 @@ export default function ChatContent() {
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<ComposerHandle>(null)
-  const notionConnected = useNotionConnected()
+  const connectedApps = useConnectedApps()
+  const notionOnly = useNotionConnected()
+  const notionConnected = connectedApps.length > 0 || notionOnly
   const [notionInChat, setNotionInChat] = useNotionInChat()
   // Voice: refs so callbacks created once (hands-free) always see the latest send/busy/speaker.
   const speakerRef = useRef<Speaker | null>(null)
@@ -578,7 +580,7 @@ export default function ChatContent() {
           <>
             {notionConnected && (
               <span className="hidden sm:inline-flex">
-                <NotionChip on={notionInChat} onChange={setNotionInChat} />
+                <AppsChip apps={connectedApps.length ? connectedApps : ['notion']} on={notionInChat} onChange={setNotionInChat} />
               </span>
             )}
             <VoiceControls disabled={busy || (docId ? !doc : pendingScope)} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />

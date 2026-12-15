@@ -14,3 +14,9 @@ export function setWebLookup(on: boolean) {
 export const WEB_LABEL = '**From the web** · not from your document'
 /** Connectors: the line before the part answered from the person's Notion (routers/chat.py NOTION_LABEL). */
 export const NOTION_LABEL = '**From your Notion** · not from your document'
+/** Connectors: the part answered from several connected apps (routers/chat.py APPS_LABEL). */
+export const APPS_LABEL = '**From your connected apps** · not from your document'
+
+/** The letter a citation shows for where its passage came from. */
+export const SOURCE_LETTER: Record<string, string> = { notion: 'N', linear: 'L', jira: 'J', confluence: 'C' }
+export const letterFor = (provider?: string) => SOURCE_LETTER[provider ?? ''] ?? 'W'

@@ -58,6 +58,7 @@ export function NewChatHome({
 
   const byId = Object.fromEntries(apps.map((a) => [a.id, a]))
   const notionOn = !!byId.notion?.connected
+  const appsOn = ['notion', 'linear', 'atlassian'].filter((id) => byId[id]?.connected)
   const add = (id: string) => onScope(scope.includes(id) ? scope : [...scope, id])
   const added = async (p: Promise<{ id: string }>, label: string) => {
     try {
@@ -136,7 +137,7 @@ export function NewChatHome({
           </span>
           <h1 className="font-display text-[clamp(1.6rem,1.1rem+1.6vw,2.3rem)] tracking-tight">What would you like to know?</h1>
           <p className="mt-2 text-[15px] text-muted-foreground">
-            Ask across your documents{notionOn ? ' and Notion' : ''}, or add what this chat should focus on.
+            Ask across your documents{appsOn.length ? ' and connected apps' : ''}, or add what this chat should focus on.
           </p>
         </div>
 
@@ -158,12 +159,12 @@ export function NewChatHome({
               </span>
             ))
           )}
-          {notionOn && (
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs font-medium shadow-soft" title="Searched live when your documents don’t cover a question">
-              <AppIcon id="notion" size="sm" className="size-5 rounded-md border-0 shadow-none [&_svg]:size-3.5" /> Notion
+          {appsOn.map((id) => (
+            <span key={id} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs font-medium shadow-soft" title="Searched live when your documents don’t cover a question">
+              <AppIcon id={id} size="sm" className="size-5 rounded-md border-0 shadow-none [&_svg]:size-3.5" /> {LABEL[id]}
               <span className="size-1.5 rounded-full bg-success" />
             </span>
-          )}
+          ))}
         </div>
 
         {composer}

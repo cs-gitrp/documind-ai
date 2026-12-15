@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Source, WebSource } from '@/lib/types'
 import { matchLevel } from './evidence-panel'
+import { letterFor } from '@/lib/web-lookup'
 
 /**
  * Turn inline citations into links the renderer can style:
@@ -47,9 +48,9 @@ export function WebCitationChip({ n, source }: { n: number; source?: WebSource }
         rel="noopener noreferrer nofollow"
         referrerPolicy="no-referrer"
         className="mx-[1px] inline-flex h-[17px] min-w-[17px] -translate-y-[1px] items-center justify-center rounded-[4px] border border-border bg-surface-2 px-[3px] font-mono text-[10.5px] font-semibold text-foreground no-underline transition-[background-color,color,transform] duration-150 hover:-translate-y-[2px] hover:bg-ink hover:text-ink-foreground"
-        aria-label={`${source?.provider === 'notion' ? 'Notion' : 'Web'} source ${n}${source ? `: ${source.title || source.site}` : ''} (opens in a new tab)`}
+        aria-label={`${source?.site || 'Web'} source ${n}${source ? `: ${source.title || source.site}` : ''} (opens in a new tab)`}
       >
-        {source?.provider === 'notion' ? 'N' : 'W'}
+        {letterFor(source?.provider)}
         {n}
       </a>
       {source && (
@@ -58,7 +59,7 @@ export function WebCitationChip({ n, source }: { n: number; source?: WebSource }
           className="pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,visibility] duration-150 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
         >
           <span className="label-mono mb-1.5 block !text-foreground">
-            [{source.provider === 'notion' ? 'N' : 'W'}{n}] · {source.site}
+            [{letterFor(source.provider)}{n}] · {source.site}
           </span>
           <span className="mb-1 block font-medium">{source.title}</span>
           <span className="line-clamp-4 border-l-2 border-border pl-2 text-muted-foreground">{source.text}</span>

@@ -398,7 +398,7 @@ export interface WebSource {
 export interface WebLookup {
   status: 'searching' | 'answered' | 'nothing_found' | 'unavailable'
   /** connectors: 'notion' when the part came from the person's Notion instead of the web */
-  origin?: 'notion'
+  origin?: 'notion' | 'apps'
   sources?: WebSource[]
   providers?: string[]
   query?: string
