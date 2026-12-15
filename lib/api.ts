@@ -653,6 +653,10 @@ export function getLinearTeams() {
   return request<{ teams: TaskTarget[] }>('/api/connectors/linear/teams')
 }
 
+export function getGithubRepos() {
+  return request<{ repos: { id: string; name: string; private: boolean }[] }>('/api/connectors/github/repos')
+}
+
 export function getJiraSites() {
   return request<{ sites: TaskTarget[] }>('/api/connectors/atlassian/sites')
 }
@@ -672,8 +676,8 @@ export function createCalendarEvent(body: { title: string; description: string; 
 
 /** An act: call it only from the person's Approve on the preview. */
 export function createTask(
-  app: 'linear' | 'atlassian',
-  body: { title: string; description: string; due?: string | null; team?: string; site?: string; project?: string },
+  app: 'linear' | 'atlassian' | 'github',
+  body: { title: string; description: string; due?: string | null; team?: string; site?: string; project?: string; repo?: string },
 ) {
   return request<{ url: string | null; key: string | null }>(`/api/connectors/${app}/tasks`, {
     method: 'POST',

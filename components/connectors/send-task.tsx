@@ -11,11 +11,11 @@ import { btn } from '@/components/shared/brand'
 import { AppIcon } from './app-icon'
 import { TaskTargetFields, useTaskTargets } from './task-targets'
 
-type App = 'linear' | 'atlassian' | 'calendar'
-const NAME: Record<App, string> = { linear: 'Linear', atlassian: 'Jira', calendar: 'Google Calendar' }
+type App = 'linear' | 'atlassian' | 'github' | 'calendar'
+const NAME: Record<App, string> = { linear: 'Linear', atlassian: 'Jira', github: 'GitHub', calendar: 'Google Calendar' }
 export const APP_NAME = NAME
 /** The tool each app's "create" rule is stored under. */
-const CREATE_TOOL: Record<App, string> = { linear: 'save_issue', atlassian: 'createJiraIssue', calendar: 'create' }
+const CREATE_TOOL: Record<App, string> = { linear: 'save_issue', atlassian: 'createJiraIssue', github: 'issue', calendar: 'create' }
 const LENGTHS = [15, 30, 45, 60, 90, 120]
 
 /** Which work apps this browser's owner has connected (and hasn't switched creating off in). */
@@ -142,7 +142,7 @@ export function SendTaskDialog({
           <DialogDescription className="text-xs">Check it before it’s created. You can change anything.</DialogDescription>
         </div>
         {apps.length > 1 && (
-          <div role="radiogroup" aria-label="App" className={cn('grid gap-2', apps.length > 2 ? 'grid-cols-3' : 'grid-cols-2')}>
+          <div role="radiogroup" aria-label="App" className={cn('grid gap-2', apps.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : apps.length > 2 ? 'grid-cols-3' : 'grid-cols-2')}>
             {apps.map((a) => (
               <button
                 key={a}

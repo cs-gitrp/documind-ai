@@ -59,7 +59,7 @@ export function NewChatHome({
 
   const byId = Object.fromEntries(apps.map((a) => [a.id, a]))
   const notionOn = !!byId.notion?.connected
-  const appsOn = ['notion', 'linear', 'atlassian', 'calendar'].filter((id) => byId[id]?.connected)
+  const appsOn = ['notion', 'linear', 'atlassian', 'calendar', 'github'].filter((id) => byId[id]?.connected)
   const add = (id: string) => onScope(scope.includes(id) ? scope : [...scope, id])
   const added = async (p: Promise<{ id: string }>, label: string) => {
     try {

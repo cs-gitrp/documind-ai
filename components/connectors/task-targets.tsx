@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { getJiraProjects, getJiraSites, getLinearTeams, type TaskTarget } from '@/lib/api'
+import { getGithubRepos, getJiraProjects, getJiraSites, getLinearTeams, type TaskTarget } from '@/lib/api'
 
 /**
- * Where a Linear issue or Jira task goes: the Linear team, or the Jira site and project. Loaded when a dialog opens
+ * Where a Linear issue, Jira task or GitHub issue goes: the team, the site and project, or the repository. Loaded when a dialog opens
  * on that app; shared by "Send" on action items and "Save to…" on answers.
  */
 export function useTaskTargets(app: string, open: boolean) {
   const [teams, setTeams] = useState<TaskTarget[] | null>(null)
   const [sites, setSites] = useState<TaskTarget[] | null>(null)
   const [projects, setProjects] = useState<{ key: string; name: string }[] | null>(null)
+  const [repos, setRepos] = useState<{ id: string; name: string; private: boolean }[] | null>(null)
+  const [repo, setRepo] = useState('')
   const [team, setTeam] = useState('')
   const [site, setSite] = useState('')
   const [project, setProject] = useState('')
@@ -28,6 +30,14 @@ export function useTaskTargets(app: string, open: boolean) {
         })
         .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list your Linear teams'))
     }
+    if (app === 'github' && repos === null) {
+      getGithubRepos()
+        .then((r) => {
+          setRepos(r.repos)
+          setRepo((x) => x || r.repos[0]?.id || '')
+        })
+        .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list your GitHub repositories'))
+    }
     if (app === 'atlassian' && sites === null) {
       getJiraSites()
         .then((r) => {
@@ -36,7 +46,7 @@ export function useTaskTargets(app: string, open: boolean) {
         })
         .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list your Jira sites'))
     }
-  }, [open, app, teams, sites])
+  }, [open, app, teams, sites, repos])
 
   useEffect(() => {
     if (app !== 'atlassian' || !site) return
@@ -49,15 +59,27 @@ export function useTaskTargets(app: string, open: boolean) {
       .catch((e) => setLoadError(e instanceof Error ? e.message : 'Couldn’t list the Jira projects'))
   }, [app, site])
 
-  const ready = app === 'linear' ? !!team : app === 'atlassian' ? !!(site && project) : true
-  const body = app === 'linear' ? { team } : app === 'atlassian' ? { site, project } : {}
-  return { teams, sites, projects, team, setTeam, site, setSite, project, setProject, loadError, ready, body }
+  const ready = app === 'linear' ? !!team : app === 'atlassian' ? !!(site && project) : app === 'github' ? !!repo : true
+  const body = app === 'linear' ? { team } : app === 'atlassian' ? { site, project } : app === 'github' ? { repo } : {}
+  return { teams, sites, projects, repos, team, setTeam, site, setSite, project, setProject, repo, setRepo, loadError, ready, body }
 }
 
 export const fieldClass = 'h-10 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ink/40 sm:text-sm'
 
-/** The team picker (Linear) or the site and project pickers (Jira). */
+/** The team picker (Linear), the repository picker (GitHub) or the site and project pickers (Jira). */
 export function TaskTargetFields({ app, t }: { app: string; t: ReturnType<typeof useTaskTargets> }) {
+  if (app === 'github') {
+    return (
+      <label className="block text-xs font-medium text-muted-foreground">
+        Repository
+        <select value={t.repo} onChange={(e) => t.setRepo(e.target.value)} className={cn(fieldClass, 'mt-1')} disabled={!t.repos}>
+          {!t.repos && <option>Loading…</option>}
+          {t.repos?.length === 0 && <option value="">No repositories with issues</option>}
+          {t.repos?.map((r) => <option key={r.id} value={r.id}>{r.name}{r.private ? ' (private)' : ''}</option>)}
+        </select>
+      </label>
+    )
+  }
   if (app === 'linear') {
     return (
       <label className="block text-xs font-medium text-muted-foreground">

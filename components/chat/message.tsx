@@ -14,7 +14,7 @@ import { AgentTrace, SelfCheck } from './agent-trace'
 import { RouteChip } from './route-chip'
 import { CoverageChips } from './coverage-chips'
 import { WebPart, splitWeb } from './web-part'
-import { SaveAnswerDialog, useSaveTargets } from '@/components/connectors/save-to-notion'
+import { SAVE_NAME, SaveAnswerDialog, useSaveTargets } from '@/components/connectors/save-to-notion'
 import { APPS } from '@/components/connectors/app-icon'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 
@@ -205,7 +205,7 @@ export function AssistantMessage({
   const [copied, setCopied] = useState(false)
   const saveTargets = useSaveTargets()
   const [saving, setSaving] = useState(false)
-  const saveNames = saveTargets.map((a) => (a === 'atlassian' ? 'Jira' : a === 'linear' ? 'Linear' : 'Notion'))
+  const saveNames = saveTargets.map((a) => SAVE_NAME[a])
   const saveLabel = `Save to ${saveNames.length > 1 ? `${saveNames.slice(0, -1).join(', ')} or ${saveNames.at(-1)}` : saveNames[0]}`
   const [asking, setAsking] = useState(false)
   const [reading, setReading] = useState(false)

@@ -12,10 +12,10 @@ import { AppIcon } from './app-icon'
 import { TaskTargetFields, useTaskTargets } from './task-targets'
 
 /* Where this browser's owner can save an answer: each connected app whose create rule isn't switched off. */
-export type SaveTarget = 'notion' | 'linear' | 'atlassian'
-const CREATE_RULE: Record<SaveTarget, string> = { notion: 'create', linear: 'save_issue', atlassian: 'createJiraIssue' }
-const SAVE_NAME: Record<SaveTarget, string> = { notion: 'Notion', linear: 'Linear', atlassian: 'Jira' }
-const SAVE_AS: Record<SaveTarget, string> = { notion: 'a new page', linear: 'a new issue', atlassian: 'a new task' }
+export type SaveTarget = 'notion' | 'linear' | 'atlassian' | 'github'
+const CREATE_RULE: Record<SaveTarget, string> = { notion: 'create', linear: 'save_issue', atlassian: 'createJiraIssue', github: 'issue' }
+export const SAVE_NAME: Record<SaveTarget, string> = { notion: 'Notion', linear: 'Linear', atlassian: 'Jira', github: 'GitHub' }
+const SAVE_AS: Record<SaveTarget, string> = { notion: 'a new page', linear: 'a new issue', atlassian: 'a new task', github: 'a new issue' }
 let state: { ready: boolean; connected: boolean; targets: SaveTarget[] } = { ready: false, connected: false, targets: [] }
 let loaded = false
 const subs = new Set<() => void>()
@@ -178,7 +178,7 @@ export function SaveAnswerDialog({
           </div>
         </div>
         {targets.length > 1 && (
-          <div role="radiogroup" aria-label="Save to" className={cn('grid gap-2', targets.length > 2 ? 'grid-cols-3' : 'grid-cols-2')}>
+          <div role="radiogroup" aria-label="Save to" className={cn('grid gap-2', targets.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : targets.length > 2 ? 'grid-cols-3' : 'grid-cols-2')}>
             {targets.map((a) => (
               <button
                 key={a}
@@ -225,7 +225,7 @@ export function SaveAnswerDialog({
             Cancel
           </button>
           <button onClick={approve} disabled={busy || !content.trim() || (app !== 'notion' && !t.ready)} className={cn(btn.accent)}>
-            {busy ? <Loader2 className="animate-spin" /> : <ArrowUpRight />} {app === 'notion' ? 'Create page' : app === 'linear' ? 'Create issue' : 'Create task'}
+            {busy ? <Loader2 className="animate-spin" /> : <ArrowUpRight />} {app === 'notion' ? 'Create page' : app === 'atlassian' ? 'Create task' : 'Create issue'}
           </button>
         </div>
       </DialogContent>
