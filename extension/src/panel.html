@@ -19,7 +19,7 @@
     <section id="settings" class="card" hidden>
       <h2>Connect to your library</h2>
       <p class="muted small">
-        In DocuMind on the web, open <b>Settings → Browser extension</b> and type the code it shows. The extension then uses
+        In DocuMind on the web, open <b>Connectors → Browser extension</b> and type the code it shows. The extension then uses
         the same library, so pages you add here appear there too.
       </p>
       <form id="pair-form" class="row">
@@ -27,6 +27,12 @@
         <button type="submit">Connect</button>
       </form>
       <button id="unpair" class="link-btn" hidden>Use a separate library for this browser instead</button>
+      <h2 class="bubble-h">DocuMind bubble</h2>
+      <label class="check small">
+        <input type="checkbox" id="bubble-notion" />
+        Show a DocuMind button on Notion pages: one click opens this panel ready to answer about the page.
+      </label>
+      <p id="bubble-status" class="muted tiny" aria-live="polite"></p>
       <div id="server-row" class="row" hidden>
         <label for="server" class="small muted">Server</label>
         <select id="server"></select>

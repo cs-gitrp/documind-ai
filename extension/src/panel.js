@@ -423,11 +423,52 @@ async function toggleMic() {
 
 // ── Settings: pairing ──
 
+// The bubble: a content script registered for the sites switched on here (Notion for now), with the browser's
+// permission for exactly those sites, asked for when the switch is turned on.
+const BUBBLE_ID = 'documind-bubble'
+const NOTION_SITES = ['https://notion.so/*', 'https://*.notion.so/*', 'https://*.notion.com/*', 'https://*.notion.site/*']
+
+async function bubbleOn() {
+  const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [BUBBLE_ID] }).catch(() => [])
+  return regs.length > 0
+}
+
+async function setBubble(on) {
+  $('bubble-status').textContent = ''
+  if (on) {
+    const granted = await chrome.permissions.request({ origins: NOTION_SITES }).catch(() => false)
+    if (!granted) {
+      $('bubble-notion').checked = false
+      $('bubble-status').textContent = 'The bubble needs permission for Notion’s sites.'
+      return
+    }
+    if (!(await bubbleOn())) {
+      await chrome.scripting.registerContentScripts([{ id: BUBBLE_ID, matches: NOTION_SITES, js: ['page/bubble.js'], runAt: 'document_idle' }])
+    }
+    $('bubble-status').textContent = 'On. Reload any open Notion tab to see it.'
+  } else {
+    if (await bubbleOn()) await chrome.scripting.unregisterContentScripts({ ids: [BUBBLE_ID] })
+    $('bubble-status').textContent = 'Off.'
+  }
+}
+
+// Opened from the bubble: add that page (or select it if it's already in the library), once.
+async function fromBubble() {
+  const { openedFrom } = (await chrome.storage.session?.get('openedFrom').catch(() => ({}))) || {}
+  if (!openedFrom || Date.now() - openedFrom.at > 60_000) return
+  await chrome.storage.session.remove('openedFrom').catch(() => {})
+  await refreshTab()
+  if (state.tab?.id !== openedFrom.tabId) return
+  if (!$('add').disabled) await addPage()
+  $('question').focus()
+}
+
 async function showSettings(open) {
   $('settings').hidden = !open
   const s = await getSettings()
   $('library').textContent = s.paired ? 'Linked to your DocuMind' : 'This browser’s library'
   $('unpair').hidden = !s.paired
+  $('bubble-notion').checked = await bubbleOn()
   $('version').textContent = `Version ${chrome.runtime.getManifest().version}${CONFIG.dev ? ' (development build)' : ''}`
   if (CONFIG.apis.length > 1) {
     $('server-row').hidden = false
@@ -488,6 +529,10 @@ globalThis.addEventListener('documind:unlinked', async (e) => {
   refreshDocs().catch(() => {})
 })
 $('pair-form').addEventListener('submit', pair)
+$('bubble-notion').addEventListener('change', (e) => setBubble(e.target.checked))
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && changes.openedFrom?.newValue) fromBubble()
+})
 $('unpair').addEventListener('click', unpair)
 $('server').addEventListener('change', async () => {
   await setSettings({ api: $('server').value, web: CONFIG.webs[CONFIG.apis.indexOf($('server').value)] || CONFIG.web })
@@ -505,4 +550,5 @@ chrome.tabs.onUpdated.addListener((_id, info) => {
   if (f && Object.keys(f).length && !f.pairing) $('settings-btn').title = 'Settings (pairing needs a newer DocuMind server)'
   await refreshDocs()
   await refreshTab()
+  await fromBubble()
 })()

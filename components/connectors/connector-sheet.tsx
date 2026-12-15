@@ -445,6 +445,22 @@ export function ConnectorSheet({
               </Section>
             )}
 
+            {c.connected && c.id === 'notion' && (
+              <Section title="Inside Notion" icon={MessageSquareText}>
+                <div className="flex gap-3 rounded-xl border border-border bg-card p-4">
+                  <span className="relative mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-ink-foreground shadow-raised">
+                    <MessageSquareText className="size-4" />
+                    <span className="absolute -inset-1 animate-ping rounded-full border border-brand/40 motion-reduce:hidden" />
+                  </span>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    Want DocuMind right on your Notion pages? With the <b className="text-foreground">DocuMind browser extension</b>, open its
+                    Settings and switch on <b className="text-foreground">DocuMind bubble</b>. A small button appears at the bottom of every
+                    Notion page; one click opens a chat about that page.
+                  </p>
+                </div>
+              </Section>
+            )}
+
             <Section title="Tools and your rules" icon={ShieldCheck} aside={<span className="text-[11px] text-muted-foreground">Saved for you</span>}>
               <ul className="divide-y divide-border">
                 {c.tools.map((t) => (

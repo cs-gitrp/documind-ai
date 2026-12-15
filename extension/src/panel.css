@@ -80,3 +80,8 @@ a.cite { text-decoration: none; background: transparent; border: 1px solid var(-
 #mic.recording { color: var(--brand); }
 .status { min-height: 1.2em; margin: 0; color: var(--muted); }
 .status.error, #page-status.error { color: var(--error); }
+
+/* DocuMind bubble switch */
+.bubble-h { margin-top: 16px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; cursor: pointer; }
+label.check input { margin-top: 2px; flex: none; }
