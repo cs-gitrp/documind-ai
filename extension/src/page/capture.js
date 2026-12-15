@@ -68,7 +68,7 @@
     if (words(pages.map((p) => p.text).join(' ')) < MIN_WORDS) {
       return { error: 'There’s too little readable text on this page (it may still be loading, or need a login).' }
     }
-    return { kind: 'page', title, url: location.href.split('#')[0], pages }
+    return { kind: 'page', title, url: location.href.split('#')[0], at: location.href, pages }
   }
 
   // ── YouTube ──

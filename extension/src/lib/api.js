@@ -79,7 +79,9 @@ export async function getChunk(docId, chunkId) {
 }
 
 export async function claimPairing(code) {
-  return (await call('/api/pair/claim', json({ code }))).json()
+  const s = await getSettings()
+  // the first time, the pages this browser added on its own come along
+  return (await call('/api/pair/claim', json({ code, ...(!s.paired && { library: s.clientId }) }))).json()
 }
 
 export async function features() {

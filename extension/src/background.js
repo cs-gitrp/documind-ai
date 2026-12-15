@@ -9,6 +9,21 @@ if (globalThis.chrome?.sidePanel?.setPanelBehavior) {
   chrome.action.onClicked.addListener(() => browser.sidebarAction.toggle())
 }
 
+// The library id is in this storage: scripts on web pages (the tile) must not be able to read it.
+chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch?.(() => {})
+
+// Where the tile was left, as two shares of the window.
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg?.type !== 'documind:tile-at') return
+  const share = (n) => typeof n === 'number' && n >= 0 && n <= 1
+  if (msg.at) {
+    if (share(msg.at.x) && share(msg.at.y)) chrome.storage.local.set({ bubbleAt: { x: msg.at.x, y: msg.at.y } })
+    return
+  }
+  chrome.storage.local.get('bubbleAt').then(({ bubbleAt }) => reply(bubbleAt || null), () => reply(null))
+  return true
+})
+
 chrome.runtime.onInstalled.addListener(async () => {
   // Each browser starts with its own anonymous library; pairing (Settings in the panel) joins the web app's.
   const { clientId } = await chrome.storage.local.get('clientId')

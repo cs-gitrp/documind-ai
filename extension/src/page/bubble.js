@@ -215,13 +215,14 @@
     y = EDGE + at.y * h
     show()
   }
+  const tell = async (msg) => chrome.runtime.sendMessage({ type: 'documind:tile-at', ...msg })      // storage isn't for pages
   const remember = () => {
     const { w, h } = room()
     at = { x: (x - EDGE) / w, y: (y - EDGE) / h }
-    chrome.storage?.local?.set({ bubbleAt: at }).catch(() => {})
+    tell({ at }).catch(() => {})
   }
   place()
-  chrome.storage?.local?.get('bubbleAt').then(({ bubbleAt: b }) => {
+  tell({}).then((b) => {
     const share = (n) => typeof n === 'number' && n >= 0 && n <= 1
     if (b && share(b.x) && share(b.y)) {
       at = b

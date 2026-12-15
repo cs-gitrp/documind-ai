@@ -10,7 +10,11 @@ import { Cord } from './ui/cord.js'
 import { icon, picker } from './ui/picker.js'
 
 const $ = (id) => document.getElementById(id)
-const state = { tab: null, docs: [], doc: null, busy: false, pinnedTab: null }
+const state = { tab: null, docs: [], doc: null, busy: false, pinnedTab: null, adding: null, checks: 0, checking: false, libraryOn: false }
+/** Not one document: all of them. */
+const LIBRARY = { id: '*', filename: 'Everything in your library', library: true }
+/** Each document's conversation, kept while another one is on the desk. */
+const chats = new Map()
 
 // Tests open the panel as a normal page bound to a tab: panel.html?tab=<id>
 const params = new URLSearchParams(location.search)
@@ -77,15 +81,18 @@ function isHome(url) {
   }
 }
 
-/** A URL as DocuMind stores it: no fragment; a YouTube video by its id alone; DocuMind itself by its address. */
+/** A URL as DocuMind stores it: a YouTube video or a Google Doc by its id alone; DocuMind itself by its address. */
 function canonical(url) {
   try {
     const u = new URL(url)
     if (isHome(url)) return `${u.origin}/`
-    u.hash = ''
     if (/(^|\.)youtube\.com$/.test(u.hostname) && u.pathname === '/watch' && u.searchParams.get('v')) {
       return `https://www.youtube.com/watch?v=${u.searchParams.get('v')}`
     }
+    const gdoc = u.hostname === 'docs.google.com' && u.pathname.match(/^\/document\/(?:u\/\d+\/)?d\/([\w-]{20,})/)
+    if (gdoc) return `https://docs.google.com/document/d/${gdoc[1]}/edit`
+    // in Gmail and apps like it, what's open is written after the #; anywhere else that's only a spot on the page
+    if (u.hostname !== 'mail.google.com' && !/^#!?\//.test(u.hash)) u.hash = ''
     return u.toString()
   } catch {
     return url
@@ -106,9 +113,15 @@ function kindOf(url) {
 
 async function currentTab() {
   if (state.pinnedTab) return chrome.tabs.get(state.pinnedTab)
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true })
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   return tab
 }
+
+/** Is the panel still beside the page this began on? */
+const still = (on) => state.tab?.id === on.tab && canonical(state.tab?.url || '') === on.url
+const place = (tab) => ({ tab: tab.id, url: canonical(tab.url || '') })
+/** The newest document made from this page. */
+const docOfPage = (url) => state.docs.filter((d) => d.source_url && canonical(d.source_url) === canonical(url)).sort((a, b) => String(b.upload_date || '').localeCompare(String(a.upload_date || '')))[0]
 
 async function refreshTab() {
   const tab = await currentTab().catch(() => null)
@@ -119,25 +132,33 @@ async function refreshTab() {
   $('kind').textContent = !kind ? '' : home ? 'Guide' : kind === 'youtube' ? 'Video' : kind === 'pdf' ? 'PDF' : 'Page'
   $('page-title').firstElementChild.textContent = home ? 'About DocuMind' : (kind && tab?.title) || 'Open a web page, a PDF or a YouTube video'
   $('page-host').textContent = kind ? new URL(tab.url).hostname.replace(/^www\./, '') : tab?.url ? 'This tab is private to your browser' : ''
-  $('add').disabled = !kind || state.busy
-  $('check').disabled = !kind || kind !== 'page' || state.busy
-  const match = kind ? state.docs.find((d) => d.source_url && canonical(d.source_url) === canonical(tab.url)) : null
+  const match = kind ? docOfPage(tab.url) : null
   if (moved) {
+    state.checks++                                   // a check still running was of the page before
+    state.checking = false
     $('check-result').hidden = true
     cord.nudge()
     swing()
   }
-  if (match) {
+  $('add').disabled = !kind || !!state.adding
+  $('add').title = ''
+  $('check').disabled = kind !== 'page' || state.checking
+  if (state.adding && still(state.adding)) {
+    $('add-text').textContent = 'Adding…'
+    showTag('reading', kind)
+  } else if (match && match.status !== 'failed') {
     const done = match.status === 'indexed'
-    $('add-text').textContent = done ? 'Added' : 'Adding…'
-    $('add').disabled = true
+    const again = done && kind === 'page' && !home        // a page can have changed since it was read
+    $('add-text').textContent = again ? 'Read it again' : done ? 'Added' : 'Adding…'
+    if (again) $('add').title = 'Add it as it is now'
+    else $('add').disabled = true
     showTag(done ? 'added' : 'reading', kind)
-    pageStatus(done ? 'In your library' : match.progress || 'Reading it…')
-    selectDoc(match.id)
+    if (state.pageError !== (tab?.url || '')) pageStatus(done ? 'In your library' : match.progress || 'Reading it…')
+    if (!state.doc?.library) selectDoc(match.id)
   } else {
     $('add-text').textContent = home ? 'Add the guide' : kind === 'youtube' ? 'Add this video' : kind === 'pdf' ? 'Add this PDF' : 'Add this page'
-    if (!state.busy) showTag(kind ? 'new' : 'none', kind)
-    if (!state.busy && state.pageError !== (tab?.url || '')) pageStatus('')
+    showTag(kind ? 'new' : 'none', kind)
+    if (state.pageError !== (tab?.url || '')) pageStatus('')
   }
   showStarters()
 }
@@ -152,8 +173,10 @@ async function refreshDocs() {
   const sel = $('doc')
   const keep = sel.value
   sel.replaceChildren(new Option('Choose a document', ''))
-  for (const d of state.docs.filter((x) => x.status === 'indexed')) sel.add(new Option(d.filename, d.id))
-  if (keep && state.docs.some((d) => d.id === keep)) sel.value = keep
+  const ready = state.docs.filter((x) => x.status === 'indexed')
+  if (state.libraryOn && ready.length > 1) sel.add(new Option(LIBRARY.filename, LIBRARY.id))
+  for (const d of ready) sel.add(new Option(d.filename, d.id))
+  if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep
   updateDoc()
 }
 
@@ -166,22 +189,27 @@ function selectDoc(id) {
 
 function updateDoc() {
   const id = $('doc').value
-  const changed = (state.doc?.id || '') !== id
-  state.doc = state.docs.find((d) => d.id === id) || null
+  const was = state.doc?.id || ''
+  state.doc = id === LIBRARY.id ? LIBRARY : state.docs.find((d) => d.id === id) || null
   syncDoc()
-  $('send').disabled = !state.doc || state.busy
-  $('question').placeholder = state.doc ? 'Ask anything about it' : 'Add the page, or choose a document'
+  canSend()
+  $('question').placeholder = state.doc?.library ? 'Ask across everything you’ve added' : state.doc ? 'Ask anything about it' : 'Add the page, or choose a document'
   if (state.doc) {
     $('open-web').hidden = false
-    getSettings().then((s) => ($('open-web').href = `${s.web}/chat?docId=${state.doc.id}`))
+    getSettings().then((s) => ($('open-web').href = state.doc?.library ? `${s.web}/chat?new` : `${s.web}/chat?docId=${state.doc?.id}`))
   } else {
     $('open-web').hidden = true
   }
-  if (changed) {
-    $('chat').replaceChildren()
+  if (was !== id) {
+    chats.set(was, [...$('chat').childNodes])        // an answer still being written goes on in there
+    $('chat').replaceChildren(...(chats.get(id) || []))
     status('')
   }
   showStarters()
+}
+
+function canSend() {
+  $('send').disabled = !state.doc || state.busy || !!state.adding
 }
 
 // ── Before the first question ──
@@ -190,6 +218,7 @@ const STARTERS = {
   youtube: ['What happens in this video?', 'Give me the main points', 'What’s the one thing to remember?'],
   pdf: ['Summarise this', 'List every date and deadline', 'What should I watch out for?'],
   page: ['What is this about?', 'Give me the main points', 'What should I remember?'],
+  library: ['What’s in my library?', 'List every date and deadline', 'What should I do next?'],
   home: ['What can DocuMind do?', 'How do I connect my apps?', 'How do I share with my team?'],
 }
 
@@ -224,8 +253,8 @@ function showStarters() {
     )
     return
   }
-  head.append('Ask it ', el('em', '', 'anything'))
-  const kind = state.doc.media?.kind === 'youtube' ? 'youtube' : state.doc.file_type === 'pdf' ? 'pdf' : isHome(state.doc.source_url) ? 'home' : 'page'
+  head.append(state.doc.library ? 'Ask them ' : 'Ask it ', el('em', '', 'anything'))
+  const kind = state.doc.library ? 'library' : state.doc.media?.kind === 'youtube' ? 'youtube' : state.doc.file_type === 'pdf' ? 'pdf' : isHome(state.doc.source_url) ? 'home' : 'page'
   const hand = el('div', 'hand')
   STARTERS[kind].forEach((q, n) => {
     const b = el('button', 'deal', el('span', '', q), icon('up'))
@@ -272,10 +301,12 @@ async function inTab(tab, files, func, args) {
 
 async function addPage() {
   const tab = state.tab
-  if (!tab?.url) return
-  state.busy = true
+  if (!tab?.url || state.adding) return
+  const on = (state.adding = place(tab))
+  // what happens is said on the page's tag, unless another page is there by now
+  const say = (msg) => still(on) && pageStatus(msg)
   $('add').disabled = true
-  $('send').disabled = true
+  canSend()
   showTag('reading')
   pageStatus('Reading the page…')
   try {
@@ -289,20 +320,24 @@ async function addPage() {
     }
     if (kind === 'pdf' || captured?.kind === 'pdf') {
       if (!/^https?:/.test(tab.url)) throw new Error('This PDF is on your computer: upload it in DocuMind instead.')
-      pageStatus('Fetching the PDF…')
+      say('Fetching the PDF…')
       created = await importUrl(tab.url)
     } else {
-      pageStatus(captured.kind === 'youtube' ? `Sending the transcript (${captured.pages.length} parts)…` : 'Sending the text…')
+      if (captured.kind === 'page' && captured.at) captured.url = canonical(captured.at)
+      say(captured.kind === 'youtube' ? `Sending the transcript (${captured.pages.length} parts)…` : 'Sending the text…')
       created = await importText(captured)
     }
-    pageStatus('Getting it ready…')
-    await waitIndexed(created.id)
+    say('Getting it ready…')
+    await waitIndexed(created.id, on, say)
   } catch (e) {
-    pageStatus(e instanceof ApiError || e instanceof Error ? e.message : String(e), true)
+    const why = e instanceof Error ? e.message : String(e)
+    if (still(on)) pageStatus(why, true)
+    else status(`“${tab.title}” wasn’t added. ${why}`, true)
   } finally {
-    state.busy = false
+    state.adding = null
     await refreshDocs()
     await refreshTab()
+    canSend()
   }
 }
 
@@ -316,6 +351,9 @@ const VERDICT = {
 async function checkPage() {
   const tab = state.tab
   if (!tab?.url) return
+  const run = ++state.checks
+  const mine = () => state.checks === run
+  state.checking = true
   const box = $('check-result')
   const looking = el('p', '', 'Reading what to check…')
   box.hidden = false
@@ -329,11 +367,13 @@ async function checkPage() {
     if (!text) {
       const captured = await inTab(tab, ['vendor/Readability.js', 'page/capture.js'], () => globalThis.__documindCapture())
       if (!captured || captured.error) throw new Error(captured?.error || 'Couldn’t read this page.')
-      text = captured.pages.map((p) => p.text).join('\n\n')
+      text = (captured.pages || []).map((p) => p.text).join('\n\n')
     }
+    if (!mine()) return
     text = text.slice(0, 8000)
     looking.textContent = 'Checking each claim against your documents…'
     const r = await checkText(text)
+    if (!mine()) return
     if (!r.claims.length) {
       box.replaceChildren(el('p', 'verdict', 'Nothing to check', el('small', '', 'There are no factual claims here.')))
       return
@@ -352,25 +392,28 @@ async function checkPage() {
     })
     box.replaceChildren(head, tally, list)
   } catch (e) {
-    box.replaceChildren(el('p', 'say error', e.message || String(e)))
+    if (mine()) box.replaceChildren(el('p', 'say error', e.message || String(e)))
   } finally {
-    $('check').disabled = false
+    if (mine()) {
+      state.checking = false
+      $('check').disabled = false
+    }
   }
 }
 
-async function waitIndexed(id) {
+async function waitIndexed(id, on, say) {
   for (let i = 0; i < 400; i++) {
     const d = (await listDocuments()).find((x) => x.id === id)
     if (!d) throw new Error('The document disappeared while it was being indexed.')
     if (d.status === 'indexed') {
       state.docs = await listDocuments()
       await refreshDocs()
-      selectDoc(id)
-      pageStatus('In your library')
+      if (still(on)) selectDoc(id)
+      say('In your library')
       return
     }
     if (d.status === 'failed') throw new Error(d.error || 'Indexing failed.')
-    pageStatus(d.progress || (d.queue_position > 1 ? `Waiting in line · ${d.queue_position - 1} ahead` : 'Getting it ready…'))
+    say(d.progress || (d.queue_position > 1 ? `Waiting in line · ${d.queue_position - 1} ahead` : 'Getting it ready…'))
     await new Promise((r) => setTimeout(r, 1500))
   }
   throw new Error('Indexing is taking unusually long; check DocuMind later.')
@@ -470,6 +513,7 @@ function inline(into, text, sources, webSources) {
 }
 
 function textFragmentUrl(url, passage) {
+  if (url.includes('#')) return url
   const words = passage.replace(/\s+/g, ' ').trim().split(' ').filter((w) => /\w/.test(w)).slice(2, 10)
   return words.length >= 3 ? `${url.split('#')[0]}#:~:text=${encodeURIComponent(words.join(' '))}` : url
 }
@@ -485,8 +529,8 @@ async function openSlip(slip, doc, src) {
 /** A citation: show the passage on the page (highlight), or play the video from that moment. */
 async function showSource(n, sources, from) {
   const src = sources?.[n - 1]
-  const doc = state.doc
-  if (!src || !doc) return
+  const doc = src && docOf(src, state.doc)
+  if (!doc) return
   if (isHome(doc.source_url)) {
     const turn = from?.closest('.turn')
     if (!turn?.querySelector(`.slip[data-n="${n}"]`)) turn?.querySelector('.more-slips')?.click()
@@ -533,15 +577,20 @@ async function showSource(n, sources, from) {
   await chrome.tabs.create({ url: onThePage ? `${s.web}/chat?docId=${doc.id}` : url })
 }
 
+/** The document a passage is from (asked of the whole library, each passage has its own). */
+const docOf = (src, doc) => (doc?.library ? state.docs.find((d) => d.id === src.doc_id) || { id: src.doc_id, filename: src.filename || 'Document' } : doc)
+
 const CITED = /\[(\d{1,2})\]|【(\d{1,2})/g
 
 /** Where the answer came from, as slips of paper: the ones it cites, then the rest behind a button. */
-function slips(doc, sources, answer) {
+function slips(asked, sources, answer) {
   const cited = new Set([...answer.matchAll(CITED)].map((m) => Number(m[1] || m[2])))
   const box = el('div', 'sources')
-  const video = doc.media?.kind === 'youtube'
   const slip = (src, i, k) => {
-    const where = video ? `At ${fmtTime(doc.media.timestamps?.[src.page - 1] ?? 0)}` : doc.file_type === 'pdf' ? `Page ${src.page}` : isHome(doc.source_url) ? 'DocuMind’s guide' : doc.source_url ? 'On this page' : `Page ${src.page}`
+    const doc = docOf(src, asked)
+    const video = doc.media?.kind === 'youtube'
+    const spot = video ? `At ${fmtTime(doc.media.timestamps?.[src.page - 1] ?? 0)}` : doc.file_type === 'pdf' ? `Page ${src.page}` : isHome(doc.source_url) ? 'DocuMind’s guide' : doc.source_url ? 'On this page' : `Page ${src.page}`
+    const where = asked.library ? `${doc.filename.replace(/\.(pdf|docx|txt)$/i, '')}${spot.startsWith('On ') ? '' : `, ${spot.toLowerCase()}`}` : spot
     const go = isHome(doc.source_url) ? el('span', 'slip-go', 'Read') : el('span', 'slip-go', video ? 'Play' : 'Show', icon('out'))
     const b = el('button', 'slip', el('span', 'slip-top', el('span', 'slip-n', String(i + 1)), where, go), el('span', 'slip-text', src.text.replace(/\s+/g, ' ').trim()))
     b.type = 'button'
@@ -573,10 +622,11 @@ function link(turn) {
 }
 
 async function sendQuestion(question) {
-  if (!state.doc || !question.trim()) return
+  if (!state.doc || state.busy || !question.trim()) return
   const doc = state.doc
+  const says = (msg) => state.doc?.id === doc.id && status(msg, true)      // not under another document's conversation
   state.busy = true
-  $('send').disabled = true
+  canSend()
   status('')
   const q = el('div', 'msg-user', question)
   const a = el('div', 'msg-answer', el('div', 'looking', leafing(), 'Finding the lines that answer it…'))
@@ -589,7 +639,7 @@ async function sendQuestion(question) {
   turn.style.minHeight = `${scroll.clientHeight - 30}px`
   turn.scrollIntoView({ block: 'start', behavior: 'smooth' })
   try {
-    const res = await ask({ question, docId: doc.id, sessionId: await sessionFor(doc.id), web: !isHome(doc.source_url) })
+    const res = await ask({ question, docId: doc.library ? undefined : doc.id, sessionId: await sessionFor(doc.id), web: !isHome(doc.source_url) })
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
@@ -617,16 +667,17 @@ async function sendQuestion(question) {
     }
     if (sources.length) a.append(slips(doc, sources, parsed.answer))
     if (parsed.sessionId) await rememberSession(doc.id, parsed.sessionId)
-    if (!parsed.complete) status('The answer was cut off. Ask again.', true)
+    if (!parsed.complete) says('The answer was cut off. Ask again.')
   } catch (e) {
     a.classList.remove('caret')
-    a.replaceChildren()
+    const why = e.status === 429 ? `Limit reached. ${e.message}` : e.message
+    a.replaceChildren(el('p', 'say error', 'No answer came.'))
     if (e instanceof ApiError && e.status === 404) await forgetSession(doc.id)
-    status(e.status === 429 ? `Limit reached. ${e.message}` : e.message, true)
+    says(why)
   } finally {
     state.busy = false
-    $('send').disabled = !state.doc
-    if (state.tab) $('add').disabled = !kindOf(state.tab.url || '') || $('page').dataset.state === 'added'
+    canSend()
+    refreshTab()
   }
 }
 
@@ -655,6 +706,7 @@ async function toggleMic() {
     return
   }
   const chunks = []
+  const about = state.doc.id
   recorder = new MediaRecorder(stream)
   recorder.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data)
   recorder.onstop = async () => {
@@ -663,9 +715,12 @@ async function toggleMic() {
     $('mic').classList.remove('recording')
     status('Transcribing…')
     try {
-      const { text } = await transcribe(new Blob(chunks, { type: 'audio/webm' }), state.doc?.id)
+      const { text } = await transcribe(new Blob(chunks, { type: 'audio/webm' }), about === LIBRARY.id ? undefined : about)
       status('')
-      if (text?.trim()) await sendQuestion(text.trim())
+      if (text?.trim() && (state.busy || state.doc?.id !== about)) {
+        $('question').value = text.trim()                // it was said about something else, or an answer is being written
+        status('This is what you said. Send it when you’re ready.')
+      } else if (text?.trim()) await sendQuestion(text.trim())
       else status('Nothing was heard. Try again.', true)
     } catch (err) {
       status(err.message, true)
@@ -688,6 +743,8 @@ async function setBubble(site, on, box) {
     return
   }
   await setSite(site, on)
+  const left = await sitesOn()
+  for (const s of SITES) if ($(`bubble-${s.id}`)) $(`bubble-${s.id}`).checked = left.has(s.id)
   says.textContent = site.id === 'all' ? (on ? 'On for every site.' : 'Off, except where it’s switched on below.') : `${on ? 'On' : 'Off'} for ${site.name}.`
 }
 
@@ -726,25 +783,33 @@ async function explainSelection() {
   return `Explain this part in plain words: “${text.length > 400 ? `${text.slice(0, 400)}…` : text}”`
 }
 
-// Opened from the tile: do what was asked. A fact-check needs only the page's text; anything else adds the page first
-// (or finds it in the library).
+// Opened from the tile: do what was asked, on the page it was asked on. A fact-check needs only the page's text; a question
+// adds the page first (or finds it in the library); with nothing asked, the panel only opens.
 async function fromBubble() {
   const { openedFrom } = (await chrome.storage.session?.get('openedFrom').catch(() => ({}))) || {}
   if (!openedFrom || Date.now() - openedFrom.at > 60_000) return
-  await chrome.storage.session.remove('openedFrom').catch(() => {})
   await refreshTab()
-  if (state.tab?.id !== openedFrom.tabId) return
+  if (state.tab?.id !== openedFrom.tabId || state.did === openedFrom.at) return      // another window's, or already done
+  state.did = openedFrom.at
+  await chrome.storage.session.remove('openedFrom').catch(() => {})
   if (!$('settings').hidden) await showSettings(false)
   const { then } = openedFrom
+  const on = place(state.tab)
+  if (openedFrom.url && canonical(openedFrom.url) !== on.url) return status('The page changed before DocuMind could read it. Press the tile again.')
+  if (!then) return $('question').focus()
   if (then === 'check') return checkPage()
   const question = await Promise.resolve(QUICK[then]?.()).catch(() => null)
-  if (!$('add').disabled) await addPage()
-  for (let i = 0; i < 60 && $('page').dataset.state === 'reading'; i++) {      // it was already on its way in
+  if (still(on) && $('page').dataset.state === 'new') await addPage()
+  for (let i = 0; i < 60 && still(on) && $('page').dataset.state === 'reading'; i++) {      // it was already on its way in
     await new Promise((r) => setTimeout(r, 1500))
     await refreshDocs()
     await refreshTab()
   }
-  if (question && $('page').dataset.state === 'added' && !state.busy) return sendQuestion(question)
+  if (!still(on)) return status('That page is in your library. Go back to it to ask about it.')
+  if (question && $('page').dataset.state === 'added' && !state.busy) {
+    selectDoc(docOfPage(state.tab.url)?.id)
+    return sendQuestion(question)
+  }
   $('question').focus()
 }
 
@@ -861,6 +926,7 @@ chrome.tabs.onUpdated.addListener((_id, info) => {
   await showSettings(false)
   const f = await features()
   if (f && Object.keys(f).length && !f.pairing) $('settings-btn').title = 'Settings (pairing needs a newer DocuMind server)'
+  state.libraryOn = !!f?.collections
   showStarters()
   await refreshDocs()
   await refreshTab()

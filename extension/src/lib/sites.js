@@ -41,6 +41,20 @@ async function turnOn(site) {
   await eachTab(site, TILE)
 }
 
+/** Off means off: the browser's permission goes back too, unless another switch is using it. */
+async function letGo(site) {
+  const on = await sitesOn()
+  const used = new Set(SITES.filter((s) => on.has(s.id)).flatMap((s) => s.matches))
+  const origins = site.matches.filter((m) => !used.has(m))
+  if (origins.length) await chrome.permissions.remove({ origins }).catch(() => {})      // its own website is built in: refused
+  // giving "every site" back can take other sites' along: their switches must not say on
+  for (const s of SITES) {
+    if (on.has(s.id) && !(await chrome.permissions.contains({ origins: s.matches }).catch(() => true))) {
+      await chrome.scripting.unregisterContentScripts({ ids: [s.reg] }).catch(() => {})
+    }
+  }
+}
+
 /** Switches a site on or off. The browser's permission must already be there. */
 export async function setSite(site, on) {
   if (on) {
@@ -53,6 +67,7 @@ export async function setSite(site, on) {
       await eachTab(site, { func: () => document.getElementById('documind-bubble-host')?.remove() })
       for (const s of SITES) if (still.has(s.id)) await eachTab(s, TILE)
     }
+    await letGo(site)
   }
   await chrome.storage.local.set({ bubbleOn: [...(await sitesOn())] })
 }
