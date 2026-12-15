@@ -62,7 +62,7 @@ export function DotField({ className }: { className?: string }) {
       const [cr, cg, cb] = ctx.getImageData(0, 0, 1, 1).data
       ctx.clearRect(0, 0, 1, 1)
       const lightText = (cr * 299 + cg * 587 + cb * 114) / 1000 > 128
-      dotColor = `rgba(${cr},${cg},${cb},${lightText ? 0.3 : 0.11})`
+      dotColor = `rgba(${cr},${cg},${cb},${lightText ? 0.24 : 0.11})`
     }
 
     const onMove = (e: PointerEvent) => {
