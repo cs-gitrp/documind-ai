@@ -226,6 +226,8 @@ export interface SessionItem {
   title: string
   documentId: string
   documentName: string
+  /** chats across documents: their chosen documents, or 'all' for the whole library */
+  sources?: 'all' | string[]
   messageCount: number
   createdAt: Date
   updatedAt: Date

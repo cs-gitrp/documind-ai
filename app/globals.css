@@ -552,3 +552,24 @@ input[type='range'].range::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .orbit-flow, .orbit-core::before, .orbit-core::after { animation: none; }
 }
+
+/* ── New chat: the stage and the floating apps ────────── */
+.nc-stage {
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 0) 0 0 / 26px 26px,
+    radial-gradient(60% 55% at 50% 45%, color-mix(in oklab, var(--brand) 7%, transparent), transparent 70%);
+  mask-image: radial-gradient(85% 80% at 50% 50%, #000 55%, transparent 100%);
+}
+.nc-float { animation: nc-float 6.4s ease-in-out infinite; }
+@keyframes nc-float {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+  50% { transform: translate(-50%, -50%) translateY(-10px); }
+}
+.nc-mark { animation: nc-glow 5s ease-in-out infinite; }
+@keyframes nc-glow {
+  0%, 100% { box-shadow: var(--shadow-md); }
+  50% { box-shadow: var(--shadow-md), 0 0 0 6px color-mix(in oklab, var(--brand) 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc-float, .nc-mark { animation: none; }
+}

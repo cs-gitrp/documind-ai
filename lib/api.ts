@@ -200,7 +200,10 @@ export function getDownloadUrl(doc: Pick<DocumentItem, 'id' | 'downloadToken'>, 
 
 export function sendMessage(opts: {
   query: string
+  /** one document; empty for a chat across documents (the new chat screen) */
   documentId: string
+  /** that chat's chosen documents; leave out to ask the whole library */
+  documentIds?: string[]
   sessionId?: string | null
   mode: ChatMode
   signal?: AbortSignal
@@ -220,7 +223,7 @@ export function sendMessage(opts: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       query: opts.query,
-      document_id: opts.documentId,
+      ...(opts.documentId ? { document_id: opts.documentId } : opts.documentIds?.length ? { document_ids: opts.documentIds } : {}),
       session_id: opts.sessionId || null,
       mode: opts.mode,
       ...(opts.voice && { voice: true }),
@@ -262,8 +265,13 @@ export async function getChatSessions(docNames: Record<string, string> = {}): Pr
   return (Array.isArray(data) ? data : []).map((s) => ({
     id: s.id,
     title: s.title || 'Untitled conversation',
-    documentId: s.document_id,
-    documentName: docNames[s.document_id] || 'Removed document',
+    documentId: s.document_id || '',
+    documentName: s.document_id
+      ? docNames[s.document_id] || 'Removed document'
+      : Array.isArray(s.sources)
+        ? `${s.sources.length} document${s.sources.length === 1 ? '' : 's'}`
+        : 'Your library',
+    sources: s.document_id ? undefined : s.sources === 'all' || !s.sources ? 'all' : s.sources,
     messageCount: s.message_count || 0,
     createdAt: parseDate(s.created_at),
     updatedAt: parseDate(s.updated_at || s.created_at),

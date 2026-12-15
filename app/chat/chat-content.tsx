@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, Library, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -47,6 +47,7 @@ import { useFeature } from '@/lib/features'
 import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
 import { Composer, type ComposerHandle } from '@/components/chat/composer'
+import { NewChatHome } from '@/components/chat/new-chat-home'
 
 const SUGGESTIONS = [
   { title: 'Summarise', prompt: 'Give me a concise summary of this document with its key points.' },
@@ -92,6 +93,8 @@ export default function ChatContent() {
   const ready = useMemo(() => documents.filter((d) => d.status === 'indexed'), [documents])
 
   const [docId, setDocId] = useState('')
+  /** A chat across documents (no docId): the documents it was given; none = the whole library. */
+  const [scope, setScope] = useState<string[]>([])
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
@@ -182,14 +185,15 @@ export default function ChatContent() {
     const qQuestion = params.get('q')
     const isNew = params.has('new')
 
-    const sessionDoc = qSession ? sessions.find((s) => s.id === qSession)?.documentId : undefined
-    const savedDoc = sessionStorage.getItem('documind_doc_id')
-    const target =
-      [qDoc, sessionDoc, savedDoc].find((id) => id && ready.some((d) => d.id === id)) || ready[0]?.id || ''
+    // No document is picked in advance: without one in the link or the conversation, the chat asks across the
+    // library until the person adds sources (the new chat screen).
+    const saved = isNew ? null : sessionStorage.getItem('documind_session_id')
+    const savedSession = saved ? sessions.find((s) => s.id === saved) : undefined
+    const targetSession = qSession || (savedSession && (!qDoc || savedSession.documentId === qDoc) ? saved : null)
+    const sess = targetSession ? sessions.find((s) => s.id === targetSession) : undefined
+    const target = [qDoc, sess?.documentId].find((id) => id && ready.some((d) => d.id === id)) || ''
     setDocId(target)
-    if (target) sessionStorage.setItem('documind_doc_id', target)
-
-    const targetSession = qSession || (isNew ? null : sessionStorage.getItem('documind_session_id'))
+    setScope(!target && Array.isArray(sess?.sources) ? sess.sources : [])
     setMessages([])
     setEvidenceFor(null)
     setSessionId(null)
@@ -241,7 +245,7 @@ export default function ChatContent() {
   // ── Sending ──
   const send = useCallback(
     async (text: string, opts: { replaceLast?: boolean; voice?: Heard; mode?: ChatMode } = {}) => {
-      if (!docId || busyRef.current) return
+      if (busyRef.current) return
       const controller = new AbortController()
       abortRef.current = controller
       const assistantId = nextId()
@@ -281,6 +285,7 @@ export default function ChatContent() {
         const res = await sendMessage({
           query: text,
           documentId: docId,
+          documentIds: docId ? undefined : scope,
           sessionId,
           mode: usedMode,
           signal: controller.signal,
@@ -366,13 +371,13 @@ export default function ChatContent() {
         abortRef.current = null
       }
     },
-    [docId, mode, sessionId, mapSources, refresh, readingLevelOn, notionConnected, notionInChat],
+    [docId, scope, mode, sessionId, mapSources, refresh, readingLevelOn, notionConnected, notionInChat],
   )
   sendRef.current = send
 
   // Question handed over from the home page.
   useEffect(() => {
-    if (!docId || restoring || busy || !pendingQuestion.current) return
+    if (restoring || busy || !pendingQuestion.current) return
     const q = pendingQuestion.current
     pendingQuestion.current = null
     send(q)
@@ -542,19 +547,59 @@ export default function ChatContent() {
   }
 
   // ── Render ──
-  if (!loading && ready.length === 0) {
+  if (!loading && ready.length === 0 && docId) {
     return <NoDocuments processing={documents.some((d) => d.status === 'processing')} />
   }
 
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
+  // The new chat screen: no document, nothing asked yet.
+  const home = !docId && messages.length === 0 && !restoring
+  const pendingScope = scope.some((id) => documents.find((d) => d.id === id)?.status !== 'indexed')
+  const scopeLabel = scope.length
+    ? scope.length === 1
+      ? documents.find((d) => d.id === scope[0])?.filename || '1 document'
+      : `${scope.length} documents`
+    : 'All your documents'
+  const composerEl = (
+    <Composer
+      ref={composerRef}
+      autoAvailable={autoOn}
+      onSend={(t) => send(t)}
+      onStop={stop}
+      busy={busy}
+      disabled={docId ? !doc : pendingScope}
+      mode={mode}
+      onModeChange={changeMode}
+      placeholder={
+        doc ? `Ask about ${doc.filename}…` : pendingScope ? 'Getting your documents ready…' : scope.length ? `Ask about ${scopeLabel}…` : 'Ask anything across your documents…'
+      }
+      extra={
+        !handsFree && (
+          <>
+            {notionConnected && (
+              <span className="hidden sm:inline-flex">
+                <NotionChip on={notionInChat} onChange={setNotionInChat} />
+              </span>
+            )}
+            <VoiceControls disabled={busy || (docId ? !doc : pendingScope)} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />
+          </>
+        )
+      }
+    />
+  )
 
   return (
     <SourceViewerProvider doc={doc}>
       <GlossaryProvider entries={briefState.status === 'ready' ? briefState.artifact.payload.glossary : []}>
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
+        {home ? (
+          <NewChatHome scope={scope} onScope={setScope} composer={composerEl} />
+        ) : (
+        <>
         {/* Chat header */}
         <div className="flex items-center gap-2 border-b border-border/70 px-3 py-2 sm:px-5">
+          {docId ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex min-w-0 max-w-[70%] items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted sm:max-w-md"
@@ -593,6 +638,17 @@ export default function ChatContent() {
               </Link>
             </DropdownMenuContent>
           </DropdownMenu>
+          ) : (
+            <span className="flex min-w-0 items-center gap-2.5 px-2 py-1.5" title="This chat answers across these documents">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card">
+                <Library className="size-3.5 text-muted-foreground" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{scopeLabel}</span>
+                <span className="block text-[11px] text-muted-foreground">Answers cite each document by name</span>
+              </span>
+            </span>
+          )}
 
           <div className="ml-auto flex items-center gap-1">
             {mapOn && doc && (
@@ -742,30 +798,14 @@ export default function ChatContent() {
               </button>
             </div>
           )}
-          <Composer
-            ref={composerRef}
-            autoAvailable={autoOn}
-            onSend={(t) => send(t)}
-            onStop={stop}
-            busy={busy}
-            disabled={!doc}
-            mode={mode}
-            onModeChange={changeMode}
-            placeholder={doc ? `Ask about ${doc.filename}…` : 'Choose a document first'}
-            extra={
-              !handsFree && (
-                <>
-                  {notionConnected && <NotionChip on={notionInChat} onChange={setNotionInChat} />}
-                  <VoiceControls disabled={!doc || busy} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />
-                </>
-              )
-            }
-          />
+          {composerEl}
         </div>
+        </>
+        )}
       </div>
 
       {/* Evidence: side panel on wide screens */}
-      {evidenceOpen && (
+      {evidenceOpen && !home && (
         <EvidencePanel
           sources={evidenceSources}
           question={evidenceQuestion}
