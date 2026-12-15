@@ -777,7 +777,8 @@ const PLACES = { documents: 'Library', chat: 'Ask', collections: 'Collections', 
 
 /** What's selected on the page, as a question about it. */
 async function explainSelection() {
-  const text = (await inTab(state.tab, [], () => String(globalThis.getSelection?.() || '').trim())).replace(/\s+/g, ' ')
+  // without footnote marks ("world.[3][4]"): the model reads them as DocuMind's own citation numbers
+  const text = (await inTab(state.tab, [], () => String(globalThis.getSelection?.() || '').trim())).replace(/\[(?:\d{1,3}|[a-z]|citation needed|note \d+)\]/gi, '').replace(/\s+/g, ' ').trim()
   if (!text) return null
   return `Explain this part in plain words: “${text.length > 400 ? `${text.slice(0, 400)}…` : text}”`
 }
