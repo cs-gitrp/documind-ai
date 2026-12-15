@@ -636,3 +636,31 @@ export function createNotionPage(title: string, content: string) {
     body: JSON.stringify({ title, content }),
   })
 }
+
+// ── Action items into work apps (Linear, Jira) ─────────
+
+export type TaskTarget = { id: string; name: string; key?: string; url?: string }
+
+export function getLinearTeams() {
+  return request<{ teams: TaskTarget[] }>('/api/connectors/linear/teams')
+}
+
+export function getJiraSites() {
+  return request<{ sites: TaskTarget[] }>('/api/connectors/atlassian/sites')
+}
+
+export function getJiraProjects(site: string) {
+  return request<{ projects: { key: string; name: string }[] }>(`/api/connectors/atlassian/projects?site=${encodeURIComponent(site)}`)
+}
+
+/** An act: call it only from the person's Approve on the preview. */
+export function createTask(
+  app: 'linear' | 'atlassian',
+  body: { title: string; description: string; due?: string | null; team?: string; site?: string; project?: string },
+) {
+  return request<{ url: string | null; key: string | null }>(`/api/connectors/${app}/tasks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
