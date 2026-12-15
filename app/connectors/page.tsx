@@ -80,7 +80,7 @@ function Featured({ c, onOpen }: { c: ConnectorInfo; onOpen: () => void }) {
   }
   const steps = [
     { icon: Plug, title: `Sign in to ${c.name}`, text: 'In its own window. DocuMind registers itself, nothing to set up.' },
-    { icon: MousePointerClick, title: 'Pick the pages to share', text: 'DocuMind sees only those, never your whole workspace.' },
+    { icon: MousePointerClick, title: 'Approve in Notion', text: 'DocuMind reads what you can open; it never changes anything without you.' },
     { icon: MessageSquareQuote, title: 'Ask as usual', text: 'When a document doesn’t cover it, answers cite your pages.' },
   ]
   return (

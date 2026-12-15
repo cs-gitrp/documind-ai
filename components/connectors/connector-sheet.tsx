@@ -193,7 +193,7 @@ function NotionSearch({ canImport }: { canImport: boolean }) {
       </form>
       {hits && (
         <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {hits.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">No pages matched. DocuMind only sees the pages you shared while connecting.</li>}
+          {hits.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">No pages matched. Try a word from the page’s title or text.</li>}
           {hits.map((h) => {
             const st = state[h.id]
             return (
@@ -361,7 +361,7 @@ export function ConnectorSheet({
                     </p>
                   )}
                   <ul className="space-y-2.5 text-sm">
-                    <li className="flex gap-2.5"><Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> {c.sees}. You choose them in {c.name}’s own window.</li>
+                    <li className="flex gap-2.5"><Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> {c.sees}. Nothing changes in {c.name} without you.</li>
                     <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> Creating anything in {c.name} always waits for your approval.</li>
                     <li className="flex gap-2.5"><Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> The sign-in stays encrypted on DocuMind’s server; disconnecting deletes it.</li>
                   </ul>
