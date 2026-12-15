@@ -159,6 +159,9 @@ svg.i { overflow: visible; }
 .hang[data-state='added'] .tag-status.error { color: var(--bad); }
 .hang[data-state='added'] .tag-acts { flex-wrap: nowrap; margin: 0 -8px 0 0; }
 .hang[data-state='added'] .btn { height: 30px; }
+#again { padding: 0 8px; }
+.hang:not([data-state='added']) #again { display: none; }
+@media (max-width: 370px) { .hang[data-state='added'] .tag-row { flex-wrap: wrap; gap: 4px; } .hang[data-state='added'] .tag-status { flex: 1 0 100%; } .hang[data-state='added'] .tag-acts { margin-left: -8px; } }
 .hang[data-state='reading'] .title span { animation: read 1900ms ease-in-out infinite; }
 @keyframes read { 0% { background-size: 0% 0.5em; } 60%, 80% { background-size: 100% 0.5em; background-position: 0 88%; } 81% { background-position: 100% 88%; } 100% { background-size: 0% 0.5em; background-position: 100% 88%; } }
 

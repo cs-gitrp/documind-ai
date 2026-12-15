@@ -141,17 +141,16 @@ async function refreshTab() {
     swing()
   }
   $('add').disabled = !kind || !!state.adding
-  $('add').title = ''
   $('check').disabled = kind !== 'page' || state.checking
   if (state.adding && still(state.adding)) {
     $('add-text').textContent = 'Adding…'
     showTag('reading', kind)
   } else if (match && match.status !== 'failed') {
     const done = match.status === 'indexed'
-    const again = done && kind === 'page' && !home        // a page can have changed since it was read
-    $('add-text').textContent = again ? 'Read it again' : done ? 'Added' : 'Adding…'
-    if (again) $('add').title = 'Add it as it is now'
-    else $('add').disabled = true
+    $('add-text').textContent = done ? 'Added' : 'Adding…'
+    $('add').disabled = true
+    $('again').hidden = !(done && kind === 'page' && !home)        // a page can have changed since it was read
+    $('again').disabled = !!state.adding
     showTag(done ? 'added' : 'reading', kind)
     if (state.pageError !== (tab?.url || '')) pageStatus(done ? 'In your library' : match.progress || 'Reading it…')
     if (!state.doc?.library) selectDoc(match.id)
@@ -873,6 +872,7 @@ const syncDoc = picker($('doc'))
 const syncServer = picker($('server'))
 
 $('add').addEventListener('click', () => askAgain().then(addPage))
+$('again').addEventListener('click', () => askAgain().then(addPage))
 $('check').addEventListener('click', () => askAgain().then(checkPage))
 $('doc').addEventListener('change', updateDoc)
 $('composer').addEventListener('submit', (e) => {
