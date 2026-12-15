@@ -10,6 +10,7 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
 
 export const metadata: Metadata = {
+  applicationName: 'DocuMind', // the browser extension knows DocuMind's own pages by it
   title: {
     default: 'DocuMind: answers grounded in your documents',
     template: '%s · DocuMind',

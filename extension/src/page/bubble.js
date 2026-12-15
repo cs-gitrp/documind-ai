@@ -26,6 +26,21 @@
     { id: 'check', text: 'Fact-check what I selected' },
     { id: 'points', text: 'Give me the main points' },
   ]
+  const ON_VIDEO = [
+    { id: 'points', text: 'Give me the main points' },
+    { id: 'simple', text: 'Explain it simply' },
+    { id: 'remember', text: 'What should I remember?' },
+  ]
+  const ON_DOCUMIND = [
+    { id: 'what', text: 'What can DocuMind do?' },
+    { id: 'how', text: 'How does this page work?' },
+  ]
+  /** What it offers here, now (a site like YouTube changes page without loading). */
+  const offers = () => {
+    if (document.querySelector('meta[name="application-name"]')?.content === 'DocuMind' && !location.pathname.startsWith('/share/')) return ON_DOCUMIND
+    if (/(^|\.)youtube\.com$/.test(location.hostname)) return location.pathname === '/watch' ? ON_VIDEO : []
+    return picked() ? ON_SELECTION : ACTIONS
+  }
   const picked = () => String(getSelection?.() || '').trim().split(/\s+/).length >= 5
 
   const host = document.createElement('div')
@@ -67,6 +82,7 @@
       .wrap.down .cord { top: 0; bottom: 20px; transform-origin: 50% 0; }
       .wrap.left .cord { right: auto; left: 22px; }
       .wrap.open .cord { transform: none; transition: transform .42s cubic-bezier(.16,1,.3,1); }
+      .wrap.bare .string { display: none; }
       .act { position: relative; z-index: 1; display: flex; align-items: center; min-height: 40px; padding: 8px 44px 8px 16px; border-radius: 13px; background: #faf7f0; color: #24211c; white-space: nowrap; opacity: 0; transform-origin: calc(100% - 24px) 50%; transform: translateY(14px) rotate(5deg) scale(.94);
         box-shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.1), 0 10px 24px -8px rgba(0,0,0,.34); transition: opacity .14s, transform .2s, box-shadow .2s; }
       .wrap.left .act { padding: 8px 16px 8px 44px; transform-origin: 24px 50%; transform: translateY(14px) rotate(-5deg) scale(.94); }
@@ -128,7 +144,7 @@
   const open = () => {
     clearTimeout(closing)
     if (held || wrap.classList.contains('open')) return
-    const list = picked() ? ON_SELECTION : ACTIONS
+    const list = offers()
     string.querySelectorAll('.act').forEach((b) => b.remove())
     list.forEach((a, i) => {
       const b = document.createElement('button')
@@ -143,6 +159,7 @@
     })
     void string.offsetWidth
     wrap.classList.add('open')
+    wrap.classList.toggle('bare', !list.length)
   }
   const close = () => {
     clearTimeout(closing)

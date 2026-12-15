@@ -187,8 +187,21 @@
              url: `https://docs.google.com/document/d/${id}/edit`, pages }
   }
 
-  globalThis.__documindCapture = async () => {
+  /** On DocuMind itself: the guide it publishes (public/about-documind.txt), not the words that happen to be on screen. */
+  async function guideCapture() {
+    const res = await fetch('/about-documind.txt', { credentials: 'omit' }).catch(() => null)
+    if (!res?.ok || !/text\/plain/.test(res.headers.get('content-type') || '')) return null
+    const pages = (await res.text()).replace(/\r/g, '').split(/^(?=## )/m).map((s) => ({ text: clean(s.replace(/^#+ /gm, '')) }))
+      .filter((s) => words(s.text) >= MIN_WORDS)
+    return pages.length ? { kind: 'page', title: 'About DocuMind', url: `${location.origin}/`, pages } : null
+  }
+
+  globalThis.__documindCapture = async (home = false) => {
     try {
+      if (home) {
+        const guide = await guideCapture()
+        if (guide) return guide
+      }
       if (document.contentType === 'application/pdf') {
         return { kind: 'pdf', title: document.title || 'PDF', url: location.href }
       }

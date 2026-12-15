@@ -74,7 +74,8 @@ const TEST = process.argv.includes('--test')
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 const API = 'https://cs-hug-documind.hf.space'
 const WEB = 'https://documind-ai-ashy-ten.vercel.app'
-const hosts = [`${API}/*`, ...(DEV ? ['http://127.0.0.1:8000/*', 'http://localhost:8000/*', 'http://127.0.0.1:8001/*'] : [])]
+// DocuMind's server and its own website (where the floating tile is on from the start); no other site.
+const hosts = [`${API}/*`, `${WEB}/*`, ...(DEV ? ['http://127.0.0.1:8000/*', 'http://localhost:8000/*', 'http://127.0.0.1:8001/*', 'http://localhost/*'] : [])]
 
 const common = {
   manifest_version: 3,
@@ -86,7 +87,7 @@ const common = {
   action: { default_title: 'Ask this page with DocuMind', default_icon: { 16: 'icons/16.png', 32: 'icons/32.png' } },
   // activeTab: read the tab only after the user clicks; scripting: run the reader in that tab; storage: settings.
   permissions: ['activeTab', 'scripting', 'storage'],
-  // The DocuMind API only. A page outside the click grant is asked for one site at a time (optional).
+  // DocuMind only. A page outside the click grant is asked for one site at a time (optional).
   host_permissions: hosts,
   optional_host_permissions: ['https://*/*', 'http://*/*'],
   commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+D' }, description: 'Open DocuMind for this page' } },

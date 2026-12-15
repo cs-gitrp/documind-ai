@@ -4,6 +4,7 @@ import {
   ApiError, ask, checkText, claimPairing, features, forgetSession, getChunk, getSettings, importText, importUrl, listDocuments,
   rememberSession, sessionFor, setSettings, transcribe,
 } from './lib/api.js'
+import { SITES, setSite, sitesOn } from './lib/sites.js'
 import { parseStream } from './lib/stream.js'
 import { Cord } from './ui/cord.js'
 import { icon, picker } from './ui/picker.js'
@@ -66,10 +67,21 @@ function pageStatus(msg, error = false) {
 
 // ── Which tab, which document ──
 
-/** A URL as DocuMind stores it: no fragment; a YouTube video by its id alone. */
+/** DocuMind's own website (a shared chat there is a page like any other). */
+function isHome(url) {
+  try {
+    const u = new URL(url)
+    return CONFIG.webs.includes(u.origin) && !u.pathname.startsWith('/share/')
+  } catch {
+    return false
+  }
+}
+
+/** A URL as DocuMind stores it: no fragment; a YouTube video by its id alone; DocuMind itself by its address. */
 function canonical(url) {
   try {
     const u = new URL(url)
+    if (isHome(url)) return `${u.origin}/`
     u.hash = ''
     if (/(^|\.)youtube\.com$/.test(u.hostname) && u.pathname === '/watch' && u.searchParams.get('v')) {
       return `https://www.youtube.com/watch?v=${u.searchParams.get('v')}`
@@ -103,8 +115,9 @@ async function refreshTab() {
   const moved = state.tab && tab && (state.tab.id !== tab.id || canonical(state.tab.url || '') !== canonical(tab.url || ''))
   state.tab = tab || null
   const kind = tab?.url ? kindOf(tab.url) : null
-  $('kind').textContent = !kind ? '' : kind === 'youtube' ? 'Video' : kind === 'pdf' ? 'PDF' : 'Page'
-  $('page-title').firstElementChild.textContent = (kind && tab?.title) || 'Open a web page, a PDF or a YouTube video'
+  const home = kind && isHome(tab.url)
+  $('kind').textContent = !kind ? '' : home ? 'Guide' : kind === 'youtube' ? 'Video' : kind === 'pdf' ? 'PDF' : 'Page'
+  $('page-title').firstElementChild.textContent = home ? 'About DocuMind' : (kind && tab?.title) || 'Open a web page, a PDF or a YouTube video'
   $('page-host').textContent = kind ? new URL(tab.url).hostname.replace(/^www\./, '') : tab?.url ? 'This tab is private to your browser' : ''
   $('add').disabled = !kind || state.busy
   $('check').disabled = !kind || kind !== 'page' || state.busy
@@ -122,7 +135,7 @@ async function refreshTab() {
     pageStatus(done ? 'In your library' : match.progress || 'Reading it…')
     selectDoc(match.id)
   } else {
-    $('add-text').textContent = kind === 'youtube' ? 'Add this video' : kind === 'pdf' ? 'Add this PDF' : 'Add this page'
+    $('add-text').textContent = home ? 'Add the guide' : kind === 'youtube' ? 'Add this video' : kind === 'pdf' ? 'Add this PDF' : 'Add this page'
     if (!state.busy) showTag(kind ? 'new' : 'none', kind)
     if (!state.busy && state.pageError !== (tab?.url || '')) pageStatus('')
   }
@@ -177,6 +190,7 @@ const STARTERS = {
   youtube: ['What happens in this video?', 'Give me the main points', 'What’s the one thing to remember?'],
   pdf: ['Summarise this', 'List every date and deadline', 'What should I watch out for?'],
   page: ['What is this about?', 'Give me the main points', 'What should I remember?'],
+  home: ['What can DocuMind do?', 'How do I connect my apps?', 'How do I share with my team?'],
 }
 
 function showStarters() {
@@ -211,7 +225,7 @@ function showStarters() {
     return
   }
   head.append('Ask it ', el('em', '', 'anything'))
-  const kind = state.doc.media?.kind === 'youtube' ? 'youtube' : state.doc.file_type === 'pdf' ? 'pdf' : 'page'
+  const kind = state.doc.media?.kind === 'youtube' ? 'youtube' : state.doc.file_type === 'pdf' ? 'pdf' : isHome(state.doc.source_url) ? 'home' : 'page'
   const hand = el('div', 'hand')
   STARTERS[kind].forEach((q, n) => {
     const b = el('button', 'deal', el('span', '', q), icon('up'))
@@ -231,14 +245,27 @@ async function inject(tabId, files, func, args = []) {
   return res?.result
 }
 
+/** A site as a permission: no port, which Firefox's patterns don't allow. */
+const originOf = (url) => `${new URL(url).protocol}//${new URL(url).hostname}/*`
+
+/** In a click: asks for the site that was refused a moment ago (Firefox only lets a click ask). */
+async function askAgain() {
+  const origin = state.askFor
+  state.askFor = null
+  if (origin && state.tab?.url && originOf(state.tab.url) === origin) await chrome.permissions.request({ origins: [origin] }).catch(() => false)
+}
+
 /** Run in the tab; if the click grant doesn't cover it, ask for this one site (never all sites). */
 async function inTab(tab, files, func, args) {
   try {
     return await inject(tab.id, files, func, args)
   } catch (e) {
-    const origin = new URL(tab.url).origin
-    const granted = await chrome.permissions.request({ origins: [`${origin}/*`] }).catch(() => false)
-    if (!granted) throw new Error(`DocuMind needs your permission to read ${new URL(tab.url).hostname}. Click Add again and allow it.`)
+    const origins = [originOf(tab.url)]
+    const granted = await chrome.permissions.request({ origins }).catch(() => false)
+    if (!granted) {
+      state.askFor = origins[0]
+      throw new Error(`DocuMind needs your permission to read ${new URL(tab.url).hostname}. Press it again and allow it.`)
+    }
     return inject(tab.id, files, func, args)
   }
 }
@@ -256,7 +283,7 @@ async function addPage() {
     const kind = kindOf(tab.url)
     let captured = null
     if (kind !== 'pdf') {
-      captured = await inTab(tab, ['vendor/Readability.js', 'page/capture.js'], () => globalThis.__documindCapture())
+      captured = await inTab(tab, ['vendor/Readability.js', 'page/capture.js'], (home) => globalThis.__documindCapture(home), [isHome(tab.url)])
       if (!captured) throw new Error('Couldn’t read this page.')
       if (captured.error) throw new Error(captured.error)
     }
@@ -431,7 +458,7 @@ function inline(into, text, sources, webSources) {
         b.textContent = String(n)
         b.title = sources?.[n - 1] ? `Page ${sources[n - 1].page}: show it` : 'Source'
         b.dataset.n = n
-        b.addEventListener('click', () => showSource(n, sources))
+        b.addEventListener('click', () => showSource(n, sources, b))
         into.append(b)
       } else {
         into.append(m[0])
@@ -447,11 +474,28 @@ function textFragmentUrl(url, passage) {
   return words.length >= 3 ? `${url.split('#')[0]}#:~:text=${encodeURIComponent(words.join(' '))}` : url
 }
 
+/** Reads a slip in full, where it is. */
+async function openSlip(slip, doc, src) {
+  if (!slip || slip.classList.toggle('open') === false || slip.dataset.full) return
+  slip.dataset.full = 'yes'
+  const text = slip.querySelector('.slip-text')
+  text.textContent = (await getChunk(doc.id, src.chunk_id).then((c) => c.text).catch(() => src.text)).replace(/\s+/g, ' ').trim()
+}
+
 /** A citation: show the passage on the page (highlight), or play the video from that moment. */
-async function showSource(n, sources) {
+async function showSource(n, sources, from) {
   const src = sources?.[n - 1]
   const doc = state.doc
   if (!src || !doc) return
+  if (isHome(doc.source_url)) {
+    const turn = from?.closest('.turn')
+    if (!turn?.querySelector(`.slip[data-n="${n}"]`)) turn?.querySelector('.more-slips')?.click()
+    const slip = turn?.querySelector(`.slip[data-n="${n}"]`)
+    if (from !== slip) slip?.classList.remove('open')
+    await openSlip(slip, doc, src)
+    slip?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    return
+  }
   const tab = await currentTab().catch(() => null)
   const onThePage = tab?.url && doc.source_url && canonical(tab.url) === canonical(doc.source_url)
   if (doc.media?.kind === 'youtube') {
@@ -497,13 +541,13 @@ function slips(doc, sources, answer) {
   const box = el('div', 'sources')
   const video = doc.media?.kind === 'youtube'
   const slip = (src, i, k) => {
-    const where = video ? `At ${fmtTime(doc.media.timestamps?.[src.page - 1] ?? 0)}` : doc.file_type === 'pdf' ? `Page ${src.page}` : doc.source_url ? 'On this page' : `Page ${src.page}`
-    const go = el('span', 'slip-go', video ? 'Play' : 'Show', icon('out'))
+    const where = video ? `At ${fmtTime(doc.media.timestamps?.[src.page - 1] ?? 0)}` : doc.file_type === 'pdf' ? `Page ${src.page}` : isHome(doc.source_url) ? 'DocuMind’s guide' : doc.source_url ? 'On this page' : `Page ${src.page}`
+    const go = isHome(doc.source_url) ? el('span', 'slip-go', 'Read') : el('span', 'slip-go', video ? 'Play' : 'Show', icon('out'))
     const b = el('button', 'slip', el('span', 'slip-top', el('span', 'slip-n', String(i + 1)), where, go), el('span', 'slip-text', src.text.replace(/\s+/g, ' ').trim()))
     b.type = 'button'
     b.dataset.n = i + 1
     b.style.setProperty('--n', k)
-    b.addEventListener('click', () => showSource(i + 1, sources))
+    b.addEventListener('click', () => showSource(i + 1, sources, b))
     return b
   }
   const all = sources.map((src, i) => [src, i])
@@ -545,7 +589,7 @@ async function sendQuestion(question) {
   turn.style.minHeight = `${scroll.clientHeight - 30}px`
   turn.scrollIntoView({ block: 'start', behavior: 'smooth' })
   try {
-    const res = await ask({ question, docId: doc.id, sessionId: await sessionFor(doc.id) })
+    const res = await ask({ question, docId: doc.id, sessionId: await sessionFor(doc.id), web: !isHome(doc.source_url) })
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
@@ -634,61 +678,46 @@ async function toggleMic() {
 
 // ── Settings: pairing ──
 
-// The bubble: a content script registered for the sites switched on here, with the browser's
-// permission for exactly those sites, asked for when the switch is turned on.
-const BUBBLE_SITES = [
-  { id: 'notion', icon: 'notion', name: 'Notion', reg: 'documind-bubble', matches: ['https://notion.so/*', 'https://*.notion.so/*', 'https://*.notion.com/*', 'https://*.notion.site/*'] },
-  { id: 'gmail', icon: 'mail', name: 'Gmail', reg: 'documind-bubble-gmail', matches: ['https://mail.google.com/*'] },
-  { id: 'docs', icon: 'doc', name: 'Google Docs', reg: 'documind-bubble-docs', matches: ['https://docs.google.com/*'] },
-  { id: 'slack', icon: 'hash', name: 'Slack', reg: 'documind-bubble-slack', matches: ['https://app.slack.com/*'] },
-  { id: 'teams', icon: 'people', name: 'Microsoft Teams', reg: 'documind-bubble-teams', matches: ['https://teams.microsoft.com/*', 'https://teams.live.com/*', 'https://teams.cloud.microsoft/*'] },
-  { id: 'atlassian', icon: 'triangle', name: 'Jira and Confluence', reg: 'documind-bubble-atlassian', matches: ['https://*.atlassian.net/*'] },
-  { id: 'github', icon: 'github', name: 'GitHub', reg: 'documind-bubble-github', matches: ['https://github.com/*'] },
-  { id: 'linear', icon: 'kanban', name: 'Linear', reg: 'documind-bubble-linear', matches: ['https://linear.app/*'] },
-]
-
-async function bubblesOn() {
-  const regs = await chrome.scripting.getRegisteredContentScripts().catch(() => [])
-  return new Set(regs.map((r) => r.id))
-}
-
 async function setBubble(site, on, box) {
-  $('bubble-status').textContent = ''
-  const regs = await bubblesOn()
-  if (on) {
-    const granted = await chrome.permissions.request({ origins: site.matches }).catch(() => false)
-    if (!granted) {
-      box.checked = false
-      $('bubble-status').textContent = `Your browser didn’t give DocuMind permission for ${site.name}.`
-      return
-    }
-    if (!regs.has(site.reg)) {
-      await chrome.scripting.registerContentScripts([{ id: site.reg, matches: site.matches, js: ['page/bubble.js'], runAt: 'document_idle' }])
-    }
-    $('bubble-status').textContent = `On for ${site.name}. Reload any open ${site.name} tab to see it.`
-  } else {
-    if (regs.has(site.reg)) await chrome.scripting.unregisterContentScripts({ ids: [site.reg] })
-    $('bubble-status').textContent = `Off for ${site.name}.`
+  const says = $('bubble-status')
+  says.textContent = ''
+  // asked before anything is awaited: Firefox only lets a click ask, and forgets the click after that
+  if (on && !(await chrome.permissions.request({ origins: site.matches }).catch(() => false))) {
+    box.checked = false
+    says.textContent = `Your browser didn’t give DocuMind permission for ${site.id === 'all' ? 'every site' : site.name}.`
+    return
   }
+  await setSite(site, on)
+  says.textContent = site.id === 'all' ? (on ? 'On for every site.' : 'Off, except where it’s switched on below.') : `${on ? 'On' : 'Off'} for ${site.name}.`
 }
 
 async function renderBubbleSites() {
-  const on = await bubblesOn()
+  const on = await sitesOn()
   $('bubble-sites').replaceChildren(
-    ...BUBBLE_SITES.map((site) => {
+    ...SITES.map((site) => {
       const box = document.createElement('input')
       box.type = 'checkbox'
       box.role = 'switch'
       box.id = `bubble-${site.id}`
-      box.checked = on.has(site.reg)
+      box.checked = on.has(site.id)
       box.addEventListener('change', () => setBubble(site, box.checked, box))
-      return el('label', 'site', icon(site.icon), el('span', '', site.name), box)
+      const name = site.id === 'all' ? el('span', 'site-all', el('b', '', site.name), el('small', '', 'Your browser will ask. DocuMind still reads a page only when you press something.')) : el('span', '', site.name)
+      return el('label', site.id === 'all' ? 'site all' : 'site', icon(site.icon), name, box)
     }),
   )
 }
 
 // What the tile's quick actions ask, once the page is in the library.
-const QUICK = { points: 'Give me the main points.', simple: 'Explain this page simply, in plain words.' }
+const QUICK = {
+  points: () => 'Give me the main points.',
+  simple: () => 'Explain this simply, in plain words.',
+  remember: () => 'What should I remember from this?',
+  explain: explainSelection,
+  what: () => 'What can DocuMind do?',
+  how: () => `How do I use ${PLACES[new URL(state.tab.url).pathname.split('/')[1]] ?? 'DocuMind'}?`,
+}
+/** DocuMind's own pages, as its guide calls them. */
+const PLACES = { documents: 'Library', chat: 'Ask', collections: 'Collections', notebook: 'Notebook', history: 'History', connectors: 'Connectors', benchmarks: 'Benchmarks', models: 'Models', settings: 'Settings' }
 
 /** What's selected on the page, as a question about it. */
 async function explainSelection() {
@@ -708,7 +737,7 @@ async function fromBubble() {
   if (!$('settings').hidden) await showSettings(false)
   const { then } = openedFrom
   if (then === 'check') return checkPage()
-  const question = then === 'explain' ? await explainSelection().catch(() => null) : QUICK[then]
+  const question = await Promise.resolve(QUICK[then]?.()).catch(() => null)
   if (!$('add').disabled) await addPage()
   for (let i = 0; i < 60 && $('page').dataset.state === 'reading'; i++) {      // it was already on its way in
     await new Promise((r) => setTimeout(r, 1500))
@@ -778,8 +807,8 @@ async function unpair() {
 const syncDoc = picker($('doc'))
 const syncServer = picker($('server'))
 
-$('add').addEventListener('click', addPage)
-$('check').addEventListener('click', checkPage)
+$('add').addEventListener('click', () => askAgain().then(addPage))
+$('check').addEventListener('click', () => askAgain().then(checkPage))
 $('doc').addEventListener('change', updateDoc)
 $('composer').addEventListener('submit', (e) => {
   e.preventDefault()

@@ -91,9 +91,9 @@ export async function features() {
 }
 
 /** Ask a question; returns the streaming Response (parsed by stream.js). */
-export async function ask({ question, docId, sessionId, signal }) {
+export async function ask({ question, docId, sessionId, web = true, signal }) {
   return call('/api/chat/', {
-    ...json({ query: question, document_id: docId, session_id: sessionId || null, mode: 'rag' }),
+    ...json({ query: question, document_id: docId, session_id: sessionId || null, mode: 'rag', web }),
     signal,
   })
 }
