@@ -40,7 +40,7 @@ const AudioPanel = dynamic(() => import('@/components/audio/audio-panel').then((
 import { ShareButton } from '@/components/chat/share-dialog'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
-import { Speaker, type SpeakerState } from '@/lib/voice/speech'
+import { isEcho, Speaker, type SpeakerState } from '@/lib/voice/speech'
 import { startHandsFree, type HandsFree } from '@/lib/voice/hands-free'
 import { getVoiceEngine, kokoro } from '@/lib/voice/kokoro'
 import { useFeature } from '@/lib/features'
@@ -416,25 +416,35 @@ export default function ChatContent() {
       const hf = await startHandsFree({
         onSpeechStart: () => {
           if (!live()) return
-          // Barge-in: the user talks over the answer, so stop speaking (and writing) at once.
-          if (speakerRef.current?.speaking || busyRef.current) {
-            speakerRef.current?.stop()
-            abortRef.current?.abort()
-          }
+          // While the answer plays, the mic also hears the speakers and the room, so sound alone doesn't stop
+          // it: barge-in waits for the clip's words (onUtterance). Otherwise show that we're hearing.
+          if (speakerRef.current?.speaking || busyRef.current) return
           setHandsFree('hearing')
         },
         onMisfire: () => live() && setHandsFree((s) => (s === 'hearing' ? 'listening' : s)),
         onUtterance: async (wav) => {
           if (!live()) return
           const t0 = performance.now()
-          thinkingRef.current = true
-          setHandsFree('thinking')
+          const overAnswer = !!(speakerRef.current?.speaking || busyRef.current)
+          if (!overAnswer) {
+            thinkingRef.current = true
+            setHandsFree('thinking')
+          }
           try {
             const res = await transcribeAudio(wav, 'utterance.wav', docIdRef.current)
             if (!live()) return
-            if (!res.text) {
+            // noise, or the answer's own voice coming back through the mic: keep going as if nothing was heard
+            if (!res.text || (overAnswer && isEcho(res.text, speakerRef.current?.text ?? ''))) {
               thinkingRef.current = false
-              return setHandsFree('listening')
+              if (!overAnswer) setHandsFree('listening')
+              return
+            }
+            if (overAnswer) {
+              // Barge-in: real words over the answer, so stop speaking (and writing) and take the new question.
+              speakerRef.current?.stop()
+              abortRef.current?.abort()
+              thinkingRef.current = true
+              setHandsFree('thinking')
             }
             setHeard(res.text)
             // A question asked while the previous answer was still being written replaces it.
@@ -812,6 +822,7 @@ export default function ChatContent() {
           sources={evidenceSources}
           question={evidenceQuestion}
           answer={evidenceMsg?.content ?? ''}
+          claims={evidenceMsg?.claims}
           focus={focus}
           totalChunks={doc?.chunks ?? 0}
           docId={docId}
@@ -833,7 +844,7 @@ export default function ChatContent() {
             {evidenceSources.length ? (
               <>
                 <SourceMap sources={evidenceSources.filter((s) => !s.docId || s.docId === docId)} totalChunks={doc?.chunks ?? 0} onPick={(n) => setFocus({ n, nonce: Date.now() })} />
-                <EvidenceList sources={evidenceSources} question={evidenceQuestion} answer={evidenceMsg?.content ?? ''} focus={focus} />
+                <EvidenceList sources={evidenceSources} question={evidenceQuestion} answer={evidenceMsg?.content ?? ''} claims={evidenceMsg?.claims} focus={focus} />
               </>
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">No passages yet. Ask a question first.</p>
