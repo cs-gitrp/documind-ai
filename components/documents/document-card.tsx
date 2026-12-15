@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { ArrowUpRight, Download, ExternalLink, Info, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatBytes, isDriveUrl, plural, timeAgo } from '@/lib/format'
+import { formatBytes, isDriveUrl, isNotionUrl, plural, timeAgo } from '@/lib/format'
 import { getDownloadUrl } from '@/lib/api'
 import type { DocumentItem } from '@/lib/types'
 import { FileBadge, Panel, StatusPill } from '@/components/shared/brand'
@@ -111,7 +111,7 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
               <span className="min-w-0 truncate" title={doc.sourceUrl}>
                 {(() => {
                   try {
-                    return isDriveUrl(doc.sourceUrl) ? 'Google Drive' : new URL(doc.sourceUrl).hostname.replace(/^www\./, '')
+                    return isDriveUrl(doc.sourceUrl) ? 'Google Drive' : isNotionUrl(doc.sourceUrl) ? 'Notion' : new URL(doc.sourceUrl).hostname.replace(/^www\./, '')
                   } catch {
                     return 'web'
                   }

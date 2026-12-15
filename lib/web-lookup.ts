@@ -12,3 +12,5 @@ export function setWebLookup(on: boolean) {
 
 /** The line the server puts before the web part of an answer (routers/chat.py WEB_LABEL). */
 export const WEB_LABEL = '**From the web** · not from your document'
+/** Connectors: the line before the part answered from the person's Notion (routers/chat.py NOTION_LABEL). */
+export const NOTION_LABEL = '**From your Notion** · not from your document'

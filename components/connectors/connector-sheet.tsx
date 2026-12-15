@@ -1,0 +1,432 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Bot,
+  Check,
+  CircleSlash,
+  Clock3,
+  Download,
+  Eye,
+  Loader2,
+  Lock,
+  PenLine,
+  Plug,
+  Search,
+  ShieldCheck,
+  Unplug,
+  User,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { timeAgo } from '@/lib/format'
+import {
+  disconnectConnector,
+  getConnectorActivity,
+  importNotionPage,
+  searchNotion,
+  setConnectorRule,
+  startConnect,
+  type ConnectorActivity,
+  type ConnectorInfo,
+  type ConnectorTool,
+  type NotionHit,
+} from '@/lib/api'
+import { useWorkspace } from '@/lib/workspace'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { useConfirm } from '@/components/shared/confirm'
+import { btn } from '@/components/shared/brand'
+import { ConnectAssistant } from '@/components/settings/connect-assistant'
+import { ExtensionPairing } from '@/components/settings/extension-pairing'
+import { AppIcon } from './app-icon'
+
+export const KIND_LABEL: Record<ConnectorTool['kind'], string> = { read: 'Read', import: 'Import', act: 'Acts' }
+const MODE_LABEL = { on: 'Allowed', ask: 'Ask first', off: 'Off' } as const
+
+export function StatusPill({ c }: { c: ConnectorInfo }) {
+  const [label, tone] = c.connected
+    ? ['Connected', 'bg-success/12 text-success']
+    : c.expired
+      ? ['Reconnect', 'bg-warning/15 text-warning']
+      : c.status === 'connect'
+        ? ['Ready to connect', 'bg-brand/10 text-brand']
+        : c.status === 'builtin'
+          ? ['In DocuMind', 'bg-surface text-muted-foreground border border-border']
+          : ['Coming', 'bg-transparent text-muted-foreground border border-dashed border-border']
+  return <span className={cn('inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-medium', tone)}>
+    {c.connected && <span className="size-1.5 rounded-full bg-success" />}
+    {label}
+  </span>
+}
+
+function Section({ title, icon: Icon, children, aside }: { title: string; icon: typeof Plug; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <section className="border-t border-border px-6 py-5">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Icon className="size-4 text-muted-foreground" /> {title}
+        </h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** One tool's rule: a segmented control with only the modes its kind allows. */
+function RuleRow({ tool, mode, onChange, busy }: { tool: ConnectorTool; mode: string; onChange: (m: string) => void; busy: boolean }) {
+  return (
+    <li className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-sm font-medium">
+          {tool.label}
+          <span className={cn('rounded-md px-1.5 py-px text-[11px] font-medium', tool.kind === 'act' ? 'bg-brand/10 text-brand' : 'bg-surface text-muted-foreground')}>
+            {KIND_LABEL[tool.kind]}
+          </span>
+        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{tool.detail}</p>
+      </div>
+      <div role="radiogroup" aria-label={`Rule for ${tool.label}`} className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5">
+        {tool.modes.map((m) => (
+          <button
+            key={m}
+            role="radio"
+            aria-checked={mode === m}
+            disabled={busy}
+            onClick={() => mode !== m && onChange(m)}
+            className={cn(
+              'h-8 rounded-md px-3 text-xs font-medium transition-[background-color,color,box-shadow] duration-150',
+              mode === m
+                ? m === 'ask'
+                  ? 'bg-brand text-brand-foreground shadow-soft'
+                  : m === 'off'
+                    ? 'bg-card text-foreground shadow-soft'
+                    : 'bg-ink text-ink-foreground shadow-soft'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {MODE_LABEL[m]}
+          </button>
+        ))}
+      </div>
+    </li>
+  )
+}
+
+function ActivityList({ items }: { items: ConnectorActivity[] | null }) {
+  if (items === null) return <p className="text-xs text-muted-foreground">Loading…</p>
+  if (!items.length) return <p className="text-xs text-muted-foreground">Nothing yet. Searches, imports and pages DocuMind creates appear here.</p>
+  return (
+    <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[11px] before:top-2 before:w-px before:bg-border">
+      {items.map((a, i) => (
+        <li key={i} className="relative flex gap-3">
+          <span
+            className={cn(
+              'relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border bg-card',
+              a.status === 'failed' ? 'border-destructive/40 text-destructive' : a.actor === 'assistant' ? 'border-brand/40 text-brand' : 'border-border text-muted-foreground',
+            )}
+            title={a.actor === 'assistant' ? 'DocuMind did this while answering' : 'You did this'}
+          >
+            {a.status === 'failed' ? <AlertTriangle className="size-3" /> : a.actor === 'assistant' ? <Bot className="size-3" /> : <User className="size-3" />}
+          </span>
+          <div className="min-w-0 pt-0.5">
+            <p className="text-sm leading-snug">{a.summary}</p>
+            <p className="text-[11px] text-muted-foreground">
+              {a.actor === 'assistant' ? 'DocuMind, while answering' : 'You'} · {timeAgo(new Date(a.at))}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function NotionSearch({ canImport }: { canImport: boolean }) {
+  const { refresh } = useWorkspace()
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<NotionHit[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [state, setState] = useState<Record<string, 'importing' | 'done' | string>>({})
+
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!q.trim()) return
+    setBusy(true)
+    try {
+      setHits((await searchNotion(q.trim())).results)
+    } catch (err) {
+      toast.error('Notion search didn’t work', { description: err instanceof Error ? err.message : undefined })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const doImport = async (h: NotionHit) => {
+    setState((s) => ({ ...s, [h.id]: 'importing' }))
+    try {
+      await importNotionPage(h.id)
+      setState((s) => ({ ...s, [h.id]: 'done' }))
+      refresh()
+      toast.success(`${h.title} is being added to your library`)
+    } catch (err) {
+      setState((s) => ({ ...s, [h.id]: err instanceof Error ? err.message : 'Import failed' }))
+    }
+  }
+
+  return (
+    <div>
+      <form onSubmit={run} className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search the pages you shared"
+          aria-label="Search your Notion"
+          className="h-11 w-full rounded-xl border border-input bg-card pl-9 pr-24 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ink/40 sm:text-sm"
+        />
+        <button type="submit" disabled={busy || !q.trim()} className={cn(btn.primary, 'absolute right-1.5 top-1/2 h-8 -translate-y-1/2 px-3')}>
+          {busy ? <Loader2 className="animate-spin" /> : 'Search'}
+        </button>
+      </form>
+      {hits && (
+        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {hits.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">No pages matched. DocuMind only sees the pages you shared while connecting.</li>}
+          {hits.map((h) => {
+            const st = state[h.id]
+            return (
+              <li key={h.id} className="flex items-center gap-3 px-4 py-2.5">
+                <AppIcon id="notion" size="sm" className="shadow-none" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{h.title}</p>
+                  {st && st !== 'importing' && st !== 'done' ? (
+                    <p className="truncate text-xs text-destructive">{st}</p>
+                  ) : h.edited ? (
+                    <p className="text-xs text-muted-foreground">Edited {timeAgo(new Date(h.edited))}</p>
+                  ) : null}
+                </div>
+                {h.url && (
+                  <a href={h.url} target="_blank" rel="noopener noreferrer" className={btn.iconSm} aria-label={`Open ${h.title} in Notion`} title="Open in Notion">
+                    <ArrowUpRight />
+                  </a>
+                )}
+                {canImport &&
+                  (st === 'done' ? (
+                    <Link href="/documents" className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-success hover:bg-success/10">
+                      <Check className="size-3.5" /> In library
+                    </Link>
+                  ) : (
+                    <button onClick={() => doImport(h)} disabled={st === 'importing'} className={cn(btn.secondary, 'h-8 px-2.5 text-xs')}>
+                      {st === 'importing' ? <Loader2 className="animate-spin" /> : <Download />} Import
+                    </button>
+                  ))}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+export function ConnectorSheet({
+  connector: c,
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  connector: ConnectorInfo | null
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  onChanged: () => void
+}) {
+  const confirm = useConfirm()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [rules, setRules] = useState<Record<string, string>>({})
+  const [activity, setActivity] = useState<ConnectorActivity[] | null>(null)
+  const id = c?.id
+
+  useEffect(() => setRules(c?.rules ?? {}), [c])
+
+  const loadActivity = useCallback(() => {
+    if (!id || c?.status !== 'connect') return
+    getConnectorActivity(id)
+      .then((r) => setActivity(r.activity))
+      .catch(() => setActivity([]))
+  }, [id, c?.status])
+
+  const prevOpen = useRef(false)
+  useEffect(() => {
+    if (open && !prevOpen.current) {
+      setActivity(null)
+      loadActivity()
+    }
+    prevOpen.current = open
+  }, [open, loadActivity])
+
+  if (!c) return null
+
+  const connect = async () => {
+    setBusy('connect')
+    try {
+      window.location.href = (await startConnect(c.id)).url
+    } catch (err) {
+      setBusy(null)
+      toast.error(`Couldn’t start connecting ${c.name}`, { description: err instanceof Error ? err.message : undefined })
+    }
+  }
+
+  const disconnect = async () => {
+    const ok = await confirm({
+      title: `Disconnect ${c.name}?`,
+      description: `DocuMind deletes its ${c.name} sign-in and stops using it in answers. Pages you imported stay in your library.`,
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    })
+    if (!ok) return
+    setBusy('disconnect')
+    try {
+      await disconnectConnector(c.id)
+      toast.success(`${c.name} disconnected`)
+      onChanged()
+      loadActivity()
+    } catch (err) {
+      toast.error('Couldn’t disconnect', { description: err instanceof Error ? err.message : undefined })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const changeRule = async (tool: string, mode: string) => {
+    const before = rules
+    setRules((r) => ({ ...r, [tool]: mode }))
+    setBusy(`rule-${tool}`)
+    try {
+      setRules((await setConnectorRule(c.id, tool, mode)).rules)
+      onChanged()
+    } catch (err) {
+      setRules(before)
+      toast.error('Couldn’t change that rule', { description: err instanceof Error ? err.message : undefined })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="overflow-y-auto sm:max-w-xl">
+        <div className="relative px-6 pb-5 pt-6">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 opacity-80"
+            style={{ background: 'radial-gradient(80% 100% at 15% 0%, color-mix(in oklab, var(--brand) 9%, transparent), transparent 70%)' }}
+          />
+          <div className="relative flex items-start gap-4 pr-8">
+            <AppIcon id={c.id} size="lg" />
+            <div className="min-w-0 flex-1">
+              <SheetTitle className="text-xl">{c.name}</SheetTitle>
+              <div className="mt-1.5">
+                <StatusPill c={c} />
+              </div>
+            </div>
+          </div>
+          <SheetDescription className="relative mt-4 leading-relaxed">{c.summary}</SheetDescription>
+        </div>
+
+        {c.status === 'connect' && (
+          <>
+            <Section title="Connection" icon={Plug}>
+              {c.connected ? (
+                <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success/12 text-success">
+                    <Check className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{c.label || `${c.name} workspace`}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Connected {c.connected_at ? timeAgo(new Date(c.connected_at)) : ''}
+                      {c.last_used_at ? ` · last used ${timeAgo(new Date(c.last_used_at))}` : ''}
+                    </p>
+                  </div>
+                  <button onClick={disconnect} disabled={busy !== null} className={cn(btn.secondary, 'h-8 text-xs')}>
+                    {busy === 'disconnect' ? <Loader2 className="animate-spin" /> : <Unplug />} Disconnect
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-border bg-card p-4">
+                  {c.expired && (
+                    <p className="mb-3 flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+                      <AlertTriangle className="size-3.5" /> The connection expired. Connect again to keep using it.
+                    </p>
+                  )}
+                  <ul className="space-y-2.5 text-sm">
+                    <li className="flex gap-2.5"><Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> {c.sees}. You choose them in {c.name}’s own window.</li>
+                    <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> Creating anything in {c.name} always waits for your approval.</li>
+                    <li className="flex gap-2.5"><Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> The sign-in stays encrypted on DocuMind’s server; disconnecting deletes it.</li>
+                  </ul>
+                  <button onClick={connect} disabled={busy !== null} className={cn(btn.accent, 'mt-4 h-10 w-full text-sm')}>
+                    {busy === 'connect' ? <Loader2 className="animate-spin" /> : <Plug />} {c.expired ? 'Reconnect' : 'Connect'} {c.name}
+                  </button>
+                  <p className="mt-2.5 text-center text-[11px] text-muted-foreground">{c.how}</p>
+                </div>
+              )}
+            </Section>
+
+            <Section title="Tools and your rules" icon={ShieldCheck} aside={<span className="text-[11px] text-muted-foreground">Saved for you</span>}>
+              <ul className="divide-y divide-border">
+                {c.tools.map((t) => (
+                  <RuleRow key={t.id} tool={t} mode={rules[t.id] ?? t.default} busy={busy === `rule-${t.id}`} onChange={(m) => changeRule(t.id, m)} />
+                ))}
+              </ul>
+              <p className="mt-2 flex gap-2 rounded-lg bg-surface px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                <CircleSlash className="mt-0.5 size-3.5 shrink-0" />
+                Text from {c.name} is treated like an upload: checked for hidden instructions, and it can never make DocuMind act on its own.
+              </p>
+            </Section>
+
+            {c.connected && c.id === 'notion' && (
+              <Section title="Search and import" icon={Search}>
+                {rules.search === 'off' ? (
+                  <p className="text-sm text-muted-foreground">Searching is switched off above.</p>
+                ) : (
+                  <NotionSearch canImport={rules.import !== 'off'} />
+                )}
+              </Section>
+            )}
+
+            <Section title="Activity" icon={Clock3} aside={activity && activity.length > 0 ? <button onClick={loadActivity} className="text-[11px] text-muted-foreground hover:text-foreground">Refresh</button> : undefined}>
+              <ActivityList items={activity} />
+            </Section>
+          </>
+        )}
+
+        {c.status === 'builtin' && (
+          <Section title="How it works" icon={Plug}>
+            <dl className="mb-4 grid gap-3 text-sm">
+              <div><dt className="text-xs text-muted-foreground">How it connects</dt><dd>{c.how}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">What DocuMind can see</dt><dd>{c.sees}</dd></div>
+            </dl>
+            {c.id === 'extension' && <ExtensionPairing />}
+            {c.id === 'assistants' && <ConnectAssistant />}
+            {c.open_in && (
+              <Link href={c.open_in} className={cn(btn.primary, 'h-10 w-full')}>
+                Open the library <ArrowUpRight />
+              </Link>
+            )}
+          </Section>
+        )}
+
+        {c.status === 'planned' && (
+          <Section title="Coming next" icon={PenLine}>
+            <dl className="grid gap-3 text-sm">
+              <div><dt className="text-xs text-muted-foreground">Planned step</dt><dd>{c.phase}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">How it will connect</dt><dd>{c.how}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">What DocuMind will see</dt><dd>{c.sees}</dd></div>
+            </dl>
+          </Section>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}

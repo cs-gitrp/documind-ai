@@ -529,3 +529,93 @@ export function revokeDeviceLink(id: string) {
 export function deleteAccount() {
   return request<{ deleted: { documents: number; sessions: number; links: number } }>('/api/account', { method: 'DELETE' })
 }
+
+// ── Connectors ─────────────────────────────────────────
+
+export type ConnectorTool = {
+  id: string
+  label: string
+  kind: 'read' | 'import' | 'act'
+  default: 'on' | 'ask' | 'off'
+  detail: string
+  modes: ('on' | 'ask' | 'off')[]
+}
+
+export type ConnectorInfo = {
+  id: string
+  name: string
+  category: 'notes' | 'files' | 'work' | 'code' | 'web' | 'ai'
+  status: 'connect' | 'builtin' | 'planned'
+  summary: string
+  how: string
+  sees: string
+  tools: ConnectorTool[]
+  open_in: string | null
+  phase: string | null
+  connected: boolean
+  expired?: boolean
+  label?: string | null
+  connected_at?: string | null
+  last_used_at?: string | null
+  rules?: Record<string, 'on' | 'ask' | 'off'>
+}
+
+export type ConnectorActivity = { tool: string; actor: 'you' | 'assistant'; status: 'ok' | 'failed' | 'refused'; summary: string; at: string }
+export type NotionHit = { id: string; title: string; url: string | null; edited: string | null }
+
+export async function getConnectors(): Promise<{ available: boolean; connectors: ConnectorInfo[] } | null> {
+  try {
+    return await request<{ available: boolean; connectors: ConnectorInfo[] }>('/api/connectors')
+  } catch {
+    return null
+  }
+}
+
+export function startConnect(id: string) {
+  return request<{ url: string }>(`/api/connectors/${id}/connect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ return_to: `${window.location.origin}/connectors` }),
+  })
+}
+
+export function disconnectConnector(id: string) {
+  return request<{ success: boolean }>(`/api/connectors/${id}`, { method: 'DELETE' })
+}
+
+export function setConnectorRule(id: string, tool: string, mode: string) {
+  return request<{ rules: Record<string, 'on' | 'ask' | 'off'> }>(`/api/connectors/${id}/rules`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tool, mode }),
+  })
+}
+
+export function getConnectorActivity(id: string) {
+  return request<{ activity: ConnectorActivity[] }>(`/api/connectors/${id}/activity`)
+}
+
+export function searchNotion(query: string) {
+  return request<{ results: NotionHit[] }>('/api/connectors/notion/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  })
+}
+
+export function importNotionPage(page: string) {
+  return request<{ id: string; filename: string; status: string; source_url: string | null }>('/api/connectors/notion/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page }),
+  })
+}
+
+/** An act: call it only from the person's Approve on the preview. */
+export function createNotionPage(title: string, content: string) {
+  return request<{ url: string | null; title: string }>('/api/connectors/notion/pages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, content }),
+  })
+}

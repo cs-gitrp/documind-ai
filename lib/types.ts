@@ -395,6 +395,8 @@ export interface WebSource {
 /** C4: the web lookup after an answer the document couldn't (fully) give. */
 export interface WebLookup {
   status: 'searching' | 'answered' | 'nothing_found' | 'unavailable'
+  /** connectors: 'notion' when the part came from the person's Notion instead of the web */
+  origin?: 'notion'
   sources?: WebSource[]
   providers?: string[]
   query?: string

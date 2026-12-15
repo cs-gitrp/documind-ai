@@ -59,6 +59,11 @@ export function isDriveUrl(url: string | undefined): boolean {
   return !!url && /^https:\/\/(drive|docs)\.google\.com\//.test(url)
 }
 
+/** Connectors: a page imported from Notion links back to it (Notion's viewer ignores text fragments too). */
+export function isNotionUrl(url: string | undefined): boolean {
+  return !!url && /^https:\/\/(www\.)?notion\.(so|site)\//.test(url)
+}
+
 export function plural(n: number, word: string): string {
   return `${n} ${n === 1 ? word : `${word}s`}`
 }

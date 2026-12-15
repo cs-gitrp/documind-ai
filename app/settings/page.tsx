@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Monitor, Moon, RotateCcw, Sun } from 'lucide-react'
+import Link from 'next/link'
+import { AlertTriangle, ArrowRight, Blocks, Check, Monitor, Moon, RotateCcw, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useTheme, type Theme } from '@/lib/theme'
@@ -170,6 +171,7 @@ export default function SettingsPage() {
   const webLookupOn = useFeature('web_lookup')
   const pairingOn = useFeature('pairing')
   const accountsOn = useFeature('accounts')
+  const connectorsOn = useFeature('connectors')
   const account = useAccount()
   const { theme, setTheme } = useTheme()
   const { storage, refresh } = useWorkspace()
@@ -345,10 +347,28 @@ export default function SettingsPage() {
         </Section>
       )}
 
-      {pairingOn && (
-        <Section title="Browser extension" description="Ask about the page you're on without leaving it.">
-          <ExtensionPairing />
+      {connectorsOn ? (
+        <Section title="Apps and assistants" description="Notion, the browser extension and AI assistants now live together.">
+          <Link
+            href="/connectors"
+            className="group flex items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-soft transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-raised"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+              <Blocks className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">Open Connectors</span>
+              <span className="block text-xs text-muted-foreground">Connect Notion, pair the extension, or create a key for Claude, Cursor or VS Code.</span>
+            </span>
+            <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          </Link>
         </Section>
+      ) : (
+        pairingOn && (
+          <Section title="Browser extension" description="Ask about the page you're on without leaving it.">
+            <ExtensionPairing />
+          </Section>
+        )
       )}
 
       <Section title="Voice" description="How answers to spoken questions are read aloud. Saved in this browser.">
@@ -386,12 +406,14 @@ export default function SettingsPage() {
         <SaveRow show={chunkDirty} saving={saving} onSave={save} onDiscard={discard} />
       </Section>
 
-      <Section
-        title="Connect an AI assistant"
-        description="Use your library from Claude, Cursor or VS Code over the Model Context Protocol. Your assistant searches, cites and fact-checks against these documents."
-      >
-        <ConnectAssistant />
-      </Section>
+      {!connectorsOn && (
+        <Section
+          title="Connect an AI assistant"
+          description="Use your library from Claude, Cursor or VS Code over the Model Context Protocol. Your assistant searches, cites and fact-checks against these documents."
+        >
+          <ConnectAssistant />
+        </Section>
+      )}
 
       <Section title="Storage" description="Space used by your uploaded files and their indexes.">
         <div className="rounded-xl border border-border bg-card p-5 shadow-soft">

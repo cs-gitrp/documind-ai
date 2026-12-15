@@ -2,14 +2,17 @@
 
 import { ArrowUpRight, Globe, Loader2 } from 'lucide-react'
 import type { Source, WebLookup } from '@/lib/types'
-import { WEB_LABEL } from '@/lib/web-lookup'
+import { NOTION_LABEL, WEB_LABEL } from '@/lib/web-lookup'
+import { AppIcon } from '@/components/connectors/app-icon'
 import { Markdown } from './markdown'
 
-/** Split an answer into the document's part and the web part the server appended after WEB_LABEL. */
+/** Split an answer into the document's part and the part the server appended after WEB_LABEL (or NOTION_LABEL). */
 export function splitWeb(content: string): [string, string | null] {
-  const i = content.indexOf(WEB_LABEL)
-  if (i < 0) return [content, null]
-  return [content.slice(0, i).trimEnd(), content.slice(i + WEB_LABEL.length).trim()]
+  for (const label of [WEB_LABEL, NOTION_LABEL]) {
+    const i = content.indexOf(label)
+    if (i >= 0) return [content.slice(0, i).trimEnd(), content.slice(i + label.length).trim()]
+  }
+  return [content, null]
 }
 
 /**
@@ -32,14 +35,17 @@ export function WebPart({
   const searching = web?.status === 'searching' && !text
   const webSources = web?.sources ?? []
   const cited = webSources.filter((s) => s.cited)
+  const notion = web?.origin === 'notion'
+  const where = notion ? 'your Notion' : 'the web'
   return (
-    <section className="mt-4 rounded-xl border border-border bg-surface/50 px-4 py-3" aria-label="From the web">
+    <section className="mt-4 rounded-xl border border-border bg-surface/50 px-4 py-3" aria-label={`From ${where}`}>
       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Globe className="size-3.5" /> From the web · not from your document
+        {notion ? <AppIcon id="notion" size="sm" className="size-5 rounded-md shadow-none [&_svg]:size-3.5" /> : <Globe className="size-3.5" />}
+        From {where} · not from your document
       </p>
       {searching ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-          <Loader2 className="size-3.5 animate-spin" /> Looking further on the web…
+          <Loader2 className="size-3.5 animate-spin" /> {notion ? 'Looking in your Notion…' : 'Looking further on the web…'}
         </p>
       ) : text ? (
         <Markdown content={text} sources={sources} onCite={onCite} citeCount={sources.length || (streaming ? 10 : 0)} webSources={webSources} />
@@ -56,7 +62,7 @@ export function WebPart({
                 className="inline-flex max-w-[18rem] items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
                 title={s.title}
               >
-                <span className="font-mono text-[10.5px] font-semibold text-foreground">W{s.n}</span>
+                <span className="font-mono text-[10.5px] font-semibold text-foreground">{notion ? 'N' : 'W'}{s.n}</span>
                 <span className="truncate">{s.site} · {s.title}</span>
                 <ArrowUpRight className="size-3 shrink-0" />
               </a>
@@ -66,7 +72,9 @@ export function WebPart({
       )}
       {!streaming && web?.status === 'answered' && (
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Every sentence here was checked against the web page it cites. Web pages can be wrong: the document is the source of truth.
+          {notion
+            ? 'Every sentence here was checked against the Notion page it cites. Your document stays the source of truth.'
+            : 'Every sentence here was checked against the web page it cites. Web pages can be wrong: the document is the source of truth.'}
         </p>
       )}
     </section>
