@@ -425,31 +425,56 @@ async function toggleMic() {
 
 // The bubble: a content script registered for the sites switched on here (Notion for now), with the browser's
 // permission for exactly those sites, asked for when the switch is turned on.
-const BUBBLE_ID = 'documind-bubble'
-const NOTION_SITES = ['https://notion.so/*', 'https://*.notion.so/*', 'https://*.notion.com/*', 'https://*.notion.site/*']
+const BUBBLE_SITES = [
+  { id: 'notion', name: 'Notion', reg: 'documind-bubble', matches: ['https://notion.so/*', 'https://*.notion.so/*', 'https://*.notion.com/*', 'https://*.notion.site/*'] },
+  { id: 'gmail', name: 'Gmail', reg: 'documind-bubble-gmail', matches: ['https://mail.google.com/*'] },
+  { id: 'docs', name: 'Google Docs', reg: 'documind-bubble-docs', matches: ['https://docs.google.com/*'] },
+  { id: 'slack', name: 'Slack', reg: 'documind-bubble-slack', matches: ['https://app.slack.com/*'] },
+  { id: 'teams', name: 'Microsoft Teams', reg: 'documind-bubble-teams', matches: ['https://teams.microsoft.com/*', 'https://teams.live.com/*', 'https://teams.cloud.microsoft/*'] },
+  { id: 'atlassian', name: 'Jira and Confluence', reg: 'documind-bubble-atlassian', matches: ['https://*.atlassian.net/*'] },
+  { id: 'github', name: 'GitHub', reg: 'documind-bubble-github', matches: ['https://github.com/*'] },
+  { id: 'linear', name: 'Linear', reg: 'documind-bubble-linear', matches: ['https://linear.app/*'] },
+]
 
-async function bubbleOn() {
-  const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [BUBBLE_ID] }).catch(() => [])
-  return regs.length > 0
+async function bubblesOn() {
+  const regs = await chrome.scripting.getRegisteredContentScripts().catch(() => [])
+  return new Set(regs.map((r) => r.id))
 }
 
-async function setBubble(on) {
+async function setBubble(site, on, box) {
   $('bubble-status').textContent = ''
+  const regs = await bubblesOn()
   if (on) {
-    const granted = await chrome.permissions.request({ origins: NOTION_SITES }).catch(() => false)
+    const granted = await chrome.permissions.request({ origins: site.matches }).catch(() => false)
     if (!granted) {
-      $('bubble-notion').checked = false
-      $('bubble-status').textContent = 'The bubble needs permission for Notion’s sites.'
+      box.checked = false
+      $('bubble-status').textContent = `The bubble needs permission for ${site.name}.`
       return
     }
-    if (!(await bubbleOn())) {
-      await chrome.scripting.registerContentScripts([{ id: BUBBLE_ID, matches: NOTION_SITES, js: ['page/bubble.js'], runAt: 'document_idle' }])
+    if (!regs.has(site.reg)) {
+      await chrome.scripting.registerContentScripts([{ id: site.reg, matches: site.matches, js: ['page/bubble.js'], runAt: 'document_idle' }])
     }
-    $('bubble-status').textContent = 'On. Reload any open Notion tab to see it.'
+    $('bubble-status').textContent = `On for ${site.name}. Reload any open ${site.name} tab to see it.`
   } else {
-    if (await bubbleOn()) await chrome.scripting.unregisterContentScripts({ ids: [BUBBLE_ID] })
-    $('bubble-status').textContent = 'Off.'
+    if (regs.has(site.reg)) await chrome.scripting.unregisterContentScripts({ ids: [site.reg] })
+    $('bubble-status').textContent = `Off for ${site.name}.`
   }
+}
+
+async function renderBubbleSites() {
+  const on = await bubblesOn()
+  $('bubble-sites').replaceChildren(
+    ...BUBBLE_SITES.map((site) => {
+      const label = document.createElement('label')
+      label.className = 'check small'
+      const box = document.createElement('input')
+      box.type = 'checkbox'
+      box.checked = on.has(site.reg)
+      box.addEventListener('change', () => setBubble(site, box.checked, box))
+      label.append(box, document.createTextNode(site.name))
+      return label
+    }),
+  )
 }
 
 // Opened from the bubble: add that page (or select it if it's already in the library), once.
@@ -468,7 +493,7 @@ async function showSettings(open) {
   const s = await getSettings()
   $('library').textContent = s.paired ? 'Linked to your DocuMind' : 'This browser’s library'
   $('unpair').hidden = !s.paired
-  $('bubble-notion').checked = await bubbleOn()
+  await renderBubbleSites()
   $('version').textContent = `Version ${chrome.runtime.getManifest().version}${CONFIG.dev ? ' (development build)' : ''}`
   if (CONFIG.apis.length > 1) {
     $('server-row').hidden = false
@@ -529,7 +554,6 @@ globalThis.addEventListener('documind:unlinked', async (e) => {
   refreshDocs().catch(() => {})
 })
 $('pair-form').addEventListener('submit', pair)
-$('bubble-notion').addEventListener('change', (e) => setBubble(e.target.checked))
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes.openedFrom?.newValue) fromBubble()
 })

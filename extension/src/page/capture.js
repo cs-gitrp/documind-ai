@@ -167,12 +167,34 @@
     return { kind: 'youtube', title, url: `https://www.youtube.com/watch?v=${id}`, pages: parts(segs) }
   }
 
+  /** Google Docs draws text on a canvas; its own plain-text export (same site, your sign-in) has the words. */
+  async function googleDocCapture(id) {
+    const res = await fetch(`https://docs.google.com/document/d/${id}/export?format=txt`, { credentials: 'include' })
+    if (!res.ok) return { error: 'Google Docs didn’t share this document’s text (you may only have view access without download).' }
+    const text = clean((await res.text()).replace(/\r/g, ''))
+    if (words(text) < MIN_WORDS) return { error: 'This document has too little text to answer questions about.' }
+    const pages = []
+    let cur = []
+    for (const para of text.split(/\n{2,}/)) {
+      cur.push(para)
+      if (words(cur.join(' ')) > SECTION_WORDS * 4) {
+        pages.push({ text: cur.join('\n\n') })
+        cur = []
+      }
+    }
+    if (cur.length) pages.push({ text: cur.join('\n\n') })
+    return { kind: 'page', title: document.title.replace(/\s*-\s*Google Docs\s*$/, '') || 'Google Doc',
+             url: `https://docs.google.com/document/d/${id}/edit`, pages }
+  }
+
   globalThis.__documindCapture = async () => {
     try {
       if (document.contentType === 'application/pdf') {
         return { kind: 'pdf', title: document.title || 'PDF', url: location.href }
       }
       if (/(^|\.)youtube\.com$/.test(location.hostname) && location.pathname === '/watch') return await youtubeCapture()
+      const gdoc = location.hostname === 'docs.google.com' && location.pathname.match(/^\/document\/(?:u\/\d+\/)?d\/([\w-]{20,})/)
+      if (gdoc) return await googleDocCapture(gdoc[1])
       return pageCapture()
     } catch (e) {
       return { error: `Couldn’t read this page (${e && e.message ? e.message : e}).` }

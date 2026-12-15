@@ -85,3 +85,4 @@ a.cite { text-decoration: none; background: transparent; border: 1px solid var(-
 .bubble-h { margin-top: 16px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; cursor: pointer; }
 label.check input { margin-top: 2px; flex: none; }
+.bubble-sites { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 6px 0; }
