@@ -43,7 +43,10 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
   const marker = useId().replace(/:/g, '')
 
   const width = geo?.w ?? 720
-  const layout: SceneLayout = v.layout === 'mindmap' && width < NARROW ? 'tree' : v.layout
+  const narrow = width < NARROW
+  // a phone: a mind map becomes a tree, and a tree becomes an indented outline (nothing spills off the side)
+  const layout: SceneLayout = v.layout === 'mindmap' && narrow ? 'tree' : v.layout
+  const outline = layout === 'tree' && narrow
   const groupOf = useMemo(() => {
     const m: Record<string, string> = {}
     v.groups.forEach((g) => g.boxes.forEach((b) => (m[b.id] = g.id)))
@@ -56,9 +59,10 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
   const edges: Edge[] = useMemo(() => {
     if (layout === 'tree' || layout === 'mindmap') {
       // a one-group tree draws its members as a row of children; otherwise each group's members hang off a rail
-      const child: Route = layout === 'tree' ? (v.groups.length === 1 ? 'auto' : 'elbow') : 'elbow'
+      const child: Route = layout === 'tree' && !outline ? (v.groups.length === 1 ? 'auto' : 'elbow') : 'elbow'
+      const top: Route = outline ? 'elbow' : layout === 'tree' ? 'auto' : 'h'
       return v.groups.flatMap((g, i) => [
-        { key: `root-${g.id}`, from: 'root', to: g.id, route: (layout === 'tree' ? 'auto' : 'h') as Route },
+        { key: `root-${g.id}`, from: 'root', to: g.id, route: top },
         ...g.boxes.map((b) => ({ key: `${g.id}-${b.id}`, from: g.id, to: b.id, route: layout === 'mindmap' && i % 2 === 1 ? ('elbowR' as Route) : child })),
       ])
     }
@@ -77,7 +81,7 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
       return joined.has([prev, g.id].sort().join('|')) ? [] : [{ key: `o${i}`, from: prev, to: g.id, route: 'auto' as Route, implied: true }]
     })
     return [...stated, ...order]
-  }, [layout, v.groups, v.links, groupOf, groupIndex])
+  }, [layout, outline, v.groups, v.links, groupOf, groupIndex])
 
   /** Layers: a label between two layers sits in the gap between them, not on top of either. */
   const labelAt = (e: Edge, p: NonNullable<ReturnType<typeof path>>) => {
@@ -184,13 +188,29 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
     )
   } else if (layout === 'columns') {
     body = (
-      <div className="grid gap-x-10 gap-y-6" style={{ gridTemplateColumns: `repeat(${v.groups.length}, minmax(140px, 1fr))` }}>
+      <div className="grid gap-x-10 gap-y-6" style={{ gridTemplateColumns: `repeat(${narrow ? Math.min(v.groups.length, 2) : v.groups.length}, minmax(140px, 1fr))` }}>
         {v.groups.map((g) => (
           <section key={g.id} data-scene-id={g.id} style={{ ['--h' as string]: hueOf(g.id) }} className="scene-group rounded-xl p-2.5">
             {groupTitle(g, 'mb-2.5 text-center')}
             <div className="flex flex-col gap-2">{g.boxes.map((b) => boxView(b, g.id))}</div>
           </section>
         ))}
+      </div>
+    )
+  } else if (outline) {
+    body = (
+      <div className="flex flex-col items-start">
+        <div data-scene-id="root" className="scene-root rounded-xl px-4 py-2 text-[14px] font-semibold">
+          {v.title}
+        </div>
+        <div className="mt-4 flex w-full flex-col gap-4 pl-7">
+          {v.groups.map((g) => (
+            <div key={g.id} style={{ ['--h' as string]: hueOf(g.id) }} className="flex flex-col items-start">
+              {groupTitle(g, 'scene-group scene-pill rounded-lg px-3 py-1.5')}
+              <div className="mt-2.5 flex w-full flex-col gap-2 pl-7">{g.boxes.map((b) => boxView(b, g.id, 'text-left [&>span]:justify-start'))}</div>
+            </div>
+          ))}
+        </div>
       </div>
     )
   } else if (layout === 'tree') {
