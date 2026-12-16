@@ -169,7 +169,7 @@ function SavePage({ page, docId }: { page: PagePayload; docId?: string }) {
           setMessage({
             id: 'page',
             role: 'assistant',
-            content: `# ${page.title}\n\n${pageMarkdown(page.html!)}`,
+            content: pageMarkdown(page.html!),
             timestamp: new Date(),
             sources: page.passages.map((p) => toSource({ chunk_id: p.chunk_id, page: p.page, text: p.text }, filename)),
           })
@@ -180,7 +180,7 @@ function SavePage({ page, docId }: { page: PagePayload; docId?: string }) {
       >
         <BookmarkPlus className="size-3.5" /> Save
       </button>
-      {message && <SaveAnswerDialog message={message} targets={targets} open={open} onOpenChange={setOpen} />}
+      {message && <SaveAnswerDialog message={message} targets={targets} open={open} onOpenChange={setOpen} title={page.title} />}
     </>
   )
 }
