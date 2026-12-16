@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, BookOpen, Download, ExternalLink, FileText, LayoutTemplate, Loader2, Printer, ScanText, ShieldCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { getArtifactById, getPageViewUrl } from '@/lib/api'
+import { getArtifactById, getPageViewUrl, getSharedArtifact, getSharedPageViewUrl } from '@/lib/api'
 import type { Artifact, ImageVisual, PagePayload, PageVisual } from '@/lib/types'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -29,7 +29,7 @@ const STYLE_LABEL: Record<PageVisual['style'], string> = {
   walkthrough: 'Walkthrough',
 }
 
-function usePageArtifact<P = PagePayload>(id: string) {
+function usePageArtifact<P = PagePayload>(id: string, share?: string) {
   const [art, setArt] = useState<Artifact<P> | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -37,7 +37,7 @@ function usePageArtifact<P = PagePayload>(id: string) {
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       try {
-        const a = await getArtifactById<P>(id)
+        const a = share ? await getSharedArtifact<P>(share, id) : await getArtifactById<P>(id)
         if (!live) return
         setArt(a)
         if (a.status === 'queued' || a.status === 'running') timer = setTimeout(poll, 1500)
@@ -50,19 +50,22 @@ function usePageArtifact<P = PagePayload>(id: string) {
       live = false
       clearTimeout(timer)
     }
-  }, [id])
+  }, [id, share])
   return { art, error }
 }
 
-export function PageCard({ v }: { v: PageVisual }) {
-  const { art, error } = usePageArtifact(v.artifact_id)
+/** `share`: shown in a shared conversation (read-only): fetched through that share link, no follow-up hints. */
+export function PageCard({ v, share }: { v: PageVisual; share?: string }) {
+  const { art, error } = usePageArtifact(v.artifact_id, share)
   const [open, setOpen] = useState(false)
   const page = art?.status === 'ready' ? art.payload : null
   const label = STYLE_LABEL[v.style] ?? 'Page'
 
-  const download = () => {
+  const download = async () => {
     if (!page) return
-    const url = URL.createObjectURL(new Blob([page.html], { type: 'text/html' }))
+    // a shared page's payload leaves the HTML out: fetch it through its signed link instead
+    const html: string = page.html ?? (await fetch(share ? await getSharedPageViewUrl(share, v.artifact_id) : await getPageViewUrl(v.artifact_id)).then((r) => r.text()))
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
     const a = document.createElement('a')
     a.href = url
     a.download = `${page.title.replace(/[^\w-]+/g, '-').toLowerCase() || 'page'}.html`
@@ -117,17 +120,17 @@ export function PageCard({ v }: { v: PageVisual }) {
           <button onClick={download} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
             <Download className="size-3.5" /> HTML
           </button>
-          <span className="ml-auto pr-1 text-muted-foreground">Ask to change it: “make it shorter”, “add a section on …”</span>
+          {!share && <span className="ml-auto pr-1 text-muted-foreground">Ask to change it: “make it shorter”, “add a section on …”</span>}
         </div>
       )}
-      {page && <PagePanel id={v.artifact_id} page={page} open={open} onOpenChange={setOpen} onDownload={download} />}
+      {page && <PagePanel id={v.artifact_id} share={share} page={page} open={open} onOpenChange={setOpen} onDownload={download} />}
     </div>
   )
 }
 
 /** An AI illustration asked for in chat: the picture with its label, never presented as from the document. */
-export function ImageCard({ v }: { v: ImageVisual }) {
-  const { art, error } = usePageArtifact<{ image: string; label: string; subject: string }>(v.artifact_id)
+export function ImageCard({ v, share }: { v: ImageVisual; share?: string }) {
+  const { art, error } = usePageArtifact<{ image: string; label: string; subject: string }>(v.artifact_id, share)
   const img = art?.status === 'ready' ? art.payload : null
   return (
     <figure className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
@@ -158,12 +161,14 @@ export function ImageCard({ v }: { v: ImageVisual }) {
 
 function PagePanel({
   id,
+  share,
   page,
   open,
   onOpenChange,
   onDownload,
 }: {
   id: string
+  share?: string
   page: PagePayload
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -180,13 +185,13 @@ function PagePanel({
     if (!open) return
     let live = true
     setSrc(null)
-    getPageViewUrl(id)
+    ;(share ? getSharedPageViewUrl(share, id) : getPageViewUrl(id))
       .then((u) => live && setSrc(u))
       .catch((e) => toast.error('Couldn’t open the page', { description: (e as Error).message }))
     return () => {
       live = false
     }
-  }, [open, id])
+  }, [open, id, share])
 
   const post = useCallback((msg: object) => frame.current?.contentWindow?.postMessage(msg, '*'), [])
   useEffect(() => post({ type: 'documind:theme', theme: resolved }), [resolved, post, src])

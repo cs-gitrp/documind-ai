@@ -4,7 +4,9 @@ import { useEffect } from 'react'
 import { Lightbulb } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
-import type { Source } from '@/lib/types'
+import type { ImageVisual, PageVisual, Source, VisualAnswer } from '@/lib/types'
+import { VisualAnswerView } from '@/components/visual/visual-answer'
+import { ImageCard, PageCard } from '@/components/visual/page-card'
 import { Markdown } from '@/components/chat/markdown'
 import { splitReasoning } from '@/components/chat/message'
 import { matchLevel } from '@/components/chat/evidence-panel'
@@ -14,6 +16,8 @@ export interface DocMessage {
   role: 'user' | 'assistant'
   content: string
   sources: Source[]
+  /** Visuals 2: a diagram (drawn), or a generated page / picture (its card) */
+  visual?: VisualAnswer | PageVisual | ImageVisual
 }
 
 /**
@@ -27,6 +31,7 @@ export function ConversationDocument({
   messages,
   eyebrow,
   className,
+  share,
 }: {
   title: string
   filename?: string
@@ -34,6 +39,8 @@ export function ConversationDocument({
   messages: DocMessage[]
   eyebrow: string
   className?: string
+  /** a shared conversation's id: its pages and pictures are fetched through it */
+  share?: string
 }) {
   // Paper is white: print in the light theme even when the app is dark, then restore it.
   useEffect(() => {
@@ -82,8 +89,21 @@ export function ConversationDocument({
         const onCite = (k: number) => document.getElementById(anchor(k))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
         return (
           <section key={i} className="mt-3">
-            {facts && <Markdown content={facts} sources={m.sources} onCite={onCite} />}
-            {facts !== m.content && (
+            {m.visual?.kind === 'page' || m.visual?.kind === 'image' ? (
+              <>
+                <p className="text-[15px] leading-relaxed">{m.content}</p>
+                <div className="print:hidden">
+                  {m.visual.kind === 'page' ? <PageCard v={m.visual} share={share} /> : <ImageCard v={m.visual} share={share} />}
+                </div>
+              </>
+            ) : m.visual ? (
+              <div className="print:break-inside-avoid">
+                <VisualAnswerView visual={m.visual} sources={m.sources} onCite={onCite} />
+              </div>
+            ) : (
+              facts && <Markdown content={facts} sources={m.sources} onCite={onCite} />
+            )}
+            {!m.visual && facts !== m.content && (
               <div className="mt-4 rounded-lg border border-dashed border-border px-4 py-3 print:break-inside-avoid">
                 <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <Lightbulb className="size-3.5" /> DocuMind’s reasoning · not stated in the document

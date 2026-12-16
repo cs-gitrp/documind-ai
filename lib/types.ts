@@ -340,7 +340,8 @@ export interface PagePayload {
   title: string
   style: PageVisual['style']
   topic: string
-  html: string
+  /** left out when a shared conversation asks (the page itself comes by its signed link) */
+  html?: string
   version: number
   base?: string | null
   change?: string | null
