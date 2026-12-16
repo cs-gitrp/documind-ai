@@ -11,7 +11,7 @@
  * whole buffer received so far.
  */
 
-import type { AgentStep, CachedInfo, CheckedClaim, Coverage, GuardNotice, PageVisual, RouteInfo, TraceSummary, VisualAnswer, WebLookup } from './types'
+import type { AgentStep, CachedInfo, CheckedClaim, Coverage, GuardNotice, PageVisual, RouteInfo, TraceSummary, VisualAnswer, WebLookup, ImageVisual } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
@@ -46,7 +46,7 @@ export interface ParsedStream {
   /** auto mode: the route, as soon as it arrives (first thing in the stream) */
   route: RouteInfo | undefined
   /** S4: the visual answer, when the server drew one */
-  visual: VisualAnswer | PageVisual | undefined
+  visual: VisualAnswer | PageVisual | ImageVisual | undefined
   /** R2: parts of the question covered / not covered */
   coverage: Coverage | undefined
   /** C3: answered from an earlier identical question */
@@ -158,7 +158,7 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
-  let visual: VisualAnswer | PageVisual | undefined
+  let visual: VisualAnswer | PageVisual | ImageVisual | undefined
   body = body.replace(VISUAL_RE, (_, json: string) => {
     try {
       visual = JSON.parse(json)

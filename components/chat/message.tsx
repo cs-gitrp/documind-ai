@@ -17,7 +17,7 @@ import { WebPart, splitWeb } from './web-part'
 import { SAVE_NAME, SaveAnswerDialog, useSaveTargets } from '@/components/connectors/save-to-notion'
 import { APPS } from '@/components/connectors/app-icon'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
-import { PageCard } from '@/components/visual/page-card'
+import { ImageCard, PageCard } from '@/components/visual/page-card'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 
@@ -281,10 +281,10 @@ export function AssistantMessage({
               '[&_.prose-answer>*:last-child]:after:ml-0.5 [&_.prose-answer>*:last-child]:after:inline-block [&_.prose-answer>*:last-child]:after:h-[1.05em] [&_.prose-answer>*:last-child]:after:w-[2px] [&_.prose-answer>*:last-child]:after:translate-y-[3px] [&_.prose-answer>*:last-child]:after:bg-brand [&_.prose-answer>*:last-child]:after:animate-caret [&_.prose-answer>*:last-child]:after:content-[""]',
           )}
         >
-          {message.visual?.kind === 'page' ? (
+          {message.visual?.kind === 'page' || message.visual?.kind === 'image' ? (
             <>
               <p className="text-[15px] leading-relaxed">{message.content}</p>
-              <PageCard v={message.visual} />
+              {message.visual.kind === 'page' ? <PageCard v={message.visual} /> : <ImageCard v={message.visual} />}
             </>
           ) : message.visual ? (
             <VisualAnswerView visual={message.visual} sources={sources} onCite={onCite} onAsk={onAsk} />

@@ -134,7 +134,7 @@ export interface ChatMessage {
   /** Auto mode: the route DocuMind chose, and why. */
   route?: RouteInfo
   /** S4: drawn as a diagram, flowchart, timeline, chart or table (content keeps the same answer as text). */
-  visual?: VisualAnswer | PageVisual
+  visual?: VisualAnswer | PageVisual | ImageVisual
   /** R2: which parts of the question the answer covers. */
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
@@ -327,7 +327,15 @@ export interface PageVisual {
   change?: string | null
 }
 
-/** The page artifact's payload (services/pages.py). */
+/** Visuals 2: an AI illustration asked for in chat; always labelled, never a source of facts. */
+export interface ImageVisual {
+  kind: 'image'
+  artifact_id: string
+  title: string
+  prompt: string
+}
+
+/** The page artifact's payload (services/page_maker.py). */
 export interface PagePayload {
   title: string
   style: PageVisual['style']
@@ -336,7 +344,7 @@ export interface PagePayload {
   version: number
   base?: string | null
   change?: string | null
-  stats: { checked: number; kept: number; dropped_unsupported: number; dropped_uncited: number }
+  stats: { checked: number; kept: number; dropped_unsupported: number; dropped_uncited: number; illustration?: string }
   passages: { chunk_id: number; page: number; text: string }[]
 }
 export interface SceneGroup {

@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, BookOpen, Download, ExternalLink, FileText, LayoutTemplate, Loader2, Printer, ScanText, ShieldCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { getArtifactById, getPageViewUrl } from '@/lib/api'
-import type { Artifact, PagePayload, PageVisual } from '@/lib/types'
+import type { Artifact, ImageVisual, PagePayload, PageVisual } from '@/lib/types'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -29,15 +29,15 @@ const STYLE_LABEL: Record<PageVisual['style'], string> = {
   walkthrough: 'Walkthrough',
 }
 
-function usePageArtifact(id: string) {
-  const [art, setArt] = useState<Artifact<PagePayload> | null>(null)
+function usePageArtifact<P = PagePayload>(id: string) {
+  const [art, setArt] = useState<Artifact<P> | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       try {
-        const a = await getArtifactById<PagePayload>(id)
+        const a = await getArtifactById<P>(id)
         if (!live) return
         setArt(a)
         if (a.status === 'queued' || a.status === 'running') timer = setTimeout(poll, 1500)
@@ -122,6 +122,37 @@ export function PageCard({ v }: { v: PageVisual }) {
       )}
       {page && <PagePanel id={v.artifact_id} page={page} open={open} onOpenChange={setOpen} onDownload={download} />}
     </div>
+  )
+}
+
+/** An AI illustration asked for in chat: the picture with its label, never presented as from the document. */
+export function ImageCard({ v }: { v: ImageVisual }) {
+  const { art, error } = usePageArtifact<{ image: string; label: string; subject: string }>(v.artifact_id)
+  const img = art?.status === 'ready' ? art.payload : null
+  return (
+    <figure className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
+      {img ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a generated data: URI, not a remote image
+        <img src={img.image} alt={img.label} className="block aspect-video w-full object-cover" />
+      ) : art?.status === 'failed' || error ? (
+        <p className="flex items-start gap-1.5 p-4 text-sm text-muted-foreground">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" /> {art?.error || error}
+        </p>
+      ) : (
+        <div className="flex aspect-video w-full items-center justify-center bg-surface text-sm text-muted-foreground">
+          <Loader2 className="mr-2 size-4 animate-spin" /> {art?.progress?.message ?? 'Drawing'}
+        </div>
+      )}
+      <figcaption className="flex items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+        <span className="rounded-full border border-border px-2 py-0.5 font-medium text-foreground">AI illustration</span>
+        not from the document · decoration only
+        {img && (
+          <a href={img.image} download="illustration.webp" className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground">
+            <Download className="size-3.5" /> Save
+          </a>
+        )}
+      </figcaption>
+    </figure>
   )
 }
 
