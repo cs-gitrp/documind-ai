@@ -37,7 +37,8 @@ export function csp(nonce: string, dev = process.env.NODE_ENV === 'development')
     'media-src': ["'self'", 'blob:'],
     'font-src': ["'self'"],
     'connect-src': ["'self'", API, ...(dev ? ['ws:'] : []), ...EXTRA['connect-src']].filter(Boolean),
-    'frame-src': ["'none'", ...EXTRA['frame-src']].filter((v, _i, all) => v !== "'none'" || all.length === 1),
+    // Visuals 2 generated pages are framed from the API (sandboxed there by its own CSP, never this origin)
+    'frame-src': ["'none'", API, ...EXTRA['frame-src']].filter(Boolean).filter((v, _i, all) => v !== "'none'" || all.length === 1),
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],

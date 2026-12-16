@@ -338,6 +338,12 @@ export function getArtifactById<P>(id: string) {
   return request<Artifact<P>>(`/api/artifacts/${id}`)
 }
 
+/** Visuals 2: a signed, short-lived address for a generated page, served sandboxed by the API (never this origin). */
+export async function getPageViewUrl(id: string): Promise<string> {
+  const r = await request<{ path: string }>(`/api/artifacts/${id}/view`, { method: 'POST' })
+  return `${API_BASE}${r.path}`
+}
+
 /** An artifact's file (S6: the overview MP3), as a blob: private documents need the client-id header. */
 export async function getArtifactFile(id: string): Promise<Blob> {
   let res: Response

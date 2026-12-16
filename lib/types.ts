@@ -134,7 +134,7 @@ export interface ChatMessage {
   /** Auto mode: the route DocuMind chose, and why. */
   route?: RouteInfo
   /** S4: drawn as a diagram, flowchart, timeline, chart or table (content keeps the same answer as text). */
-  visual?: VisualAnswer
+  visual?: VisualAnswer | PageVisual
   /** R2: which parts of the question the answer covers. */
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
@@ -314,6 +314,31 @@ export type VisualAnswer = { title: string; verified: boolean; dropped: number; 
 )
 
 export type SceneLayout = 'layers' | 'columns' | 'tree' | 'mindmap'
+
+/** Visuals 2: a generated page (explainer, report, infographic, study sheet, walkthrough), made as a background job. */
+export interface PageVisual {
+  kind: 'page'
+  artifact_id: string
+  style: 'explainer' | 'report' | 'infographic' | 'study' | 'walkthrough'
+  topic: string
+  title: string
+  /** a revision: the page it was made from, and what was asked */
+  base?: string | null
+  change?: string | null
+}
+
+/** The page artifact's payload (services/pages.py). */
+export interface PagePayload {
+  title: string
+  style: PageVisual['style']
+  topic: string
+  html: string
+  version: number
+  base?: string | null
+  change?: string | null
+  stats: { checked: number; kept: number; dropped_unsupported: number; dropped_uncited: number }
+  passages: { chunk_id: number; page: number; text: string }[]
+}
 export interface SceneGroup {
   id: string
   title: string

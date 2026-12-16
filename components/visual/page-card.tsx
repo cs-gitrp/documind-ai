@@ -1,0 +1,251 @@
+'use client'
+
+/**
+ * Visuals 2: a generated page in the chat. The card follows the background job (progress, then the result);
+ * "Open" shows the page in a side panel.
+ *
+ * The page is untrusted generated code, so it never runs in this app's origin: the frame loads it from the API
+ * through a signed, short-lived link, and the API serves it with a Content-Security-Policy `sandbox` (an opaque
+ * origin, no network, no forms, no popups, no top navigation). The frame here adds `sandbox="allow-scripts
+ * allow-modals"` too. The only messages accepted from it, and only from that frame, are a citation click (which
+ * shows the passage below the page) and its size.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertCircle, BookOpen, Download, ExternalLink, FileText, LayoutTemplate, Loader2, Printer, ScanText, ShieldCheck, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { getArtifactById, getPageViewUrl } from '@/lib/api'
+import type { Artifact, PagePayload, PageVisual } from '@/lib/types'
+import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { useOpenSource } from '@/components/chat/source-viewer'
+
+const STYLE_LABEL: Record<PageVisual['style'], string> = {
+  explainer: 'Explainer',
+  report: 'Report',
+  infographic: 'Infographic',
+  study: 'Study sheet',
+  walkthrough: 'Walkthrough',
+}
+
+function usePageArtifact(id: string) {
+  const [art, setArt] = useState<Artifact<PagePayload> | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      try {
+        const a = await getArtifactById<PagePayload>(id)
+        if (!live) return
+        setArt(a)
+        if (a.status === 'queued' || a.status === 'running') timer = setTimeout(poll, 1500)
+      } catch (e) {
+        if (live) setError((e as Error).message)
+      }
+    }
+    poll()
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [id])
+  return { art, error }
+}
+
+export function PageCard({ v }: { v: PageVisual }) {
+  const { art, error } = usePageArtifact(v.artifact_id)
+  const [open, setOpen] = useState(false)
+  const page = art?.status === 'ready' ? art.payload : null
+  const label = STYLE_LABEL[v.style] ?? 'Page'
+
+  const download = () => {
+    if (!page) return
+    const url = URL.createObjectURL(new Blob([page.html], { type: 'text/html' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${page.title.replace(/[^\w-]+/g, '-').toLowerCase() || 'page'}.html`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  return (
+    <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex items-start gap-3 p-3.5">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <LayoutTemplate className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{page?.title ?? (v.base ? `Changing the ${label.toLowerCase()}` : `Making your ${label.toLowerCase()}`)}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            <span className="label-mono">{label}</span>
+            {page && <> · version {page.version}</>}
+            {v.change && <> · “{v.change}”</>}
+          </p>
+          {art && (art.status === 'queued' || art.status === 'running') && (
+            <div className="mt-2.5">
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${Math.max(6, art.progress?.pct ?? 6)}%` }} />
+              </div>
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" />
+                {art.queue_position ? `Waiting to start (${art.queue_position} ahead)` : (art.progress?.message ?? 'Starting')}
+              </p>
+            </div>
+          )}
+          {(art?.status === 'failed' || error) && (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-destructive">
+              <AlertCircle className="mt-px size-3.5 shrink-0" /> {art?.error || error}
+            </p>
+          )}
+          {page && (
+            <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground" title="Each fact on the page was checked against the passage it cites">
+              <ShieldCheck className="size-3.5 text-success" />
+              {page.stats.kept} facts checked against the document
+              {page.stats.dropped_unsupported + page.stats.dropped_uncited > 0 &&
+                ` · ${page.stats.dropped_unsupported + page.stats.dropped_uncited} left out`}
+            </p>
+          )}
+        </div>
+      </div>
+      {page && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-border bg-surface/60 px-2.5 py-2 text-xs">
+          <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1.5 font-medium text-ink-foreground hover:opacity-90">
+            <BookOpen className="size-3.5" /> Open
+          </button>
+          <button onClick={download} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+            <Download className="size-3.5" /> HTML
+          </button>
+          <span className="ml-auto pr-1 text-muted-foreground">Ask to change it: “make it shorter”, “add a section on …”</span>
+        </div>
+      )}
+      {page && <PagePanel id={v.artifact_id} page={page} open={open} onOpenChange={setOpen} onDownload={download} />}
+    </div>
+  )
+}
+
+function PagePanel({
+  id,
+  page,
+  open,
+  onOpenChange,
+  onDownload,
+}: {
+  id: string
+  page: PagePayload
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  onDownload: () => void
+}) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [src, setSrc] = useState<string | null>(null)
+  const [cites, setCites] = useState(true)
+  const [passage, setPassage] = useState<number | null>(null)
+  const { resolved } = useTheme()
+  const viewer = useOpenSource()
+
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    setSrc(null)
+    getPageViewUrl(id)
+      .then((u) => live && setSrc(u))
+      .catch((e) => toast.error('Couldn’t open the page', { description: (e as Error).message }))
+    return () => {
+      live = false
+    }
+  }, [open, id])
+
+  const post = useCallback((msg: object) => frame.current?.contentWindow?.postMessage(msg, '*'), [])
+  useEffect(() => post({ type: 'documind:theme', theme: resolved }), [resolved, post, src])
+  useEffect(() => post({ type: 'documind:cites', show: cites }), [cites, post, src])
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (!frame.current || e.source !== frame.current.contentWindow) return // only our page's own frame
+      const d = e.data as { type?: string; n?: unknown }
+      if (d?.type === 'documind:cite' && typeof d.n === 'number' && d.n >= 1 && d.n <= page.passages.length) setPassage(d.n)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [page.passages.length])
+
+  const p = passage ? page.passages[passage - 1] : null
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(980px,96vw)]" showCloseButton={false}>
+        <SheetTitle className="sr-only">{page.title}</SheetTitle>
+        <header className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+          <FileText className="size-4 text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{page.title}</p>
+            <p className="text-xs text-muted-foreground">
+              {STYLE_LABEL[page.style]} · version {page.version} · {page.stats.kept} facts checked · click any fact to see its passage
+            </p>
+          </div>
+          <label className="mr-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={cites} onChange={(e) => setCites(e.target.checked)} className="accent-[var(--brand)]" />
+            Citations
+          </label>
+          <button onClick={() => post({ type: 'documind:print' })} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" title="Print or save as PDF">
+            <Printer className="size-4" />
+          </button>
+          <button onClick={onDownload} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" title="Download the page (HTML)">
+            <Download className="size-4" />
+          </button>
+          {src && (
+            <a href={src} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" title="Open in a new tab (still sandboxed)">
+              <ExternalLink className="size-4" />
+            </a>
+          )}
+          <button onClick={() => onOpenChange(false)} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Close">
+            <X className="size-4" />
+          </button>
+        </header>
+        <div className="relative min-h-0 flex-1 bg-surface-2/60">
+          {!src && <div className="absolute inset-4 animate-pulse rounded-lg bg-muted" />}
+          {src && (
+            <iframe
+              ref={frame}
+              src={src}
+              title={page.title}
+              sandbox="allow-scripts allow-modals"
+              referrerPolicy="no-referrer"
+              onLoad={() => {
+                post({ type: 'documind:theme', theme: resolved })
+                post({ type: 'documind:cites', show: cites })
+              }}
+              className="size-full border-0"
+            />
+          )}
+        </div>
+        {p && (
+          <footer className="flex items-start gap-3 border-t border-border bg-card px-4 py-3 text-sm">
+            <span className="mt-0.5 flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-highlight px-1 font-mono text-[11px] font-semibold">{passage}</span>
+            <div className="min-w-0 flex-1">
+              <p className="label-mono mb-1">Page {p.page}</p>
+              <p className="line-clamp-3 border-l-2 border-evidence pl-2 text-[13px] leading-relaxed text-muted-foreground">{p.text}</p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              {viewer && (
+                <button
+                  onClick={() => {
+                    onOpenChange(false)
+                    viewer.open({ page: p.page, chunkId: p.chunk_id })
+                  }}
+                  className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground')}
+                >
+                  <ScanText className="size-3.5" /> View on page
+                </button>
+              )}
+              <button onClick={() => setPassage(null)} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close passage">
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </footer>
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
