@@ -269,7 +269,7 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
 
   return (
     <div className="overflow-x-auto">
-      <div ref={root} className="relative min-w-fit py-2" onMouseLeave={() => setHot(null)}>
+      <div ref={root} data-scene-root className="relative min-w-fit py-2" onMouseLeave={() => setHot(null)}>
         {body}
         {geo && (
           <svg className="pointer-events-none absolute inset-0 overflow-visible" width={geo.w} height={geo.h} aria-hidden="true">

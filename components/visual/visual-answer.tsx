@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import type { Source, VisualAnswer } from '@/lib/types'
 import { CitationChip } from '@/components/chat/markdown'
 import { ChartView } from './chart-view'
-import { sceneMermaid } from './scene-mermaid'
+import { sceneDrawio, sceneMermaid, type SceneRect } from './scene-mermaid'
 
 // React Flow + ELK load only for flowcharts.
 const FlowView = dynamic(() => import('./flow-view').then((m) => m.FlowView), {
@@ -158,6 +158,24 @@ export function VisualAnswerView({
     a.download = `${visual.title.replace(/[^\w-]+/g, '-').toLowerCase() || 'answer'}.${kind}`
     a.click()
   }
+  // draw.io: the diagram as drawn (each box's measured place), to keep editing in draw.io / diagrams.net
+  const exportDrawio = () => {
+    if (visual.kind !== 'diagram') return
+    const root = box.current?.querySelector<HTMLElement>('[data-scene-root]')
+    if (!root) return
+    const o = root.getBoundingClientRect()
+    const rects: Record<string, SceneRect> = {}
+    root.querySelectorAll<HTMLElement>('[data-scene-id]').forEach((el) => {
+      const r = el.getBoundingClientRect()
+      rects[el.dataset.sceneId!] = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }
+    })
+    const url = URL.createObjectURL(new Blob([sceneDrawio(visual, rects)], { type: 'application/xml' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${visual.title.replace(/[^\w-]+/g, '-').toLowerCase() || 'diagram'}.drawio`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   const copyMermaid = async () => {
     await navigator.clipboard.writeText(toMermaid(visual))
     toast.success(visual.kind === 'table' ? 'Table copied as Markdown' : 'Copied as Mermaid', {
@@ -200,6 +218,11 @@ export function VisualAnswerView({
         <button onClick={() => exportImage('svg')} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground">
           <Download className="size-3.5" /> SVG
         </button>
+        {visual.kind === 'diagram' && (
+          <button onClick={exportDrawio} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground" title="Download for draw.io / diagrams.net, laid out as drawn">
+            <Download className="size-3.5" /> draw.io
+          </button>
+        )}
         <button onClick={copyMermaid} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground">
           <Copy className="size-3.5" /> {visual.kind === 'table' ? 'Markdown' : 'Mermaid'}
         </button>
