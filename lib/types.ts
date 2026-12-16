@@ -133,7 +133,7 @@ export interface ChatMessage {
   mode?: 'rag' | 'agent'
   /** Auto mode: the route DocuMind chose, and why. */
   route?: RouteInfo
-  /** S4: drawn as a flowchart, timeline or table (content keeps the same answer as text). */
+  /** S4: drawn as a diagram, flowchart, timeline, chart or table (content keeps the same answer as text). */
   visual?: VisualAnswer
   /** R2: which parts of the question the answer covers. */
   coverage?: Coverage
@@ -303,7 +303,22 @@ export type VisualAnswer = { title: string; verified: boolean; dropped: number }
       /** value: parsed number; text: as the passage writes it */
       points: ({ label: string; value: number; text: string } & Cites)[]
     }
+  | {
+      /** Visuals 2: groups of components and the links between them, drawn as layers, columns, a tree or a mind map. */
+      kind: 'diagram'
+      layout: SceneLayout
+      groups: SceneGroup[]
+      /** `says`: the sentence the link was checked against (shown on hover) */
+      links: ({ from: string; to: string; label: string; says: string } & Cites)[]
+    }
 )
+
+export type SceneLayout = 'layers' | 'columns' | 'tree' | 'mindmap'
+export interface SceneGroup {
+  id: string
+  title: string
+  boxes: ({ id: string; title: string; detail: string } & Cites)[]
+}
 
 /** U3: quiz and flashcards from the document (services/study.py). Every item cites its passages. */
 export interface StudyData {

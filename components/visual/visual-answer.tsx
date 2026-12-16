@@ -1,17 +1,24 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Copy, Download, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Source, VisualAnswer } from '@/lib/types'
 import { CitationChip } from '@/components/chat/markdown'
 import { ChartView } from './chart-view'
+import { sceneMermaid } from './scene-mermaid'
 
 // React Flow + ELK load only for flowcharts.
 const FlowView = dynamic(() => import('./flow-view').then((m) => m.FlowView), {
   ssr: false,
   loading: () => <div className="h-64 animate-pulse rounded-lg bg-surface" />,
+})
+
+// Visuals 2 diagrams: measured and drawn in the browser only.
+const SceneView = dynamic(() => import('./scene-view').then((m) => m.SceneView), {
+  ssr: false,
+  loading: () => <div className="h-72 animate-pulse rounded-lg bg-surface" />,
 })
 
 export type Cite = (n: number) => void
@@ -29,6 +36,7 @@ export function Chips({ cites, sources, onCite }: { cites: number[]; sources: So
 /** S4: Mermaid text for any visual, so it can be pasted into docs, GitHub or Notion. */
 export function toMermaid(v: VisualAnswer): string {
   const q = (s: string) => `"${s.replace(/"/g, "'")}"`
+  if (v.kind === 'diagram') return sceneMermaid(v)
   if (v.kind === 'flow') {
     return [
       'flowchart TD',
@@ -99,19 +107,34 @@ function Table({ v, sources, onCite }: { v: Extract<VisualAnswer, { kind: 'table
   )
 }
 
-const KIND_LABEL = { flow: 'Flowchart', timeline: 'Timeline', table: 'Table', chart: 'Chart' } as const
+const KIND_LABEL = { flow: 'Flowchart', timeline: 'Timeline', table: 'Table', chart: 'Chart', diagram: 'Diagram' } as const
+const LAYOUT_LABEL = { layers: 'layers', columns: 'side by side', tree: 'tree', mindmap: 'mind map' } as const
+
+function itemCites(v: VisualAnswer): number[] {
+  if (v.kind === 'diagram') return [...v.groups.flatMap((g) => g.boxes.flatMap((b) => b.cites)), ...v.links.flatMap((l) => l.cites)]
+  if (v.kind === 'flow') return v.steps.flatMap((s) => s.cites)
+  if (v.kind === 'timeline') return v.events.flatMap((e) => e.cites)
+  if (v.kind === 'chart') return v.points.flatMap((p) => p.cites)
+  return v.rows.flatMap((r) => r.cites)
+}
 
 /** S4: a visual answer, drawn from its validated structure. Every step, event and row cites its passages. */
 export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAnswer; sources: Source[]; onCite?: Cite }) {
   const box = useRef<HTMLDivElement>(null)
+  const [exporting, setExporting] = useState(false)
+  // The pages the visual's items cite: printed under an exported image, so it still says where it came from.
+  const pages = [...new Set(itemCites(visual).map((n) => sources[n - 1]?.page).filter((p): p is number => !!p))].sort((a, b) => a - b)
 
   const exportImage = async (kind: 'png' | 'svg') => {
     if (!box.current) return
     const { toPng, toSvg } = await import('html-to-image')
+    setExporting(true)
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
     const url = await (kind === 'png' ? toPng : toSvg)(box.current, {
       backgroundColor: getComputedStyle(document.body).backgroundColor,
+      pixelRatio: kind === 'png' ? 2 : 1,
       filter: (n) => !(n instanceof HTMLElement && n.classList.contains('react-flow__controls')),
-    })
+    }).finally(() => setExporting(false))
     const a = document.createElement('a')
     a.href = url
     a.download = `${visual.title.replace(/[^\w-]+/g, '-').toLowerCase() || 'answer'}.${kind}`
@@ -129,12 +152,21 @@ export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAn
       <div ref={box} className="rounded-xl bg-card p-1">
         <figcaption className="mb-3 flex items-baseline gap-2 px-1">
           <span className="font-medium">{visual.title}</span>
-          <span className="label-mono">{KIND_LABEL[visual.kind]}</span>
+          <span className="label-mono">
+            {KIND_LABEL[visual.kind]}
+            {visual.kind === 'diagram' && <> · {LAYOUT_LABEL[visual.layout]}</>}
+          </span>
         </figcaption>
+        {visual.kind === 'diagram' && <SceneView v={visual} sources={sources} onCite={onCite} />}
         {visual.kind === 'flow' && <FlowView v={visual} sources={sources} onCite={onCite} />}
         {visual.kind === 'timeline' && <Timeline v={visual} sources={sources} onCite={onCite} />}
         {visual.kind === 'table' && <Table v={visual} sources={sources} onCite={onCite} />}
         {visual.kind === 'chart' && <ChartView v={visual} sources={sources} onCite={onCite} />}
+        {exporting && (
+          <p className="mt-3 border-t border-border px-1 pt-2 text-[11px] text-muted-foreground">
+            {pages.length ? `From the document, page${pages.length > 1 ? 's' : ''} ${pages.join(', ')}` : 'From the document'} · checked and drawn by DocuMind
+          </p>
+        )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-muted-foreground">
         {visual.verified && (
