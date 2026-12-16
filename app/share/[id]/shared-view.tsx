@@ -64,7 +64,9 @@ export function SharedView({ id }: { id: string }) {
           role: m.role,
           content: m.content,
           sources: (m.sources || []).map((s) => toSource(s, filename ?? '')),
+          visual: m.visual,
         }))}
+        share={id}
       />
     </>
   )

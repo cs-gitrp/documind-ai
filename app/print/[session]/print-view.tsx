@@ -30,6 +30,7 @@ export function PrintView({ sessionId }: { sessionId: string }) {
             role: m.role,
             content: m.content,
             sources: m.role === 'assistant' ? (m.sources || []).map((s: unknown) => toSource(s, doc?.filename ?? '')) : [],
+            visual: m.visual,
           })),
         )
       })

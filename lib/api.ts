@@ -338,6 +338,12 @@ export function getArtifactById<P>(id: string) {
   return request<Artifact<P>>(`/api/artifacts/${id}`)
 }
 
+/** Visuals 2: a signed, short-lived address for a generated page, served sandboxed by the API (never this origin). */
+export async function getPageViewUrl(id: string): Promise<string> {
+  const r = await request<{ path: string }>(`/api/artifacts/${id}/view`, { method: 'POST' })
+  return `${API_BASE}${r.path}`
+}
+
 /** An artifact's file (S6: the overview MP3), as a blob: private documents need the client-id header. */
 export async function getArtifactFile(id: string): Promise<Blob> {
   let res: Response
@@ -363,7 +369,7 @@ export interface SharedConversation {
   title: string
   document: { id: string; filename: string; file_type: string; pages: number } | null
   created_at: string | null
-  messages: { role: 'user' | 'assistant'; content: string; mode: string | null; sources: any[]; created_at: string | null }[]
+  messages: { role: 'user' | 'assistant'; content: string; mode: string | null; sources: any[]; created_at: string | null; visual?: any }[]
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -385,6 +391,16 @@ export function revokeShareLink(id: string) {
 
 export function getSharedConversation(id: string) {
   return request<SharedConversation>(`/api/share/${id}`)
+}
+
+/** Visuals 2 in a shared conversation: a page or picture it contains (the page itself comes by signed link). */
+export function getSharedArtifact<P>(shareId: string, id: string) {
+  return request<Artifact<P>>(`/api/share/${shareId}/artifacts/${id}`)
+}
+
+export async function getSharedPageViewUrl(shareId: string, id: string): Promise<string> {
+  const r = await request<{ path: string }>(`/api/share/${shareId}/artifacts/${id}/view`, { method: 'POST' })
+  return `${API_BASE}${r.path}`
 }
 
 /** Download the conversation as Markdown (a fetch, because the owner check needs the client-id header). */

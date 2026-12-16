@@ -576,6 +576,7 @@ export default function ChatContent() {
     <Composer
       ref={composerRef}
       autoAvailable={autoOn}
+      createMenu
       onSend={(t) => send(t)}
       onStop={stop}
       busy={busy}
@@ -614,14 +615,14 @@ export default function ChatContent() {
           {docId ? (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="flex min-w-0 max-w-[70%] items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted sm:max-w-md"
+              className="flex min-w-[8.5rem] max-w-[70%] shrink-0 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted sm:max-w-md sm:shrink"
               aria-label="Choose document"
             >
               {doc ? <FileBadge filename={doc.filename} type={doc.fileType} size="sm" /> : <span className="size-7 animate-pulse rounded-lg bg-muted" />}
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{doc?.filename || 'Loading…'}</span>
                 {doc && (
-                  <span className="block text-[11px] text-muted-foreground">
+                  <span className="block truncate whitespace-nowrap text-[11px] text-muted-foreground">
                     {doc.pages} {doc.pages === 1 ? 'page' : 'pages'} · {doc.chunks} {doc.chunks === 1 ? 'chunk' : 'chunks'}
                   </span>
                 )}
@@ -662,7 +663,8 @@ export default function ChatContent() {
             </span>
           )}
 
-          <div className="ml-auto flex items-center gap-1">
+          {/* on a phone the tools scroll sideways instead of squeezing the document's name */}
+          <div className="ml-auto flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {mapOn && doc && (
               <button
                 onClick={() => setMapOpen(true)}
@@ -774,6 +776,7 @@ export default function ChatContent() {
                     onCite={(n) => showEvidence(m.id, n)}
                     onRegenerate={!busy ? regenerate : undefined}
                     onReask={!busy && m.id === lastAssistantId ? reask : undefined}
+                    onAsk={!busy && m.id === lastAssistantId ? (q) => send(q) : undefined}
                     onFeedback={(fb) => setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, feedback: fb } : x)))}
                   />
                 ),

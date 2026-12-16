@@ -1,7 +1,8 @@
 'use client'
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, Bot, Sparkles, Square, Telescope } from 'lucide-react'
+import { ArrowUp, Bot, FileText, GitFork, ImageIcon, LayoutTemplate, Network, Shapes, Sparkles, Square, Telescope, Workflow } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import type { ChatMode } from '@/lib/types'
 import { Kbd } from '@/components/shared/brand'
@@ -15,6 +16,17 @@ const MODES: { id: ChatMode; label: string; icon: typeof Bot; hint: string }[] =
   { id: 'auto', label: 'Auto', icon: Sparkles, hint: 'DocuMind picks a fast answer, the agent or the brief for each question, and says why.' },
   { id: 'rag', label: 'Retrieve', icon: Telescope, hint: 'Hybrid search + rerank, then one grounded answer. Fast.' },
   { id: 'agent', label: 'Agent', icon: Bot, hint: 'Splits multi-part questions, retries weak searches, and self-checks every claim. Slower, more careful.' },
+]
+
+/** Visuals 2: things DocuMind can make from the document; each fills in a starter to finish with the topic. */
+const CREATE: { label: string; hint: string; icon: typeof Bot; starter: string }[] = [
+  { label: 'Diagram', hint: 'Layers and arrows, every box cited', icon: Workflow, starter: 'Draw an architecture diagram of ' },
+  { label: 'Tree', hint: 'A hierarchy of parts', icon: GitFork, starter: 'Show as a tree: ' },
+  { label: 'Mind map', hint: 'Ideas around one topic', icon: Network, starter: 'Mind map of ' },
+  { label: 'Explainer page', hint: 'A full page beside the chat', icon: LayoutTemplate, starter: 'Make me an explainer of ' },
+  { label: 'Infographic', hint: 'Stat tiles and visuals, facts checked', icon: Shapes, starter: 'Create an infographic of ' },
+  { label: 'Report page', hint: 'Summary, findings, next steps', icon: FileText, starter: 'Make me a report page on ' },
+  { label: 'Image', hint: 'An AI illustration, labelled as such', icon: ImageIcon, starter: 'Draw an image of ' },
 ]
 
 export const Composer = forwardRef<
@@ -31,8 +43,10 @@ export const Composer = forwardRef<
     extra?: React.ReactNode
     /** The backend can route by itself (C2 auto mode). */
     autoAvailable?: boolean
+    /** Visuals 2: show the Create menu (a document is open) */
+    createMenu?: boolean
   }
->(function Composer({ onSend, onStop, busy, disabled, mode, onModeChange, placeholder, extra, autoAvailable }, ref) {
+>(function Composer({ onSend, onStop, busy, disabled, mode, onModeChange, placeholder, extra, autoAvailable, createMenu }, ref) {
   const [value, setValue] = useState('')
   const taRef = useRef<HTMLTextAreaElement>(null)
 
@@ -106,6 +120,41 @@ export const Composer = forwardRef<
               </button>
             ))}
           </div>
+          {createMenu && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={disabled}
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-50"
+                title="Make a diagram, a page or an image from this document"
+              >
+                <Shapes className="size-3.5" /> Create
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64">
+                {CREATE.map((c) => (
+                  <DropdownMenuItem
+                    key={c.label}
+                    className="cursor-pointer items-start gap-2.5 py-2"
+                    onClick={() => {
+                      setValue(c.starter)
+                      requestAnimationFrame(() => {
+                        const ta = taRef.current
+                        if (ta) {
+                          ta.focus()
+                          ta.setSelectionRange(c.starter.length, c.starter.length)
+                        }
+                      })
+                    }}
+                  >
+                    <c.icon className="mt-0.5 size-4 text-muted-foreground" />
+                    <span>
+                      <span className="block text-[13px] font-medium">{c.label}</span>
+                      <span className="block text-[11.5px] text-muted-foreground">{c.hint}</span>
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <span className="hidden truncate text-[11px] text-muted-foreground xl:block">{activeMode.hint}</span>
           {extra && <div className="ml-auto flex items-center gap-1">{extra}</div>}
           {busy ? (
