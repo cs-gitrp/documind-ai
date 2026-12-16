@@ -19,6 +19,10 @@ import type { Artifact, ImageVisual, PagePayload, PageVisual } from '@/lib/types
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { toSource } from '@/lib/api'
+import { useWorkspace } from '@/lib/workspace'
+import { SAVE_NAME, SaveAnswerDialog, useSaveTargets } from '@/components/connectors/save-to-notion'
+import { BookmarkPlus } from 'lucide-react'
 import { useOpenSource } from '@/components/chat/source-viewer'
 
 const STYLE_LABEL: Record<PageVisual['style'], string> = {
@@ -120,11 +124,64 @@ export function PageCard({ v, share }: { v: PageVisual; share?: string }) {
           <button onClick={download} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
             <Download className="size-3.5" /> HTML
           </button>
+          {!share && <SavePage page={page} docId={art?.doc_id} />}
           {!share && <span className="ml-auto pr-1 text-muted-foreground">Ask to change it: “make it shorter”, “add a section on …”</span>}
         </div>
       )}
       {page && <PagePanel id={v.artifact_id} share={share} page={page} open={open} onOpenChange={setOpen} onDownload={download} />}
     </div>
+  )
+}
+
+/**
+ * A checked page as plain Markdown for Notion, Linear, Jira or GitHub: its headings and every checked fact with its
+ * citation. DOMParser builds an inert document (its scripts never run); DocuMind's badges and the picture are left out.
+ */
+export function pageMarkdown(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  doc.querySelectorAll('script, style, .dm-cite, [data-dm-illustration]').forEach((e) => e.remove())
+  const out: string[] = []
+  doc.body.querySelectorAll('h1, h2, h3, h4, [data-cite]').forEach((el) => {
+    const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+    if (!text) return
+    if (/^H[1-4]$/.test(el.tagName)) {
+      if (!el.querySelector('[data-cite]')) out.push('', `${'#'.repeat(Math.min(Number(el.tagName[1]), 3))} ${text}`, '')
+      return
+    }
+    const cites = (el.getAttribute('data-cite') ?? '').split(/\s+/).filter(Boolean).map((n) => `[${n}]`).join('')
+    out.push(`${el.closest('li') ? '- ' : ''}${text} ${cites}`.trim())
+  })
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/** Save a generated page to a connected app, through the same preview-and-approve dialog as answers. */
+function SavePage({ page, docId }: { page: PagePayload; docId?: string }) {
+  const targets = useSaveTargets()
+  const { documents } = useWorkspace()
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState<import('@/lib/types').ChatMessage | null>(null)
+  if (!targets.length || !page.html) return null
+  const filename = documents.find((d) => d.id === docId)?.filename ?? 'the document'
+  return (
+    <>
+      <button
+        onClick={() => {
+          setMessage({
+            id: 'page',
+            role: 'assistant',
+            content: `# ${page.title}\n\n${pageMarkdown(page.html!)}`,
+            timestamp: new Date(),
+            sources: page.passages.map((p) => toSource({ chunk_id: p.chunk_id, page: p.page, text: p.text }, filename)),
+          })
+          setOpen(true)
+        }}
+        className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        title={`Save to ${targets.map((t) => SAVE_NAME[t]).join(', ')}`}
+      >
+        <BookmarkPlus className="size-3.5" /> Save
+      </button>
+      {message && <SaveAnswerDialog message={message} targets={targets} open={open} onOpenChange={setOpen} />}
+    </>
   )
 }
 

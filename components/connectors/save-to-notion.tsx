@@ -118,11 +118,14 @@ export function SaveAnswerDialog({
   targets,
   open,
   onOpenChange,
+  title: suggested,
 }: {
   message: ChatMessage
   targets: SaveTarget[]
   open: boolean
   onOpenChange: (o: boolean) => void
+  /** a title to start from (a generated page's own), instead of one taken from the text */
+  title?: string
 }) {
   const [app, setApp] = useState<SaveTarget>(targets[0] ?? 'notion')
   const [title, setTitle] = useState('')
@@ -133,10 +136,10 @@ export function SaveAnswerDialog({
   useEffect(() => {
     if (open) {
       setApp((a) => (targets.includes(a) ? a : targets[0] ?? 'notion'))
-      setTitle(defaultTitle(message))
+      setTitle(suggested || defaultTitle(message))
       setContent(pageMarkdown(message))
     }
-  }, [open, message, targets])
+  }, [open, message, targets, suggested])
 
   const approve = async () => {
     setBusy(true)
