@@ -774,6 +774,7 @@ export default function ChatContent() {
                     onCite={(n) => showEvidence(m.id, n)}
                     onRegenerate={!busy ? regenerate : undefined}
                     onReask={!busy && m.id === lastAssistantId ? reask : undefined}
+                    onAsk={!busy && m.id === lastAssistantId ? (q) => send(q) : undefined}
                     onFeedback={(fb) => setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, feedback: fb } : x)))}
                   />
                 ),

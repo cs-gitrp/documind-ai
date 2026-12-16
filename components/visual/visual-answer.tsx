@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { Copy, Download, ShieldCheck } from 'lucide-react'
+import { Copy, Download, ShieldCheck, Shapes } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Source, VisualAnswer } from '@/lib/types'
 import { CitationChip } from '@/components/chat/markdown'
@@ -119,7 +119,25 @@ function itemCites(v: VisualAnswer): number[] {
 }
 
 /** S4: a visual answer, drawn from its validated structure. Every step, event and row cites its passages. */
-export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAnswer; sources: Source[]; onCite?: Cite }) {
+const RELAYOUT = [
+  ['layers', 'Layers', 'make it layers'],
+  ['columns', 'Side by side', 'show it side by side'],
+  ['tree', 'Tree', 'make it a tree'],
+  ['mindmap', 'Mind map', 'make it a mind map'],
+] as const
+
+export function VisualAnswerView({
+  visual,
+  sources,
+  onCite,
+  onAsk,
+}: {
+  visual: VisualAnswer
+  sources: Source[]
+  onCite?: Cite
+  /** the latest answer only: a follow-up that edits this diagram */
+  onAsk?: (q: string) => void
+}) {
   const box = useRef<HTMLDivElement>(null)
   const [exporting, setExporting] = useState(false)
   // The pages the visual's items cite: printed under an exported image, so it still says where it came from.
@@ -155,6 +173,7 @@ export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAn
           <span className="label-mono">
             {KIND_LABEL[visual.kind]}
             {visual.kind === 'diagram' && <> · {LAYOUT_LABEL[visual.layout]}</>}
+            {visual.revised && <> · revised</>}
           </span>
         </figcaption>
         {visual.kind === 'diagram' && <SceneView v={visual} sources={sources} onCite={onCite} />}
@@ -185,6 +204,18 @@ export function VisualAnswerView({ visual, sources, onCite }: { visual: VisualAn
           <Copy className="size-3.5" /> {visual.kind === 'table' ? 'Markdown' : 'Mermaid'}
         </button>
       </div>
+      {visual.kind === 'diagram' && onAsk && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <Shapes className="size-3.5" />
+          <span className="mr-0.5">Redraw as</span>
+          {RELAYOUT.filter(([id]) => id !== visual.layout).map(([id, label, ask]) => (
+            <button key={id} onClick={() => onAsk(ask)} className="rounded-full border border-border px-2.5 py-0.5 hover:bg-muted hover:text-foreground">
+              {label}
+            </button>
+          ))}
+          <span className="ml-1">or ask to add, remove or rename parts</span>
+        </div>
+      )}
     </figure>
   )
 }

@@ -291,7 +291,7 @@ interface Cites {
   cites: number[]
   support?: 'yes' | 'partial' | null
 }
-export type VisualAnswer = { title: string; verified: boolean; dropped: number } & (
+export type VisualAnswer = { title: string; verified: boolean; dropped: number; /** a diagram edited by a follow-up */ revised?: boolean } & (
   | { kind: 'flow'; steps: ({ id: string; text: string } & Cites)[]; arrows: { from: string; to: string; label: string }[] }
   | { kind: 'timeline'; events: ({ date: string; text: string } & Cites)[] }
   | { kind: 'table'; columns: string[]; rows: ({ cells: string[] } & Cites)[] }

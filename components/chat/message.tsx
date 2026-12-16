@@ -189,6 +189,7 @@ export function AssistantMessage({
   onRegenerate,
   onReask,
   onFeedback,
+  onAsk,
   isLast,
 }: {
   message: ChatMessage
@@ -200,6 +201,8 @@ export function AssistantMessage({
   onReask?: (mode: 'rag' | 'agent') => void
   /** Update this answer's rating in the conversation state. */
   onFeedback?: (fb: Feedback | null) => void
+  /** Visuals 2: send a follow-up (e.g. "make it a tree" from the diagram's layout buttons); latest answer only. */
+  onAsk?: (q: string) => void
   isLast: boolean
 }) {
   const [copied, setCopied] = useState(false)
@@ -278,7 +281,7 @@ export function AssistantMessage({
           )}
         >
           {message.visual ? (
-            <VisualAnswerView visual={message.visual} sources={sources} onCite={onCite} />
+            <VisualAnswerView visual={message.visual} sources={sources} onCite={onCite} onAsk={onAsk} />
           ) : (() => {
             const [docPart] = splitWeb(message.content)
             const [facts, reasoning] = splitReasoning(docPart)
