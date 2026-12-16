@@ -576,7 +576,7 @@ export default function ChatContent() {
     <Composer
       ref={composerRef}
       autoAvailable={autoOn}
-      createMenu={!!doc}
+      createMenu
       onSend={(t) => send(t)}
       onStop={stop}
       busy={busy}
