@@ -27,6 +27,8 @@ export interface DocumentItem {
   sourceUrl?: string
   /** where it came from when there's no lasting link to show, e.g. 'dropbox' */
   origin?: string
+  /** 2.1: the earlier version this document replaces */
+  previousId?: string
   /** D4: a video transcript imported by the extension; page n starts at timestamps[n-1] seconds */
   media?: { kind: 'youtube'; timestamps: number[] }
 }
@@ -228,6 +230,8 @@ export interface SessionItem {
   documentName: string
   /** chats across documents: their chosen documents, or 'all' for the whole library */
   sources?: 'all' | string[]
+  /** 2.1: a chat over a collection (its documents at question time) */
+  collectionId?: string
   messageCount: number
   createdAt: Date
   updatedAt: Date
@@ -471,4 +475,169 @@ export interface LiveEvalReport {
   groundedness: number | null
   citation_accuracy: number | null
   by_day: LiveEvalDay[]
+}
+
+/** 2.1: a named set of documents (a workspace). */
+export interface CollectionItem {
+  id: string
+  name: string
+  description: string
+  documents: number
+  /** ids in the order they were added; the list draws each collection's file stack from the library */
+  documentIds: string[]
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface CollectionDetail extends CollectionItem {
+  documentList: { id: string; filename: string; fileType: string; status: string; pages: number | null }[]
+}
+
+/** 2.1 global search: a passage that matches, with its document and page. */
+export interface PassageHit {
+  docId: string
+  docName: string
+  page: number | null
+  chunkId: number
+  snippet: string
+  score: number
+}
+
+/** 2.1 version compare: one version in a document's chain. */
+export interface VersionInfo {
+  id: string
+  filename: string
+  fileType: string
+  status: string
+  pages: number | null
+  previousId: string | null
+  uploaded: Date
+}
+
+export type ChangeType = 'added' | 'removed' | 'changed' | 'moved'
+export type ChangeCategory = 'numbers' | 'dates' | 'obligations' | 'scope' | 'wording' | 'format' | 'moved'
+
+export interface ChangeSide {
+  page: number
+  section: string
+  text: string
+}
+
+/** One difference between two versions (the "changes" artifact, services/versions.py). */
+export interface VersionChange {
+  id: number
+  type: ChangeType
+  category: ChangeCategory
+  /** null: not judged (the model was unavailable) */
+  material: boolean | null
+  explanation: string
+  edited: boolean | null
+  old: ChangeSide | null
+  new: ChangeSide | null
+  /** word-level runs for a changed or edited-and-moved unit */
+  diff: ['eq' | 'del' | 'ins', string][] | null
+}
+
+export interface ChangesData {
+  old: { id: string; filename: string; file_type: string; pages: number | null }
+  new: { id: string; filename: string; file_type: string; pages: number | null }
+  stats: { added: number; removed: number; changed: number; moved: number; material: number; minor: number; unjudged: number; reviewed: number; total: number }
+  changes: VersionChange[]
+}
+
+/** 2.1 cross-document compare: a passage a row cites (the "compare" artifact, services/doc_compare.py). */
+export interface CompareCite {
+  doc: 'a' | 'b'
+  chunk_id: number
+  page: number
+}
+
+export interface CompareSide {
+  text: string
+  support: 'yes' | 'partial' | null
+  cites: CompareCite[]
+}
+
+export interface CompareRow {
+  topic: string
+  kind: 'differs' | 'only_a' | 'only_b'
+  difference: string
+  a: CompareSide | null
+  b: CompareSide | null
+  /** a one-sided row: the other document's closest passage, so the reader can see what was checked */
+  closest?: CompareCite & { text: string; similarity: number }
+  unreviewed?: boolean
+}
+
+export interface CompareData {
+  a: { id: string; filename: string; file_type: string; pages: number | null }
+  b: { id: string; filename: string; file_type: string; pages: number | null }
+  rows: CompareRow[]
+  topic: string | null
+  stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean }
+}
+
+/** 2.1 notebook: an answer or a passage kept for later (the text is a copy). */
+export interface PinItem {
+  id: string
+  kind: 'answer' | 'passage'
+  collectionId: string | null
+  text: string
+  question: string | null
+  sources: { doc_id: string; doc_name: string; page: number | string | null; chunk_id: number | string | null; text: string }[]
+  messageId: string | null
+  sessionId: string | null
+  docId: string | null
+  docName: string | null
+  chunkId: number | null
+  page: number | null
+  note: string
+  createdAt: Date
+}
+
+export interface NotebookReport {
+  title: string
+  sections: { heading: string; sentences: { text: string; cites: number[]; support: 'yes' | 'partial' | null }[] }[]
+  sources: { n: number; pin_id: string; kind: 'answer' | 'passage'; doc_name: string | null; page: number | null; question: string | null; excerpt: string }[]
+  stats: { pins: number; pins_cited: number; sentences: number; dropped_uncited: number; dropped_unsupported: number; verified: boolean }
+  markdown: string
+  models: string[]
+}
+
+/** 2.1 collection map: documents' concept maps merged (services/collection_map.py). */
+export interface CollectionMapNode {
+  id: string
+  label: string
+  type: string
+  descriptions: { doc_id: string; text: string; support: 'yes' | 'partial' | null }[]
+  cites: { doc_id: string; chunk_id: number; page: number }[]
+  docs: string[]
+  shared: boolean
+  community: number
+  degree: number
+  mentions: number
+}
+
+export interface CollectionMapEdge {
+  id: string
+  source: string
+  target: string
+  label: string
+  docs: string[]
+  shared: boolean
+  cites: { doc_id: string; chunk_id: number; page: number }[]
+}
+
+export interface CollectionMapState {
+  status: 'empty' | 'working' | 'ready' | 'missing'
+  documents: { id: string; filename: string; status: 'ready' | 'working' | 'failed' | 'missing'; progress?: { message: string } | null; error?: string }[]
+  map: {
+    nodes: CollectionMapNode[]
+    edges: CollectionMapEdge[]
+    shared_concepts: number
+    shared_links: number
+    total_concepts: number
+    total_links: number
+  } | null
+  skipped: number
 }
