@@ -3,6 +3,9 @@ import { waitingLabel } from './queue'
 import type {
   LiveEvalReport,
   Artifact,
+  CollectionDetail,
+  CollectionItem,
+  PassageHit,
   ChatMode,
   DocumentItem,
   EvalSummary,
@@ -205,6 +208,8 @@ export function sendMessage(opts: {
   documentId: string
   /** that chat's chosen documents; leave out to ask the whole library */
   documentIds?: string[]
+  /** 2.1: a chat over a collection (wins over documentIds) */
+  collectionId?: string
   sessionId?: string | null
   mode: ChatMode
   signal?: AbortSignal
@@ -224,7 +229,13 @@ export function sendMessage(opts: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       query: opts.query,
-      ...(opts.documentId ? { document_id: opts.documentId } : opts.documentIds?.length ? { document_ids: opts.documentIds } : {}),
+      ...(opts.documentId
+        ? { document_id: opts.documentId }
+        : opts.collectionId
+          ? { collection_id: opts.collectionId }
+          : opts.documentIds?.length
+            ? { document_ids: opts.documentIds }
+            : {}),
       session_id: opts.sessionId || null,
       mode: opts.mode,
       ...(opts.voice && { voice: true }),
@@ -269,10 +280,13 @@ export async function getChatSessions(docNames: Record<string, string> = {}): Pr
     documentId: s.document_id || '',
     documentName: s.document_id
       ? docNames[s.document_id] || 'Removed document'
-      : Array.isArray(s.sources)
-        ? `${s.sources.length} document${s.sources.length === 1 ? '' : 's'}`
-        : 'Your library',
-    sources: s.document_id ? undefined : s.sources === 'all' || !s.sources ? 'all' : s.sources,
+      : s.collection_id
+        ? 'A collection'
+        : Array.isArray(s.sources)
+          ? `${s.sources.length} document${s.sources.length === 1 ? '' : 's'}`
+          : 'Your library',
+    sources: s.document_id || s.collection_id ? undefined : s.sources === 'all' || !s.sources ? 'all' : s.sources,
+    ...(s.collection_id && { collectionId: s.collection_id }),
     messageCount: s.message_count || 0,
     createdAt: parseDate(s.created_at),
     updatedAt: parseDate(s.updated_at || s.created_at),
@@ -746,3 +760,70 @@ export function createTask(
     body: JSON.stringify(body),
   })
 }
+
+// ── 2.1 collections (workspaces) and passage search ──
+
+const toCollection = (c: any): CollectionItem => ({
+  id: c.id,
+  name: c.name,
+  description: c.description || '',
+  documents: c.documents ?? 0,
+  documentIds: c.document_ids ?? (c.document_list || []).map((d: any) => d.id),
+  createdAt: parseDate(c.created_at),
+  updatedAt: parseDate(c.updated_at || c.created_at),
+})
+
+const toCollectionDetail = (c: any): CollectionDetail => ({
+  ...toCollection(c),
+  documentList: (c.document_list || []).map((d: any) => ({
+    id: d.id, filename: d.filename, fileType: d.file_type, status: d.status, pages: d.pages ?? null,
+  })),
+})
+
+export async function listCollections(): Promise<CollectionItem[]> {
+  return (await request<any[]>('/api/collections')).map(toCollection)
+}
+
+export async function getCollection(id: string): Promise<CollectionDetail> {
+  return toCollectionDetail(await request<any>(`/api/collections/${id}`))
+}
+
+export async function createCollection(name: string, documentIds: string[] = [], description = ''): Promise<CollectionDetail> {
+  return toCollectionDetail(await request<any>('/api/collections', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, description: description || null, document_ids: documentIds }),
+  }))
+}
+
+export async function updateCollection(id: string, patch: { name?: string; description?: string }): Promise<CollectionDetail> {
+  return toCollectionDetail(await request<any>(`/api/collections/${id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+  }))
+}
+
+export function deleteCollection(id: string) {
+  return request<{ success: boolean }>(`/api/collections/${id}`, { method: 'DELETE' })
+}
+
+export async function addToCollection(id: string, documentIds: string[]): Promise<CollectionDetail> {
+  return toCollectionDetail(await request<any>(`/api/collections/${id}/documents`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ document_ids: documentIds }),
+  }))
+}
+
+export async function removeFromCollection(id: string, docId: string): Promise<CollectionDetail> {
+  return toCollectionDetail(await request<any>(`/api/collections/${id}/documents/${docId}`, { method: 'DELETE' }))
+}
+
+/** Passages matching `q` across a collection, or the caller's whole library (no LLM call). */
+export async function searchPassages(q: string, collectionId?: string, limit = 10): Promise<{ results: PassageHit[]; ms: number }> {
+  const params = new URLSearchParams({ q, limit: String(limit), ...(collectionId && { collection_id: collectionId }) })
+  const r = await request<any>(`/api/search/passages?${params}`)
+  return {
+    ms: r.ms ?? 0,
+    results: (r.results || []).map((h: any) => ({
+      docId: h.doc_id, docName: h.doc_name, page: h.page ?? null, chunkId: h.chunk_id, snippet: h.snippet, score: h.score,
+    })),
+  }
+}
+

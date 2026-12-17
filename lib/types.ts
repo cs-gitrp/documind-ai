@@ -228,6 +228,8 @@ export interface SessionItem {
   documentName: string
   /** chats across documents: their chosen documents, or 'all' for the whole library */
   sources?: 'all' | string[]
+  /** 2.1: a chat over a collection (its documents at question time) */
+  collectionId?: string
   messageCount: number
   createdAt: Date
   updatedAt: Date
@@ -471,4 +473,30 @@ export interface LiveEvalReport {
   groundedness: number | null
   citation_accuracy: number | null
   by_day: LiveEvalDay[]
+}
+
+/** 2.1: a named set of documents (a workspace). */
+export interface CollectionItem {
+  id: string
+  name: string
+  description: string
+  documents: number
+  /** ids in the order they were added; the list draws each collection's file stack from the library */
+  documentIds: string[]
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface CollectionDetail extends CollectionItem {
+  documentList: { id: string; filename: string; fileType: string; status: string; pages: number | null }[]
+}
+
+/** 2.1 global search: a passage that matches, with its document and page. */
+export interface PassageHit {
+  docId: string
+  docName: string
+  page: number | null
+  chunkId: number
+  snippet: string
+  score: number
 }

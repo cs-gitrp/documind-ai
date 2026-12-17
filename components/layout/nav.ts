@@ -1,9 +1,10 @@
-import { Blocks, Boxes, Gauge, Home, Library, MessagesSquare, History, SlidersHorizontal } from 'lucide-react'
+import { Blocks, Boxes, FolderOpen, Gauge, Home, Library, MessagesSquare, History, SlidersHorizontal } from 'lucide-react'
 
 /** feature: shown only when the backend reports that feature on (an older backend hides the page). */
 export const NAV_ITEMS: { name: string; href: string; icon: typeof Home; description: string; feature?: string }[] = [
   { name: 'Home', href: '/', icon: Home, description: 'Overview and how it works' },
   { name: 'Library', href: '/documents', icon: Library, description: 'Upload and manage documents' },
+  { name: 'Collections', href: '/collections', icon: FolderOpen, description: 'Group documents and ask across them', feature: 'collections' },
   { name: 'Ask', href: '/chat', icon: MessagesSquare, description: 'Chat with a document' },
   { name: 'History', href: '/history', icon: History, description: 'Past conversations' },
   { name: 'Connectors', href: '/connectors', icon: Blocks, description: 'Connect Notion and other apps', feature: 'connectors' },
