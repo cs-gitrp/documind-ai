@@ -3,7 +3,7 @@
 import { use, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, ChevronLeft, Columns2, FilePlus2, Loader2, MessageSquare, MoreHorizontal, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, Columns2, FilePlus2, Network, Loader2, MessageSquare, MoreHorizontal, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { addToCollection, deleteCollection, getCollection, removeFromCollection, searchPassages, updateCollection } from '@/lib/api'
 import { plural, timeAgo } from '@/lib/format'
@@ -32,6 +32,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   const [adding, setAdding] = useState(false)
   const compareOn = useFeature('compare')
   const notebookOn = useFeature('notebook')
+  const mapOn = useFeature('concept_map')
   const pinned = (usePins() ?? []).filter((p) => p.collectionId === id).length
 
   useEffect(() => {
@@ -139,6 +140,11 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
           </div>
         )}
         <div className="flex shrink-0 items-center gap-2">
+          {mapOn && c && c.documents > 0 && (
+            <Link href={`/collections/${id}/map`} className={btn.secondary} title="One concept map across these documents">
+              <Network className="size-4" /> Map
+            </Link>
+          )}
           <Link href={ask} className={cn(btn.primary, !c?.documents && 'pointer-events-none opacity-50')} aria-disabled={!c?.documents}>
             <Sparkles className="size-4" /> Ask this collection
           </Link>

@@ -603,3 +603,41 @@ export interface NotebookReport {
   markdown: string
   models: string[]
 }
+
+/** 2.1 collection map: documents' concept maps merged (services/collection_map.py). */
+export interface CollectionMapNode {
+  id: string
+  label: string
+  type: string
+  descriptions: { doc_id: string; text: string; support: 'yes' | 'partial' | null }[]
+  cites: { doc_id: string; chunk_id: number; page: number }[]
+  docs: string[]
+  shared: boolean
+  community: number
+  degree: number
+  mentions: number
+}
+
+export interface CollectionMapEdge {
+  id: string
+  source: string
+  target: string
+  label: string
+  docs: string[]
+  shared: boolean
+  cites: { doc_id: string; chunk_id: number; page: number }[]
+}
+
+export interface CollectionMapState {
+  status: 'empty' | 'working' | 'ready' | 'missing'
+  documents: { id: string; filename: string; status: 'ready' | 'working' | 'failed' | 'missing'; progress?: { message: string } | null; error?: string }[]
+  map: {
+    nodes: CollectionMapNode[]
+    edges: CollectionMapEdge[]
+    shared_concepts: number
+    shared_links: number
+    total_concepts: number
+    total_links: number
+  } | null
+  skipped: number
+}

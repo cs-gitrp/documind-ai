@@ -4,15 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, Columns2, Loader2, RotateCcw, Search, X } from 'lucide-react'
-import { getChunk } from '@/lib/api'
 import { useArtifact } from '@/lib/use-artifact'
 import { plural, stripExt } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/utils'
 import { FileBadge, Panel, btn } from '@/components/shared/brand'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { PinButton } from '@/components/notebook/pin-button'
+import { PassageSheet } from './passage-sheet'
 import type { CompareCite, CompareData, CompareRow, CompareSide, DocumentItem } from '@/lib/types'
 
 export { compareHref } from './href'
@@ -343,62 +341,5 @@ function SideCell({
         </div>
       )}
     </div>
-  )
-}
-
-function PassageSheet({ open, onClose }: { open: Open; onClose: () => void }) {
-  const [text, setText] = useState<string | null>(null)
-  useEffect(() => {
-    if (!open) return
-    setText(null)
-    getChunk(open.doc.id, open.cite.chunk_id)
-      .then((r) => setText(r.text))
-      .catch(() => setText(''))
-  }, [open])
-  return (
-    <Sheet open={!!open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 sm:max-w-md">
-        {open && (
-          <div className="flex h-full flex-col">
-            <div className="border-b border-border px-5 py-4">
-              <SheetTitle className="truncate pr-8 text-sm font-medium">{open.doc.filename}</SheetTitle>
-              <div className="mt-1 flex items-center gap-2">
-                <p className="font-mono text-[11px] text-muted-foreground">page {open.cite.page}</p>
-                <PinButton target={{ kind: 'passage', docId: open.doc.id, chunkId: open.cite.chunk_id }} label className="-my-1" />
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 py-4">
-              {text === null ? (
-                <div className="space-y-2">
-                  {[100, 94, 97, 60].map((w, i) => (
-                    <div key={i} className="h-3 animate-pulse rounded bg-muted" style={{ width: `${w}%` }} />
-                  ))}
-                </div>
-              ) : text ? (
-                <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-foreground/90">
-                  <Quoted text={text} quote={open.quote} />
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">This passage couldn’t be loaded.</p>
-              )}
-            </div>
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-/** The passage with the side's sentence marked, when the side quotes it word for word (sentence-by-sentence rows). */
-function Quoted({ text, quote }: { text: string; quote?: string }) {
-  const words = quote?.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const m = words?.length ? new RegExp(words.join('\\s+')).exec(text) : null // the passage may wrap the sentence
-  if (!m) return <>{text}</>
-  return (
-    <>
-      {text.slice(0, m.index)}
-      <mark className="mark-highlight bg-transparent text-foreground">{m[0]}</mark>
-      {text.slice(m.index + m[0].length)}
-    </>
   )
 }

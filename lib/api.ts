@@ -6,6 +6,7 @@ import type {
   CollectionDetail,
   VersionInfo,
   PinItem,
+  CollectionMapState,
   NotebookReport,
   CollectionItem,
   PassageHit,
@@ -895,5 +896,10 @@ export function writeNotebookReport(pinIds: string[], title = '') {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pin_ids: pinIds, title }),
   })
+}
+
+/** 2.1 collection map: `start` maps the documents that have no map yet. */
+export function getCollectionMap(id: string, start = false) {
+  return request<CollectionMapState>(`/api/collections/${id}/map`, { method: start ? 'POST' : 'GET' })
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
