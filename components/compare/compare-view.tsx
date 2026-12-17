@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { FileBadge, Panel, btn } from '@/components/shared/brand'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { PinButton } from '@/components/notebook/pin-button'
 import type { CompareCite, CompareData, CompareRow, CompareSide, DocumentItem } from '@/lib/types'
 
 export { compareHref } from './href'
@@ -361,7 +362,10 @@ function PassageSheet({ open, onClose }: { open: Open; onClose: () => void }) {
           <div className="flex h-full flex-col">
             <div className="border-b border-border px-5 py-4">
               <SheetTitle className="truncate pr-8 text-sm font-medium">{open.doc.filename}</SheetTitle>
-              <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">page {open.cite.page}</p>
+              <div className="mt-1 flex items-center gap-2">
+                <p className="font-mono text-[11px] text-muted-foreground">page {open.cite.page}</p>
+                <PinButton target={{ kind: 'passage', docId: open.doc.id, chunkId: open.cite.chunk_id }} label className="-my-1" />
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4">
               {text === null ? (

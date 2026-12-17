@@ -5,6 +5,8 @@ import type {
   Artifact,
   CollectionDetail,
   VersionInfo,
+  PinItem,
+  NotebookReport,
   CollectionItem,
   PassageHit,
   ChatMode,
@@ -850,5 +852,48 @@ export async function setPreviousVersion(docId: string, previousId: string | nul
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ previous_id: previousId }),
   })).versions.map(toVersion)
+}
+
+// ── 2.1 notebook ──
+
+const toPin = (p: any): PinItem => ({
+  id: p.id, kind: p.kind, collectionId: p.collection_id ?? null, text: p.text, question: p.question ?? null,
+  sources: p.sources || [], messageId: p.message_id ?? null, sessionId: p.session_id ?? null, docId: p.doc_id ?? null,
+  docName: p.doc_name ?? null, chunkId: p.chunk_id ?? null, page: p.page ?? null, note: p.note || '', createdAt: parseDate(p.created_at),
+})
+
+export async function listPins(collectionId?: string): Promise<PinItem[]> {
+  const q = collectionId ? `?collection_id=${encodeURIComponent(collectionId)}` : ''
+  return (await request<any[]>(`/api/pins${q}`)).map(toPin)
+}
+
+export type PinTarget = { kind: 'answer'; messageId: string } | { kind: 'passage'; docId: string; chunkId: number }
+
+export async function createPin(target: PinTarget, collectionId?: string | null, note = ''): Promise<PinItem> {
+  const body = target.kind === 'answer'
+    ? { kind: 'answer', message_id: target.messageId }
+    : { kind: 'passage', doc_id: target.docId, chunk_id: target.chunkId }
+  return toPin(await request<any>('/api/pins', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...body, collection_id: collectionId || null, note }),
+  }))
+}
+
+export async function updatePin(id: string, patch: { note?: string; collectionId?: string | null }): Promise<PinItem> {
+  const body = { ...(patch.note !== undefined && { note: patch.note }), ...('collectionId' in patch && { move: true, collection_id: patch.collectionId }) }
+  return toPin(await request<any>(`/api/pins/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))
+}
+
+export function deletePin(id: string) {
+  return request<{ success: boolean }>(`/api/pins/${id}`, { method: 'DELETE' })
+}
+
+export function writeNotebookReport(pinIds: string[], title = '') {
+  return request<NotebookReport>('/api/pins/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin_ids: pinIds, title }),
+  })
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

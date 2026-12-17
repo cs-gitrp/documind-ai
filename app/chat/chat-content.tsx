@@ -39,6 +39,7 @@ const StudyPanel = dynamic(() => import('@/components/study/study-panel').then((
 const AudioPanel = dynamic(() => import('@/components/audio/audio-panel').then((m) => m.AudioPanel), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
 import { CollectionChatHeader, CollectionChatIntro, useCollectionDetail } from '@/components/collections/collection-chat'
+import { PinScope } from '@/components/notebook/pin-button'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
 import { isEcho, Speaker, type SpeakerState } from '@/lib/voice/speech'
@@ -612,6 +613,7 @@ export default function ChatContent() {
   )
 
   return (
+    <PinScope collectionId={collectionId}>
     <SourceViewerProvider doc={doc}>
       <GlossaryProvider entries={briefState.status === 'ready' ? briefState.artifact.payload.glossary : []}>
     <div className="flex h-full min-h-0">
@@ -920,6 +922,7 @@ export default function ChatContent() {
       )}
       </GlossaryProvider>
     </SourceViewerProvider>
+    </PinScope>
   )
 }
 

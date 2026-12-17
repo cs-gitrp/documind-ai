@@ -10,6 +10,7 @@ import { plural, timeAgo } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
 import { useFeature } from '@/lib/features'
 import { compareHref } from '@/components/compare/href'
+import { PinButton, PinScope, usePins } from '@/components/notebook/pin-button'
 import { cn } from '@/lib/utils'
 import { useConfirm } from '@/components/shared/confirm'
 import { FileBadge, Kbd, Panel, StatusPill, btn } from '@/components/shared/brand'
@@ -30,6 +31,8 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   const [missing, setMissing] = useState(false)
   const [adding, setAdding] = useState(false)
   const compareOn = useFeature('compare')
+  const notebookOn = useFeature('notebook')
+  const pinned = (usePins() ?? []).filter((p) => p.collectionId === id).length
 
   useEffect(() => {
     getCollection(id)
@@ -100,6 +103,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   }
 
   return (
+    <PinScope collectionId={id}>
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
       <Link href="/collections" className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
         <ChevronLeft className="size-3.5" /> Collections
@@ -252,6 +256,19 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
               New chat <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           )}
+          {notebookOn && (
+            <div className="space-y-2 border-t border-border pt-5">
+              <h2 className="label-mono">Notebook{pinned ? ` · ${pinned}` : ''}</h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {pinned
+                  ? 'Answers and passages you pinned here, ready to write up as a cited report.'
+                  : 'Pin answers and passages from this collection to collect them here.'}
+              </p>
+              <Link href={`/notebook?collection=${id}`} className="group inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+                Open notebook <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+          )}
         </aside>
       </div>
 
@@ -269,6 +286,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
         />
       )}
     </div>
+    </PinScope>
   )
 }
 
@@ -417,12 +435,12 @@ function PassageSearch({
           {state.hits.length > 0 && (
             <Panel className="divide-y divide-border overflow-hidden">
               {state.hits.map((h, i) => (
-                <Link
+                <div
                   key={`${h.docId}-${h.chunkId}`}
-                  href={`/chat?docId=${h.docId}&new`}
-                  className="group flex gap-3 px-4 py-3.5 transition-colors hover:bg-surface/70 animate-in fade-in-0 fill-mode-both"
+                  className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-surface/70 animate-in fade-in-0 fill-mode-both"
                   style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}
                 >
+                  <Link href={`/chat?docId=${h.docId}&new`} className="absolute inset-0" aria-label={`Ask about ${h.docName}`} />
                   <FileBadge filename={h.docName} size="sm" className="mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -433,7 +451,11 @@ function PassageSearch({
                       <Highlight text={h.snippet} query={state.q} />
                     </p>
                   </div>
-                </Link>
+                  <PinButton
+                    target={{ kind: 'passage', docId: h.docId, chunkId: h.chunkId }}
+                    className="relative z-[1] -mr-1.5 -mt-1 shrink-0 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100 aria-pressed:opacity-100"
+                  />
+                </div>
               ))}
             </Panel>
           )}

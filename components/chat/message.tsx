@@ -18,6 +18,7 @@ import { SAVE_NAME, SaveAnswerDialog, useSaveTargets } from '@/components/connec
 import { APPS } from '@/components/connectors/app-icon'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 import { ImageCard, PageCard } from '@/components/visual/page-card'
+import { PinButton } from '@/components/notebook/pin-button'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 
@@ -376,6 +377,7 @@ export function AssistantMessage({
               <button onClick={copy} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Copy answer" title="Copy">
                 {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
               </button>
+              {message.serverId && message.status === 'done' && <PinButton target={{ kind: 'answer', messageId: message.serverId }} />}
               {canRate && (
                 <>
                   <button

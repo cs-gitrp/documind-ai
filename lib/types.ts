@@ -576,3 +576,30 @@ export interface CompareData {
   topic: string | null
   stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean }
 }
+
+/** 2.1 notebook: an answer or a passage kept for later (the text is a copy). */
+export interface PinItem {
+  id: string
+  kind: 'answer' | 'passage'
+  collectionId: string | null
+  text: string
+  question: string | null
+  sources: { doc_id: string; doc_name: string; page: number | string | null; chunk_id: number | string | null; text: string }[]
+  messageId: string | null
+  sessionId: string | null
+  docId: string | null
+  docName: string | null
+  chunkId: number | null
+  page: number | null
+  note: string
+  createdAt: Date
+}
+
+export interface NotebookReport {
+  title: string
+  sections: { heading: string; sentences: { text: string; cites: number[]; support: 'yes' | 'partial' | null }[] }[]
+  sources: { n: number; pin_id: string; kind: 'answer' | 'passage'; doc_name: string | null; page: number | null; question: string | null; excerpt: string }[]
+  stats: { pins: number; pins_cited: number; sentences: number; dropped_uncited: number; dropped_unsupported: number; verified: boolean }
+  markdown: string
+  models: string[]
+}
