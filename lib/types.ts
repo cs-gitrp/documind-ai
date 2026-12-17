@@ -544,3 +544,35 @@ export interface ChangesData {
   stats: { added: number; removed: number; changed: number; moved: number; material: number; minor: number; unjudged: number; reviewed: number; total: number }
   changes: VersionChange[]
 }
+
+/** 2.1 cross-document compare: a passage a row cites (the "compare" artifact, services/doc_compare.py). */
+export interface CompareCite {
+  doc: 'a' | 'b'
+  chunk_id: number
+  page: number
+}
+
+export interface CompareSide {
+  text: string
+  support: 'yes' | 'partial' | null
+  cites: CompareCite[]
+}
+
+export interface CompareRow {
+  topic: string
+  kind: 'differs' | 'only_a' | 'only_b'
+  difference: string
+  a: CompareSide | null
+  b: CompareSide | null
+  /** a one-sided row: the other document's closest passage, so the reader can see what was checked */
+  closest?: CompareCite & { text: string; similarity: number }
+  unreviewed?: boolean
+}
+
+export interface CompareData {
+  a: { id: string; filename: string; file_type: string; pages: number | null }
+  b: { id: string; filename: string; file_type: string; pages: number | null }
+  rows: CompareRow[]
+  topic: string | null
+  stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean }
+}

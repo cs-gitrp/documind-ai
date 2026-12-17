@@ -3,14 +3,15 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUpRight, Download, ExternalLink, GitCompareArrows, History, Info, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Columns2, Download, ExternalLink, GitCompareArrows, History, Info, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatBytes, isDriveUrl, isNotionUrl, plural, timeAgo } from '@/lib/format'
 import { getDownloadUrl, refreshNotionDocument } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace'
 import { useFeature } from '@/lib/features'
-import { VersionsDialog, compareHref } from '@/components/versions/versions-dialog'
+import { VersionsDialog, changesHref } from '@/components/versions/versions-dialog'
+import { compareHref } from '@/components/compare/href'
 import type { DocumentItem } from '@/lib/types'
 import { FileBadge, Panel, StatusPill } from '@/components/shared/brand'
 import {
@@ -43,6 +44,7 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
   const { refresh } = useWorkspace()
   const router = useRouter()
   const versionsOn = useFeature('versions')
+  const compareOn = useFeature('compare')
   const [versionsOpen, setVersionsOpen] = useState(false)
   const updateFromNotion = async () => {
     const t = toast.loading('Checking Notion for changes…')
@@ -80,6 +82,11 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc), '_blank', 'noopener')}>
           <Download className="size-4" /> Download
         </DropdownMenuItem>
+        {compareOn && doc.status === 'indexed' && (
+          <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push(compareHref(doc.id))}>
+            <Columns2 className="size-4" /> Compare with…
+          </DropdownMenuItem>
+        )}
         {!doc.demo && doc.origin === 'notion' && doc.sourceUrl && (
           <DropdownMenuItem className="cursor-pointer gap-2" disabled={doc.status === 'processing'} onClick={updateFromNotion}>
             <RefreshCw className="size-4" /> Update from Notion
@@ -96,7 +103,7 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
               </DropdownMenuItem>
             )}
             {versionsOn && doc.previousId && (
-              <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push(compareHref(doc.id))}>
+              <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push(changesHref(doc.id))}>
                 <GitCompareArrows className="size-4" /> See what changed
               </DropdownMenuItem>
             )}

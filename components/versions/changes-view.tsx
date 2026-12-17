@@ -10,7 +10,7 @@ import { plural, stripExt } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { FileBadge, Panel, btn } from '@/components/shared/brand'
 import type { ChangeCategory, ChangesData, VersionChange, VersionInfo } from '@/lib/types'
-import { compareHref } from './versions-dialog'
+import { changesHref } from './versions-dialog'
 
 const CATEGORY: Record<ChangeCategory, string> = {
   numbers: 'Numbers',
@@ -31,7 +31,7 @@ const TYPE: Record<VersionChange['type'], { label: string; dot: string }> = {
 type Filter = 'material' | 'all'
 
 /** 2.1 version compare (PLAN-2.1 C4): what changed between two versions, the changes that matter first. */
-export function CompareView() {
+export function ChangesView() {
   const params = useSearchParams()
   const router = useRouter()
   const docId = params.get('doc') || ''
@@ -105,7 +105,7 @@ export function CompareView() {
               return (
                 <button
                   key={v.id}
-                  onClick={() => router.replace(compareHref(v.id, chain[i].id))}
+                  onClick={() => router.replace(changesHref(v.id, chain[i].id))}
                   className={cn(
                     'rounded-full border px-2.5 py-1 font-mono text-[11px] tabular-nums transition-colors',
                     on ? 'border-ink bg-ink text-ink-foreground' : 'border-border text-muted-foreground hover:bg-surface hover:text-foreground',

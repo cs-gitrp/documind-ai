@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { DocumentItem, VersionInfo } from '@/lib/types'
 
 /** Where to see what changed between a version and the one before it. */
-export const compareHref = (docId: string, against?: string) => `/compare?doc=${docId}${against ? `&against=${against}` : ''}`
+export const changesHref = (docId: string, against?: string) => `/changes?doc=${docId}${against ? `&against=${against}` : ''}`
 
 /**
  * 2.1 version compare: a document's versions as a timeline, and the one choice that builds the chain:
@@ -104,7 +104,7 @@ export function VersionsDialog({ doc, open, onOpenChange }: { doc: DocumentItem;
                     </span>
                     {i > 0 && (
                       <Link
-                        href={compareHref(v.id, chain[i - 1].id)}
+                        href={changesHref(v.id, chain[i - 1].id)}
                         onClick={() => onOpenChange(false)}
                         className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                         title={`What changed from v${i} to v${i + 1}`}

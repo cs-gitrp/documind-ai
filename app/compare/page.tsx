@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
-import { CompareView } from '@/components/versions/compare-view'
+import { CompareView } from '@/components/compare/compare-view'
 
-export const metadata: Metadata = { title: 'What changed' }
+export const metadata: Metadata = { title: 'Compare' }
 
 export default function ComparePage() {
   return (

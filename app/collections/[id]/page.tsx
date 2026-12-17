@@ -3,11 +3,13 @@
 import { use, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, ChevronLeft, FilePlus2, Loader2, MessageSquare, MoreHorizontal, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, Columns2, FilePlus2, Loader2, MessageSquare, MoreHorizontal, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { addToCollection, deleteCollection, getCollection, removeFromCollection, searchPassages, updateCollection } from '@/lib/api'
 import { plural, timeAgo } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
+import { useFeature } from '@/lib/features'
+import { compareHref } from '@/components/compare/href'
 import { cn } from '@/lib/utils'
 import { useConfirm } from '@/components/shared/confirm'
 import { FileBadge, Kbd, Panel, StatusPill, btn } from '@/components/shared/brand'
@@ -27,6 +29,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   const [c, setC] = useState<CollectionDetail | null>(null)
   const [missing, setMissing] = useState(false)
   const [adding, setAdding] = useState(false)
+  const compareOn = useFeature('compare')
 
   useEffect(() => {
     getCollection(id)
@@ -162,9 +165,20 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
               Documents{c ? ` · ${c.documents}` : ''}
             </h2>
             {c && c.documents > 0 && (
-              <button onClick={() => setAdding(true)} className={cn(btn.ghost, 'h-8 text-xs')}>
-                <FilePlus2 className="size-3.5" /> Add
-              </button>
+              <span className="flex items-center gap-1">
+                {compareOn && c.documentList.filter((d) => d.status === 'indexed').length >= 2 && (
+                  <Link
+                    href={compareHref(c.documentList.filter((d) => d.status === 'indexed')[0].id, c.documentList.filter((d) => d.status === 'indexed')[1].id)}
+                    className={cn(btn.ghost, 'h-8 text-xs')}
+                    title="Compare two of these documents side by side"
+                  >
+                    <Columns2 className="size-3.5" /> Compare
+                  </Link>
+                )}
+                <button onClick={() => setAdding(true)} className={cn(btn.ghost, 'h-8 text-xs')}>
+                  <FilePlus2 className="size-3.5" /> Add
+                </button>
+              </span>
             )}
           </div>
           {!c ? (
