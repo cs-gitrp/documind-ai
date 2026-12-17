@@ -27,6 +27,8 @@ export interface DocumentItem {
   sourceUrl?: string
   /** where it came from when there's no lasting link to show, e.g. 'dropbox' */
   origin?: string
+  /** 2.1: the earlier version this document replaces */
+  previousId?: string
   /** D4: a video transcript imported by the extension; page n starts at timestamps[n-1] seconds */
   media?: { kind: 'youtube'; timestamps: number[] }
 }
@@ -499,4 +501,46 @@ export interface PassageHit {
   chunkId: number
   snippet: string
   score: number
+}
+
+/** 2.1 version compare: one version in a document's chain. */
+export interface VersionInfo {
+  id: string
+  filename: string
+  fileType: string
+  status: string
+  pages: number | null
+  previousId: string | null
+  uploaded: Date
+}
+
+export type ChangeType = 'added' | 'removed' | 'changed' | 'moved'
+export type ChangeCategory = 'numbers' | 'dates' | 'obligations' | 'scope' | 'wording' | 'format' | 'moved'
+
+export interface ChangeSide {
+  page: number
+  section: string
+  text: string
+}
+
+/** One difference between two versions (the "changes" artifact, services/versions.py). */
+export interface VersionChange {
+  id: number
+  type: ChangeType
+  category: ChangeCategory
+  /** null: not judged (the model was unavailable) */
+  material: boolean | null
+  explanation: string
+  edited: boolean | null
+  old: ChangeSide | null
+  new: ChangeSide | null
+  /** word-level runs for a changed or edited-and-moved unit */
+  diff: ['eq' | 'del' | 'ins', string][] | null
+}
+
+export interface ChangesData {
+  old: { id: string; filename: string; file_type: string; pages: number | null }
+  new: { id: string; filename: string; file_type: string; pages: number | null }
+  stats: { added: number; removed: number; changed: number; moved: number; material: number; minor: number; unjudged: number; reviewed: number; total: number }
+  changes: VersionChange[]
 }

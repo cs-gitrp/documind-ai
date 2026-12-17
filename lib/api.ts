@@ -4,6 +4,7 @@ import type {
   LiveEvalReport,
   Artifact,
   CollectionDetail,
+  VersionInfo,
   CollectionItem,
   PassageHit,
   ChatMode,
@@ -91,6 +92,7 @@ export function toDocument(d: any): DocumentItem {
     error: d.error || undefined,
     sourceUrl: d.source_url || undefined,
     origin: d.origin || undefined,
+    previousId: d.previous_id || undefined,
     media: d.media?.kind === 'youtube' && Array.isArray(d.media.timestamps) ? d.media : undefined,
   }
 }
@@ -761,6 +763,7 @@ export function createTask(
   })
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // ── 2.1 collections (workspaces) and passage search ──
 
 const toCollection = (c: any): CollectionItem => ({
@@ -827,3 +830,25 @@ export async function searchPassages(q: string, collectionId?: string, limit = 1
   }
 }
 
+
+// ── 2.1 version compare ──
+
+const toVersion = (v: any): VersionInfo => ({
+  id: v.id, filename: v.filename, fileType: v.file_type, status: v.status, pages: v.pages ?? null,
+  previousId: v.previous_id ?? null, uploaded: parseDate(v.uploaded),
+})
+
+/** The document's version chain, oldest first. */
+export async function getVersions(docId: string): Promise<VersionInfo[]> {
+  return (await request<{ versions: any[] }>(`/api/documents/${docId}/versions`)).versions.map(toVersion)
+}
+
+/** Say which document this one replaces (null unlinks); returns the chain. */
+export async function setPreviousVersion(docId: string, previousId: string | null): Promise<VersionInfo[]> {
+  return (await request<{ versions: any[] }>(`/api/documents/${docId}/previous`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ previous_id: previousId }),
+  })).versions.map(toVersion)
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */

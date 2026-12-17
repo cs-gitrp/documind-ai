@@ -1,12 +1,16 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, Download, ExternalLink, Info, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowUpRight, Download, ExternalLink, GitCompareArrows, History, Info, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatBytes, isDriveUrl, isNotionUrl, plural, timeAgo } from '@/lib/format'
 import { getDownloadUrl, refreshNotionDocument } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace'
+import { useFeature } from '@/lib/features'
+import { VersionsDialog, compareHref } from '@/components/versions/versions-dialog'
 import type { DocumentItem } from '@/lib/types'
 import { FileBadge, Panel, StatusPill } from '@/components/shared/brand'
 import {
@@ -37,6 +41,9 @@ export interface DocumentHandlers {
 
 export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className }: DocumentHandlers & { doc: DocumentItem; className?: string }) {
   const { refresh } = useWorkspace()
+  const router = useRouter()
+  const versionsOn = useFeature('versions')
+  const [versionsOpen, setVersionsOpen] = useState(false)
   const updateFromNotion = async () => {
     const t = toast.loading('Checking Notion for changes…')
     try {
@@ -51,6 +58,7 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
     }
   }
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
@@ -82,6 +90,16 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
             <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => onRename(doc)}>
               <Pencil className="size-4" /> Rename
             </DropdownMenuItem>
+            {versionsOn && doc.status === 'indexed' && (
+              <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => setVersionsOpen(true)}>
+                <History className="size-4" /> Versions…
+              </DropdownMenuItem>
+            )}
+            {versionsOn && doc.previousId && (
+              <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push(compareHref(doc.id))}>
+                <GitCompareArrows className="size-4" /> See what changed
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={() => onDelete(doc)}>
               <Trash2 className="size-4" /> Delete
@@ -90,6 +108,8 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {versionsOpen && <VersionsDialog doc={doc} open={versionsOpen} onOpenChange={setVersionsOpen} />}
+    </>
   )
 }
 
