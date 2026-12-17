@@ -38,6 +38,7 @@ const TemplatesPanel = dynamic(() => import('@/components/templates/templates-pa
 const StudyPanel = dynamic(() => import('@/components/study/study-panel').then((m) => m.StudyPanel), { ssr: false })
 const AudioPanel = dynamic(() => import('@/components/audio/audio-panel').then((m) => m.AudioPanel), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
+import { CollectionChatHeader, CollectionChatIntro, useCollectionDetail } from '@/components/collections/collection-chat'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
 import { isEcho, Speaker, type SpeakerState } from '@/lib/voice/speech'
@@ -95,6 +96,9 @@ export default function ChatContent() {
   const [docId, setDocId] = useState('')
   /** A chat across documents (no docId): the documents it was given; none = the whole library. */
   const [scope, setScope] = useState<string[]>([])
+  /** 2.1: a chat over a collection asks across its documents at question time */
+  const [collectionId, setCollectionId] = useState('')
+  const collection = useCollectionDetail(collectionId)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
@@ -185,17 +189,21 @@ export default function ChatContent() {
     const qDoc = params.get('docId')
     const qSession = params.get('sessionId')
     const qQuestion = params.get('q')
+    const qCollection = params.get('collection')
     const isNew = params.has('new')
 
     // No document is picked in advance: without one in the link or the conversation, the chat asks across the
     // library until the person adds sources (the new chat screen).
     const saved = isNew ? null : sessionStorage.getItem('documind_session_id')
     const savedSession = saved ? sessions.find((s) => s.id === saved) : undefined
-    const targetSession = qSession || (savedSession && (!qDoc || savedSession.documentId === qDoc) ? saved : null)
+    const targetSession =
+      qSession || (savedSession && (!qDoc || savedSession.documentId === qDoc) && (savedSession.collectionId || '') === (qCollection || '') ? saved : null)
     const sess = targetSession ? sessions.find((s) => s.id === targetSession) : undefined
-    const target = [qDoc, sess?.documentId].find((id) => id && ready.some((d) => d.id === id)) || ''
+    const inCollection = qCollection || sess?.collectionId || ''
+    const target = inCollection ? '' : [qDoc, sess?.documentId].find((id) => id && ready.some((d) => d.id === id)) || ''
     setDocId(target)
-    setScope(!target && Array.isArray(sess?.sources) ? sess.sources : [])
+    setCollectionId(inCollection)
+    setScope(!target && !inCollection && Array.isArray(sess?.sources) ? sess.sources : [])
     setMessages([])
     setEvidenceFor(null)
     setSessionId(null)
@@ -287,7 +295,8 @@ export default function ChatContent() {
         const res = await sendMessage({
           query: text,
           documentId: docId,
-          documentIds: docId ? undefined : scope,
+          documentIds: docId || collectionId ? undefined : scope,
+          collectionId: collectionId || undefined,
           sessionId,
           mode: usedMode,
           signal: controller.signal,
@@ -373,21 +382,22 @@ export default function ChatContent() {
         abortRef.current = null
       }
     },
-    [docId, scope, mode, sessionId, mapSources, refresh, readingLevelOn, notionConnected, notionInChat],
+    [docId, scope, collectionId, mode, sessionId, mapSources, refresh, readingLevelOn, notionConnected, notionInChat],
   )
   sendRef.current = send
 
   // Question handed over from the home page.
   useEffect(() => {
     if (restoring || busy || !pendingQuestion.current) return
+    if (params.get('collection') && !collectionId) return // 2.1: ask once the collection is in scope
     const q = pendingQuestion.current
     pendingQuestion.current = null
     send(q)
     // Drop ?q= from the URL without re-running initialisation (which would abort this request).
-    const cleanQuery = new URLSearchParams({ docId }).toString()
+    const cleanQuery = new URLSearchParams(collectionId ? { collection: collectionId } : { docId }).toString()
     initKey.current = cleanQuery
     router.replace(`/chat?${cleanQuery}`, { scroll: false })
-  }, [docId, restoring, busy, send, router])
+  }, [docId, collectionId, params, restoring, busy, send, router])
 
   const stop = () => {
     abortRef.current?.abort()
@@ -565,7 +575,7 @@ export default function ChatContent() {
 
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
   // The new chat screen: no document, nothing asked yet.
-  const home = !docId && messages.length === 0 && !restoring
+  const home = !docId && !collectionId && !params.has('collection') && messages.length === 0 && !restoring
   const pendingScope = scope.some((id) => documents.find((d) => d.id === id)?.status !== 'indexed')
   const scopeLabel = scope.length
     ? scope.length === 1
@@ -584,7 +594,7 @@ export default function ChatContent() {
       mode={mode}
       onModeChange={changeMode}
       placeholder={
-        doc ? `Ask about ${doc.filename}…` : pendingScope ? 'Getting your documents ready…' : scope.length ? `Ask about ${scopeLabel}…` : 'Ask anything across your documents…'
+        doc ? `Ask about ${doc.filename}…` : collectionId ? `Ask across ${collection?.name ?? 'this collection'}…` : pendingScope ? 'Getting your documents ready…' : scope.length ? `Ask about ${scopeLabel}…` : 'Ask anything across your documents…'
       }
       extra={
         !handsFree && (
@@ -651,6 +661,8 @@ export default function ChatContent() {
               </Link>
             </DropdownMenuContent>
           </DropdownMenu>
+          ) : collectionId ? (
+            <CollectionChatHeader id={collectionId} c={collection} />
           ) : (
             <span className="flex min-w-0 items-center gap-2.5 px-2 py-1.5" title="This chat answers across these documents">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card">
@@ -752,6 +764,8 @@ export default function ChatContent() {
                 <div key={i} className={cn('h-12 animate-pulse rounded-xl bg-muted', i % 2 === 0 && 'ml-auto')} style={{ width: `${w}%` }} />
               ))}
             </div>
+          ) : messages.length === 0 && (collectionId || params.has('collection')) ? (
+            <CollectionChatIntro c={collection} onPick={(p) => send(p)} onFill={(p) => composerRef.current?.setValue(p)} />
           ) : messages.length === 0 ? (
             <EmptyChat
               doc={doc}
