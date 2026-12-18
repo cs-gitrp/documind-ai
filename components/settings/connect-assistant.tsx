@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { API_BASE, createDeviceLink, getClientId, getMcpConnections, revokeMcpConnection } from '@/lib/api'
 import { useAccount } from '@/lib/account'
 
-type Client = { id: string; label: string; where: string; lang: 'bash' | 'json'; snippet: (url: string, key: string) => string }
+type Client = { id: string; label: string; where: string; lang: 'bash' | 'json' | 'python'; snippet: (url: string, key: string) => string }
 
 const CLIENTS: Client[] = [
   {
