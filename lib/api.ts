@@ -41,7 +41,7 @@ export class ApiError extends Error {
 }
 
 /** fetch with the identity headers; a sign-in token the API turned down is renewed once and the call retried. */
-async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   await accountReady()
   const send = () => fetch(url, { ...init, headers: { ...headers(), ...(init.headers as Record<string, string>) } })
   let res = await send()
@@ -775,6 +775,9 @@ const toCollection = (c: any): CollectionItem => ({
   description: c.description || '',
   documents: c.documents ?? 0,
   documentIds: c.document_ids ?? (c.document_list || []).map((d: any) => d.id),
+  role: c.role ?? 'owner',
+  people: c.people ?? 0,
+  unread: c.unread ?? 0,
   createdAt: parseDate(c.created_at),
   updatedAt: parseDate(c.updated_at || c.created_at),
 })
@@ -783,6 +786,7 @@ const toCollectionDetail = (c: any): CollectionDetail => ({
   ...toCollection(c),
   documentList: (c.document_list || []).map((d: any) => ({
     id: d.id, filename: d.filename, fileType: d.file_type, status: d.status, pages: d.pages ?? null,
+    mine: d.mine ?? true, addedBy: d.added_by ?? null, ...(d.download_token && { downloadToken: d.download_token }),
   })),
 })
 

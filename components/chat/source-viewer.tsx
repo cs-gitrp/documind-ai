@@ -40,6 +40,18 @@ export function SourceViewerProvider({ doc, children }: { doc?: DocumentItem; ch
   )
 }
 
+/** The original document in a side sheet, outside a chat (2.3: a collection's documents, including teammates'). */
+export function DocumentViewerSheet({ doc, target, onClose }: { doc: DocumentItem | null; target: SourceTarget; onClose: () => void }) {
+  return (
+    <Sheet open={!!doc} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,92vw)]" showCloseButton={false}>
+        <SheetTitle className="sr-only">Original document</SheetTitle>
+        {doc && <SourceViewer doc={doc} target={target} onClose={onClose} />}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
 // pdf.js is ~1 MB: load it only when a source is opened, and keep open documents for the session.
 type PdfJs = typeof import('pdfjs-dist')
 let pdfjsPromise: Promise<PdfJs> | null = null

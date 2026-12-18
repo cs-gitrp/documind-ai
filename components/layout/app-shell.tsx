@@ -75,8 +75,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Shared conversations, print views and the assistant sign-in (consent) page stand alone: no sidebar, palette or app chrome, page scrolls normally.
-  if (pathname?.startsWith('/share/') || pathname?.startsWith('/print/') || pathname === '/authorize') {
+  // Shared conversations, print views, the assistant sign-in (consent) page and team invites stand alone: no sidebar, palette or app chrome, page scrolls normally.
+  if (pathname?.startsWith('/share/') || pathname?.startsWith('/print/') || pathname === '/authorize' || pathname === '/join') {
     return (
       <main id="main" className="min-h-dvh bg-background print:bg-white">
         {children}

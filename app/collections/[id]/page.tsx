@@ -1,9 +1,9 @@
 'use client'
 
-import { use, useEffect, useMemo, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, ChevronLeft, Columns2, FilePlus2, Network, Loader2, MessageSquare, MoreHorizontal, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, Columns2, FilePlus2, Network, Loader2, MessageSquare, MoreHorizontal, Search, Sparkles, Trash2, LogOut, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { addToCollection, deleteCollection, getCollection, removeFromCollection, searchPassages, updateCollection } from '@/lib/api'
 import { plural, timeAgo } from '@/lib/format'
@@ -12,12 +12,16 @@ import { useFeature } from '@/lib/features'
 import { compareHref } from '@/components/compare/href'
 import { PinButton, PinScope, usePins } from '@/components/notebook/pin-button'
 import { cn } from '@/lib/utils'
+import { getTeam, removeMember, type Team } from '@/lib/team'
+import { Avatar, ShareButton, ShareDialog } from '@/components/collections/share-dialog'
+import { CommentButton, CommentScope, Discussion, type CommentPlace } from '@/components/collections/comments'
+import { DocumentViewerSheet, type SourceTarget } from '@/components/chat/source-viewer'
 import { useConfirm } from '@/components/shared/confirm'
 import { FileBadge, Kbd, Panel, StatusPill, btn } from '@/components/shared/brand'
 import { DocumentPicker, FileStack } from '@/components/collections/document-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import type { CollectionDetail, PassageHit } from '@/lib/types'
+import type { CollectionDetail, DocumentItem, PassageHit } from '@/lib/types'
 
 type Doc = CollectionDetail['documentList'][number]
 
@@ -35,17 +39,65 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   const mapOn = useFeature('concept_map')
   const pinned = (usePins() ?? []).filter((p) => p.collectionId === id).length
 
+  const teamOn = useFeature('team_spaces')
+  const [sharing, setSharing] = useState(false)
+  const [team, setTeam] = useState<Team | null>(null)
+  const [viewing, setViewing] = useState<{ doc: DocumentItem; target: SourceTarget } | null>(null)
+
+  const load = useCallback(
+    () =>
+      getCollection(id)
+        .then(setC)
+        .catch(() => setMissing(true)),
+    [id],
+  )
   useEffect(() => {
-    getCollection(id)
-      .then(setC)
-      .catch(() => setMissing(true))
-  }, [id])
+    load()
+  }, [load])
+
+  // 2.3 team spaces: shared when someone else is in it
+  const owner = c?.role === 'owner'
+  const shared = teamOn && !!c && (c.people > 0 || !owner)
+  useEffect(() => {
+    if (shared) getTeam(id).then(setTeam).catch(() => {})
+  }, [shared, id, c?.people])
+
+  /** Open the original in a side sheet (a teammate's document isn't in this person's library to chat with). */
+  const view = (docId: string, target: SourceTarget) => {
+    const d = c?.documentList.find((x) => x.id === docId)
+    if (!d) return
+    setViewing({
+      doc: { id: d.id, filename: d.filename, fileType: d.fileType, status: 'indexed', pages: d.pages ?? 1, downloadToken: d.downloadToken } as DocumentItem,
+      target,
+    })
+  }
+
+  const leave = async () => {
+    const me = team?.members.find((m) => m.you)
+    if (!c || !me?.id) return
+    const ok = await confirm({
+      title: `Leave “${c.name}”?`,
+      description: 'You’ll lose access to it, and any documents you added leave with you. Your comments stay.',
+      confirmLabel: 'Leave',
+      destructive: true,
+    })
+    if (!ok) return
+    try {
+      await removeMember(id, me.id)
+      toast.success(`You left “${c.name}”`)
+      router.push('/collections')
+    } catch (e) {
+      toast.error('Could not leave', { description: e instanceof Error ? e.message : undefined })
+    }
+  }
 
   const chats = useMemo(
     () => sessions.filter((s) => s.collectionId === id).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()),
     [sessions, id],
   )
   const ask = `/chat?collection=${id}&new`
+  // the compare page picks from this person's own library
+  const comparable = (c?.documentList ?? []).filter((d) => d.status === 'indexed' && !d.addedBy)
 
   const save = async (patch: { name?: string; description?: string }) => {
     if (!c) return
@@ -65,7 +117,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
     setC({ ...c, documents: c.documents - 1, documentList: c.documentList.filter((x) => x.id !== d.id) })
     try {
       setC(await removeFromCollection(id, d.id))
-      toast.success(`Removed ${d.filename}`, { description: 'It stays in your library.' })
+      toast.success(`Removed ${d.filename}`, { description: d.addedBy ? `It stays in ${d.addedBy}’s library.` : 'It stays in your library.' })
     } catch (e) {
       setC(before)
       toast.error('Could not remove it', { description: e instanceof Error ? e.message : undefined })
@@ -76,7 +128,9 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
     if (!c) return
     const ok = await confirm({
       title: `Delete “${c.name}”?`,
-      description: 'Only the collection goes. Its documents stay in your library, and its chats stay in History.',
+      description: c.people
+        ? `${plural(c.people, 'other person loses', 'other people lose')} access, and the discussion is deleted. Everyone’s documents stay in their own library.`
+        : 'Only the collection goes. Its documents stay in your library, and its chats stay in History.',
       confirmLabel: 'Delete collection',
       destructive: true,
     })
@@ -105,6 +159,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
 
   return (
     <PinScope collectionId={id}>
+    <CommentScope collectionId={shared ? id : null}>
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
       <Link href="/collections" className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
         <ChevronLeft className="size-3.5" /> Collections
@@ -117,6 +172,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
             <FileStack docs={c.documentList} max={3} className="group mt-1 hidden shrink-0 sm:flex" />
             <div className="min-w-0 flex-1">
               <InlineText
+                readOnly={!owner}
                 value={c.name}
                 onSave={(name) => name && save({ name })}
                 maxLength={80}
@@ -124,6 +180,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
                 className="font-display text-[clamp(1.6rem,1.15rem+1.6vw,2.3rem)] leading-tight text-foreground"
               />
               <InlineText
+                readOnly={!owner}
                 value={c.description}
                 onSave={(description) => save({ description })}
                 maxLength={280}
@@ -131,6 +188,20 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
                 placeholder="Add a line about what this collection is for"
                 className="mt-1 text-[15px] text-muted-foreground"
               />
+              {shared && team && (
+                <div className="mt-3 flex items-center gap-2.5" title={team.members.map((m) => (m.you ? `${m.name} (you)` : m.name)).join(', ')}>
+                  <span className="flex -space-x-1.5">
+                    {team.members.slice(0, 5).map((m, i) => (
+                      <span key={m.id ?? i} className="rounded-full bg-background ring-2 ring-background">
+                        <Avatar name={m.name} className="size-6 text-[10px]" />
+                      </span>
+                    ))}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {owner ? `Shared with ${plural(c.people, 'person', 'people')}` : `Shared by ${team.members[0]?.name ?? 'its owner'} · you can ${c.role === 'editor' ? 'edit' : 'view'}`}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -139,33 +210,42 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
             <div className="h-4 w-80 max-w-full animate-pulse rounded bg-muted" />
           </div>
         )}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {mapOn && c && c.documents > 0 && (
             <Link href={`/collections/${id}/map`} className={btn.secondary} title="One concept map across these documents">
               <Network className="size-4" /> Map
             </Link>
           )}
+          {teamOn && c && <ShareButton role={c.role} people={c.people} onClick={() => setSharing(true)} />}
           <Link href={ask} className={cn(btn.primary, !c?.documents && 'pointer-events-none opacity-50')} aria-disabled={!c?.documents}>
             <Sparkles className="size-4" /> Ask this collection
           </Link>
-          <DropdownMenu>
+          {c && (c.role !== 'viewer' || shared) && <DropdownMenu>
             <DropdownMenuTrigger className={btn.icon} aria-label="Collection actions">
               <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => setAdding(true)}>
-                <FilePlus2 className="size-4" /> Add documents
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={destroy}>
-                <Trash2 className="size-4" /> Delete collection
-              </DropdownMenuItem>
+              {c.role !== 'viewer' && (
+                <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => setAdding(true)}>
+                  <FilePlus2 className="size-4" /> Add documents
+                </DropdownMenuItem>
+              )}
+              {owner ? (
+                <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={destroy}>
+                  <Trash2 className="size-4" /> Delete collection
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={leave}>
+                  <LogOut className="size-4" /> Leave collection
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </div>
       </header>
 
       {/* ── Search across the collection ── */}
-      <PassageSearch collectionId={id} disabled={!c?.documents} empty={c?.documents === 0} askHref={(q) => `/chat?collection=${id}&new&q=${encodeURIComponent(q)}`} />
+      <PassageSearch collectionId={id} theirs={(docId) => !!c?.documentList.find((d) => d.id === docId)?.addedBy} onView={(h) => view(h.docId, { page: h.page ?? 1, chunkId: h.chunkId })} disabled={!c?.documents} empty={c?.documents === 0} askHref={(q) => `/chat?collection=${id}&new&q=${encodeURIComponent(q)}`} />
 
       {/* ── Documents + chats ── */}
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -176,18 +256,20 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
             </h2>
             {c && c.documents > 0 && (
               <span className="flex items-center gap-1">
-                {compareOn && c.documentList.filter((d) => d.status === 'indexed').length >= 2 && (
+                {compareOn && comparable.length >= 2 && (
                   <Link
-                    href={compareHref(c.documentList.filter((d) => d.status === 'indexed')[0].id, c.documentList.filter((d) => d.status === 'indexed')[1].id)}
+                    href={compareHref(comparable[0].id, comparable[1].id)}
                     className={cn(btn.ghost, 'h-8 text-xs')}
                     title="Compare two of these documents side by side"
                   >
                     <Columns2 className="size-3.5" /> Compare
                   </Link>
                 )}
-                <button onClick={() => setAdding(true)} className={cn(btn.ghost, 'h-8 text-xs')}>
-                  <FilePlus2 className="size-3.5" /> Add
-                </button>
+                {c.role !== 'viewer' && (
+                  <button onClick={() => setAdding(true)} className={cn(btn.ghost, 'h-8 text-xs')}>
+                    <FilePlus2 className="size-3.5" /> Add
+                  </button>
+                )}
               </span>
             )}
           </div>
@@ -197,6 +279,8 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
                 <div key={i} className="h-14 animate-pulse rounded-xl bg-muted" />
               ))}
             </div>
+          ) : c.documentList.length === 0 && c.role === 'viewer' ? (
+            <p className="rounded-xl border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">No documents here yet.</p>
           ) : c.documentList.length === 0 ? (
             <button
               onClick={() => setAdding(true)}
@@ -210,7 +294,11 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
             <Panel className="divide-y divide-border overflow-hidden">
               {c.documentList.map((d) => (
                 <div key={d.id} className="group relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface/70">
-                  <Link href={`/chat?docId=${d.id}&new`} className="absolute inset-0" aria-label={`Ask about ${d.filename}`} />
+                  {d.addedBy ? (
+                    <button onClick={() => view(d.id, { page: 1 })} className="absolute inset-0" aria-label={`Open ${d.filename}`} />
+                  ) : (
+                    <Link href={`/chat?docId=${d.id}&new`} className="absolute inset-0" aria-label={`Ask about ${d.filename}`} />
+                  )}
                   <FileBadge filename={d.filename} type={d.fileType} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium" title={d.filename}>
@@ -218,20 +306,24 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
                     </p>
                     <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                       {d.status === 'indexed' ? <span className="tabular-nums">{plural(d.pages ?? 0, 'page')}</span> : <StatusPill status={d.status} />}
+                      {d.addedBy && <span className="truncate">· from {d.addedBy}</span>}
                     </p>
                   </div>
-                  <button
-                    onClick={() => remove(d)}
-                    className={cn(btn.iconSm, 'relative z-[1] sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100')}
-                    aria-label={`Remove ${d.filename} from this collection`}
-                    title="Remove from collection"
-                  >
-                    <X />
-                  </button>
+                  {(owner || d.mine) && (
+                    <button
+                      onClick={() => remove(d)}
+                      className={cn(btn.iconSm, 'relative z-[1] sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100')}
+                      aria-label={`Remove ${d.filename} from this collection`}
+                      title="Remove from collection"
+                    >
+                      <X />
+                    </button>
+                  )}
                 </div>
               ))}
             </Panel>
           )}
+          {shared && <Discussion collectionId={id} onOpen={(p: CommentPlace) => view(p.docId, { page: p.page ?? 1, ...(p.chunkId != null && { chunkId: p.chunkId }) })} />}
         </section>
 
         <aside aria-labelledby="chats-h" className="min-w-0 space-y-3">
@@ -240,7 +332,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
           </h2>
           {chats.length === 0 ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Questions you ask this collection are kept here, each answer citing the file and page it used.
+              Questions you ask this collection are kept here, each answer citing the file and page it used.{shared ? ' Only you see them.' : ''}
             </p>
           ) : (
             <ul className="-mx-2 space-y-0.5">
@@ -289,9 +381,13 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
             setC(next)
             toast.success(`Added ${plural(ids.length, 'document')}`)
           }}
+          shared={shared}
         />
       )}
+      {c && teamOn && owner && <ShareDialog id={id} collectionName={c.name} documents={c.documents} open={sharing} onOpenChange={(o) => { setSharing(o); if (!o) load() }} onChanged={load} />}
+      <DocumentViewerSheet doc={viewing?.doc ?? null} target={viewing?.target ?? { page: 1 }} onClose={() => setViewing(null)} />
     </div>
+    </CommentScope>
     </PinScope>
   )
 }
@@ -304,7 +400,9 @@ function InlineText({
   ariaLabel,
   placeholder,
   className,
+  readOnly = false,
 }: {
+  readOnly?: boolean
   value: string
   onSave: (v: string) => void
   maxLength: number
@@ -325,6 +423,7 @@ function InlineText({
     if (v !== value) onSave(v)
     if (!v && !placeholder) setDraft(value)
   }
+  if (readOnly) return value ? <p className={cn('break-words', className)}>{value}</p> : null
   return (
     <input
       value={draft}
@@ -353,7 +452,12 @@ function PassageSearch({
   disabled,
   empty,
   askHref,
+  theirs,
+  onView,
 }: {
+  /** the document is a teammate's: its results open in the viewer */
+  theirs: (docId: string) => boolean
+  onView: (h: PassageHit) => void
   collectionId: string
   disabled: boolean
   empty: boolean
@@ -446,7 +550,11 @@ function PassageSearch({
                   className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-surface/70 animate-in fade-in-0 fill-mode-both"
                   style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}
                 >
-                  <Link href={`/chat?docId=${h.docId}&new`} className="absolute inset-0" aria-label={`Ask about ${h.docName}`} />
+                  {theirs(h.docId) ? (
+                    <button onClick={() => onView(h)} className="absolute inset-0" aria-label={`Open ${h.docName}`} />
+                  ) : (
+                    <Link href={`/chat?docId=${h.docId}&new`} className="absolute inset-0" aria-label={`Ask about ${h.docName}`} />
+                  )}
                   <FileBadge filename={h.docName} size="sm" className="mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -457,6 +565,12 @@ function PassageSearch({
                       <Highlight text={h.snippet} query={state.q} />
                     </p>
                   </div>
+                  <CommentButton
+                    docId={h.docId}
+                    chunkId={h.chunkId}
+                    quote={h.snippet}
+                    className="relative z-[1] -mr-2 -mt-1 shrink-0 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100"
+                  />
                   <PinButton
                     target={{ kind: 'passage', docId: h.docId, chunkId: h.chunkId }}
                     className="relative z-[1] -mr-1.5 -mt-1 shrink-0 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100 aria-pressed:opacity-100"
@@ -499,7 +613,9 @@ function AddDialog({
   documents,
   existing,
   onAdd,
+  shared,
 }: {
+  shared: boolean
   open: boolean
   onOpenChange: (o: boolean) => void
   documents: ReturnType<typeof useWorkspace>['documents']
@@ -529,7 +645,11 @@ function AddDialog({
       <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-display text-xl">Add documents</DialogTitle>
-          <DialogDescription>They stay in your library too; a document can belong to several collections.</DialogDescription>
+          <DialogDescription>
+            {shared
+              ? 'Everyone in this collection will be able to read them. They stay in your library, and you can take them out any time.'
+              : 'They stay in your library too; a document can belong to several collections.'}
+          </DialogDescription>
         </DialogHeader>
         <DocumentPicker documents={documents} selected={picked} onChange={setPicked} exclude={existing} />
         <div className="flex items-center justify-between gap-3">
