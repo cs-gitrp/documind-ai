@@ -145,6 +145,8 @@ export interface ChatMessage {
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
   cached?: CachedInfo
+  /** private mode: written by a model in this browser (lib/private-llm.ts) */
+  private?: PrivateInfo
   /** C4: the web lookup that continued an answer the document couldn't give. */
   web?: WebLookup
   /** The answer's id on the server (needed to rate it). */
@@ -424,6 +426,14 @@ export interface Coverage {
 }
 
 /** C3: an answer reused from an earlier equivalent question. */
+/** Private mode: the on-device model's state for this answer. */
+export interface PrivateInfo {
+  state: 'loading' | 'answering' | 'done' | 'error'
+  model: string
+  /** 0..1 while the model downloads or loads */
+  progress?: number
+}
+
 export interface CachedInfo {
   question: string
   similarity: number

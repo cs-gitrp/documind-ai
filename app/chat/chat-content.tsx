@@ -28,6 +28,7 @@ import { GlossaryProvider } from '@/components/chat/glossary'
 import { getReadingLevel } from '@/lib/reading-level'
 import { getWebLookup } from '@/lib/web-lookup'
 import { AppsChip, useConnectedApps, useNotionInChat } from '@/components/connectors/notion-chip'
+import { PrivateChip } from '@/components/chat/private-chip'
 import { useNotionConnected } from '@/components/connectors/save-to-notion'
 
 // S3: React Flow + ELK load only when a map is opened.
@@ -340,7 +341,7 @@ export default function ChatContent() {
           if (done) break
           buffer += decoder.decode(value, { stream: true })
           parsed = parseChatStream(buffer)
-          patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }), ...routed(parsed.route), ...(parsed.web && { web: parsed.web }) })
+          patch({ content: parsed.answer, tools: parsed.tools, steps: parsed.steps, ...(parsed.claims !== undefined && { claims: parsed.claims }), ...routed(parsed.route), ...(parsed.web && { web: parsed.web }), ...(parsed.private && { private: parsed.private }) })
           speaker?.feed(parsed.answer)
           if (parsed.complete) break
         }
@@ -362,6 +363,7 @@ export default function ChatContent() {
           ...(parsed.coverage && { coverage: parsed.coverage }),
           ...(parsed.cached && { cached: parsed.cached }),
           ...(parsed.web && { web: parsed.web }),
+          ...(parsed.private && { private: parsed.private }),
           sources,
           status: parsed.complete ? 'done' : 'error',
         })
@@ -607,6 +609,7 @@ export default function ChatContent() {
                 <AppsChip apps={connectedApps.length ? connectedApps : ['notion']} on={notionInChat} onChange={setNotionInChat} />
               </span>
             )}
+            <PrivateChip />
             <VoiceControls disabled={busy || (docId ? !doc : pendingScope)} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />
           </>
         )

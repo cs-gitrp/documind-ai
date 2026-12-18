@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BookmarkPlus, AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, Mic, ShieldAlert, Square, ThumbsDown, ThumbsUp, Volume2, X , Zap } from 'lucide-react'
+import { BookmarkPlus, AlertCircle, Check, ChevronRight, Copy, Lightbulb, RotateCcw, Mic, ShieldAlert, Square, ThumbsDown, ThumbsUp, Volume2, X , Zap, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format'
@@ -262,6 +262,7 @@ export function AssistantMessage({
     <article className="group animate-in fade-in-0 duration-300">
       {saveTargets.length > 0 && <SaveAnswerDialog message={message} targets={saveTargets} open={saving} onOpenChange={setSaving} />}
       {message.route && <RouteChip route={message.route} onReask={message.status === 'streaming' ? undefined : onReask} />}
+      {message.private && <PrivateBadge info={message.private} />}
       {message.steps && message.steps.length > 0 && <AgentTrace steps={message.steps} live={streaming && !message.content} />}
 
       {!message.steps?.length && message.tools && message.tools.length > 0 && (
@@ -461,5 +462,33 @@ export function AssistantMessage({
         <FeedbackDetails message={message} onDone={() => setAsking(false)} onSaved={(fb) => onFeedback?.(fb)} />
       )}
     </article>
+  )
+}
+
+/** Private mode: this answer was written by a model in this browser; while it loads, how far along it is. */
+function PrivateBadge({ info }: { info: NonNullable<ChatMessage['private']> }) {
+  const loading = info.state === 'loading'
+  const pct = Math.round((info.progress ?? 0) * 100)
+  return (
+    <div
+      className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/8 px-2.5 py-1 text-xs text-emerald-700 dark:text-emerald-300"
+      title="Written by a model running in this browser. No outside AI service saw this question or answer; DocuMind's server only searched your documents, and saved nothing."
+    >
+      <Lock className="size-3.5" />
+      {loading ? (
+        <span className="inline-flex items-center gap-2">
+          {pct > 0 ? `Loading ${info.model} on this device · ${pct}%` : `Starting ${info.model} on this device`}
+          <span className="relative h-1 w-16 overflow-hidden rounded-full bg-emerald-500/15">
+            <span className="absolute inset-y-0 left-0 rounded-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${pct}%` }} />
+          </span>
+        </span>
+      ) : info.state === 'error' ? (
+        <span>Private mode · {info.model}</span>
+      ) : (
+        <span className={cn(info.state === 'answering' && 'pulse-text')}>
+          {info.state === 'answering' ? 'Writing on this device' : 'Answered on this device'} · {info.model}
+        </span>
+      )}
+    </div>
   )
 }

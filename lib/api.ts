@@ -1,4 +1,5 @@
 import { parseDate } from './format'
+import { isPrivateMode, privateAnswer } from './private-llm'
 import { waitingLabel } from './queue'
 import type {
   LiveEvalReport,
@@ -245,6 +246,8 @@ export function sendMessage(opts: {
   /** connectors: false keeps this question out of the person's Notion (the composer's Notion switch) */
   notion?: boolean
 }) {
+  // Private mode: the answer is written in this browser; only the search happens on DocuMind's server
+  if (isPrivateMode()) return Promise.resolve(privateAnswer(opts))
   return apiFetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
