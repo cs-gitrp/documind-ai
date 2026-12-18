@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatBytes, isDriveUrl, isNotionUrl, plural, timeAgo } from '@/lib/format'
 import { getDownloadUrl, refreshNotionDocument } from '@/lib/api'
+import { PrivacyBadge } from './privacy-dialog'
 import { useWorkspace } from '@/lib/workspace'
 import { useFeature } from '@/lib/features'
 import { VersionsDialog, changesHref } from '@/components/versions/versions-dialog'
@@ -172,6 +173,7 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
                 Picture
               </span>
             ) : null}
+            {ready && <PrivacyBadge doc={doc} />}
             {ready && doc.ocrPages ? (
               <span className="label-mono" title={`${plural(doc.ocrPages, 'scanned page')} read with OCR`}>
                 OCR

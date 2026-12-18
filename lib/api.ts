@@ -96,6 +96,7 @@ export function toDocument(d: any): DocumentItem {
     sourceUrl: d.source_url || undefined,
     origin: d.origin || undefined,
     previousId: d.previous_id || undefined,
+    privacy: d.privacy || undefined,
     media: d.media?.kind === 'youtube' && Array.isArray(d.media.timestamps) ? d.media : undefined,
   }
 }
@@ -373,6 +374,24 @@ export async function getArtifactFile(id: string): Promise<Blob> {
   }
   if (!res.ok) throw new ApiError(res.status, 'Could not load the audio')
   return res.blob()
+}
+
+/** A copy of a document with the chosen kinds of personal data removed (the server applies real redactions). */
+export async function downloadRedacted(docId: string, kinds: string[]): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/documents/${docId}/redacted?kinds=${encodeURIComponent(kinds.join(','))}`, { headers: headers() })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) throw new ApiError(res.status, res.status === 409 ? 'The scan is still running.' : 'Could not make the redacted copy')
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'redacted'
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // ── Export & share (D3) ────────────────────────────────

@@ -29,6 +29,8 @@ export interface DocumentItem {
   origin?: string
   /** 2.1: the earlier version this document replaces */
   previousId?: string
+  /** personal data found by the scan after upload (services/privacy.py) */
+  privacy?: { total: number; counts: Record<string, number>; artifact_id: string }
   /** D4: a video transcript imported by the extension; page n starts at timestamps[n-1] seconds */
   media?: { kind: 'youtube'; timestamps: number[] }
 }
