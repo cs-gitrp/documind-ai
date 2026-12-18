@@ -129,6 +129,12 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
     return ids
   }, [hot, edges])
   const dim = (id: string) => !!lit && lit.size > 1 && !lit.has(id) && !lit.has(groupOf[id] ?? '')
+  // UI pass: boxes arrive in reading order and arrows draw after them (globals.css .scene-box / .scene-edge-draw)
+  const order = useMemo(() => {
+    const m: Record<string, number> = {}
+    v.groups.flatMap((g) => g.boxes).forEach((b, i) => (m[b.id] = i))
+    return m
+  }, [v])
 
   const boxView = (b: Box, gid: string, className?: string) => (
     <div
@@ -143,7 +149,7 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
       onClick={() => b.cites[0] && onCite?.(b.cites[0])}
       onKeyDown={(e) => e.key === 'Enter' && b.cites[0] && onCite?.(b.cites[0])}
       title={b.support === 'partial' ? 'Partly supported by the passage it cites' : 'Open the passage this comes from'}
-      style={{ ['--h' as string]: hueOf(gid) }}
+      style={{ ['--h' as string]: hueOf(gid), ['--i' as string]: order[b.id] ?? 0 }}
       className={cn(
         'scene-box relative cursor-pointer rounded-lg px-2.5 py-2 text-center transition-[opacity,box-shadow,transform] duration-150 hover:-translate-y-px focus-visible:outline-2',
         b.support === 'partial' && 'border-dashed',
@@ -291,7 +297,10 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
                   key={e.key}
                   d={p.d}
                   strokeDasharray={e.implied ? '3 4' : undefined}
-                  className={cn('scene-edge fill-none transition-opacity', on && 'scene-edge-lit', e.implied && 'opacity-60', lit && !on && 'opacity-25')}
+                  // drawn along its length once (implied links keep their dashes and simply appear)
+                  pathLength={e.implied ? undefined : 1}
+                  style={{ ['--i' as string]: Math.max(order[e.from] ?? 0, order[e.to] ?? 0) }}
+                  className={cn('scene-edge fill-none transition-opacity', !e.implied && 'scene-edge-draw', on && 'scene-edge-lit', e.implied && 'opacity-60', lit && !on && 'opacity-25')}
                   markerEnd={hierarchy ? undefined : `url(#${marker}-${on ? 'b' : 'a'})`}
                 />
               )

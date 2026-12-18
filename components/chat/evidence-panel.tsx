@@ -234,8 +234,9 @@ export function EvidenceList({
         ref={(el) => {
           refs.current[i] = el
         }}
+        style={{ ['--i' as string]: i }}
         className={cn(
-          'rounded-xl border bg-card p-4 shadow-soft transition-[border-color,box-shadow] duration-300',
+          'stagger-in rounded-xl border bg-card p-4 shadow-soft transition-[border-color,box-shadow] duration-300',
           flash === i + 1 ? 'border-ink/50 shadow-raised' : 'border-border',
         )}
       >

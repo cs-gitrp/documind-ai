@@ -638,3 +638,46 @@ input[type='range'].range::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .nc-float, .nc-mark { animation: none; }
 }
+
+/* ── UI pass (9 Dec): motion that explains what is happening, never decoration for its own sake ──
+   Streaming answers: each block (paragraph, list item, table, heading) rises in once as it arrives. React keeps
+   the existing DOM nodes while tokens stream, so only new blocks animate; a restored conversation fades in once. */
+.prose-answer > *,
+.prose-answer li {
+  animation: block-in 380ms var(--ease-out-expo) backwards;
+}
+@keyframes block-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Diagrams build themselves: boxes arrive in reading order (--i, set by scene-view), then arrows draw along their
+   paths (pathLength=1 on each edge) so the eye follows the flow the answer describes. */
+.scene-box {
+  animation: scene-box-in 460ms var(--ease-out-expo) backwards;
+  animation-delay: calc(min(var(--i, 0), 24) * 45ms);
+}
+@keyframes scene-box-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.scene-edge-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: scene-edge-draw 700ms var(--ease-out-expo) forwards;
+  animation-delay: calc(240ms + min(var(--i, 0), 24) * 45ms);
+}
+@keyframes scene-edge-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Evidence and source cards follow the answer in, one after another (--i set where they render). */
+.stagger-in {
+  animation: block-in 420ms var(--ease-out-expo) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 55ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prose-answer > *, .prose-answer li, .scene-box, .stagger-in { animation: none; }
+  .scene-edge-draw { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+}
