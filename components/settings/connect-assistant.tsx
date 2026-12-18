@@ -91,6 +91,7 @@ const CAPABILITIES: [string, string][] = [
   ['research', 'A plan researched across your documents (and the web) into a cited report'],
   ['get_brief', 'A document’s cited summary, key numbers, outline and glossary'],
   ['get_actions', 'Deadlines, obligations and to-dos, each with its passage'],
+  ['map_document', 'A document’s main ideas and how they connect, with pages'],
 ]
 
 function CopyButton({ text, label }: { text: string; label: string }) {
