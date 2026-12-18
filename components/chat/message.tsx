@@ -19,6 +19,7 @@ import { APPS } from '@/components/connectors/app-icon'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 import { ImageCard, PageCard } from '@/components/visual/page-card'
 import { PinButton } from '@/components/notebook/pin-button'
+import { ExtractionView } from '@/components/visual/extraction-view'
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 
@@ -282,7 +283,9 @@ export function AssistantMessage({
               '[&_.prose-answer>*:last-child]:after:ml-0.5 [&_.prose-answer>*:last-child]:after:inline-block [&_.prose-answer>*:last-child]:after:h-[1.05em] [&_.prose-answer>*:last-child]:after:w-[2px] [&_.prose-answer>*:last-child]:after:translate-y-[3px] [&_.prose-answer>*:last-child]:after:bg-brand [&_.prose-answer>*:last-child]:after:animate-caret [&_.prose-answer>*:last-child]:after:content-[""]',
           )}
         >
-          {message.visual?.kind === 'page' || message.visual?.kind === 'image' ? (
+          {message.visual?.kind === 'extraction' ? (
+            <ExtractionView v={message.visual} />
+          ) : message.visual?.kind === 'page' || message.visual?.kind === 'image' ? (
             <>
               <p className="text-[15px] leading-relaxed">{message.content}</p>
               {message.visual.kind === 'page' ? <PageCard v={message.visual} /> : <ImageCard v={message.visual} />}

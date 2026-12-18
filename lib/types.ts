@@ -136,7 +136,7 @@ export interface ChatMessage {
   /** Auto mode: the route DocuMind chose, and why. */
   route?: RouteInfo
   /** S4: drawn as a diagram, flowchart, timeline, chart or table (content keeps the same answer as text). */
-  visual?: VisualAnswer | PageVisual | ImageVisual
+  visual?: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual
   /** R2: which parts of the question the answer covers. */
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
@@ -329,6 +329,22 @@ export interface PageVisual {
   /** a revision: the page it was made from, and what was asked */
   base?: string | null
   change?: string | null
+}
+
+/** A table across documents: one row per document, each cell cited; it fills in live (pending → rows). */
+export interface ExtractionVisual {
+  kind: 'extraction'
+  title: string
+  fields: string[]
+  rows: {
+    doc_id: string
+    filename: string
+    error?: string
+    cells: Record<string, { value: string; support?: 'yes' | 'partial' | null; cites: { chunk_id: number; page: number; text: string }[] } | null>
+  }[]
+  pending: { doc_id: string; filename: string }[]
+  done: number
+  total: number
 }
 
 /** Visuals 2: an AI illustration asked for in chat; always labelled, never a source of facts. */

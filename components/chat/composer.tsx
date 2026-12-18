@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, Bot, FileText, GitFork, ImageIcon, LayoutTemplate, Network, Shapes, Sparkles, Square, Telescope, Workflow } from 'lucide-react'
+import { ArrowUp, Bot, FileText, GitFork, ImageIcon, LayoutTemplate, Network, Shapes, Sparkles, Square, Table2, Telescope, Workflow } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import type { ChatMode } from '@/lib/types'
@@ -19,7 +19,7 @@ const MODES: { id: ChatMode; label: string; icon: typeof Bot; hint: string }[] =
 ]
 
 /** Visuals 2: things DocuMind can make from the document; each fills in a starter to finish with the topic. */
-const CREATE: { label: string; hint: string; icon: typeof Bot; starter: string }[] = [
+const CREATE: { label: string; hint: string; icon: typeof Bot; starter: string; /** where the cursor goes (default: the end) */ caret?: number }[] = [
   { label: 'Diagram', hint: 'Layers and arrows, every box cited', icon: Workflow, starter: 'Draw an architecture diagram of ' },
   { label: 'Tree', hint: 'A hierarchy of parts', icon: GitFork, starter: 'Show as a tree: ' },
   { label: 'Mind map', hint: 'Ideas around one topic', icon: Network, starter: 'Mind map of ' },
@@ -27,6 +27,7 @@ const CREATE: { label: string; hint: string; icon: typeof Bot; starter: string }
   { label: 'Infographic', hint: 'Stat tiles and visuals, facts checked', icon: Shapes, starter: 'Create an infographic of ' },
   { label: 'Report page', hint: 'Summary, findings, next steps', icon: FileText, starter: 'Make me a report page on ' },
   { label: 'Image', hint: 'An AI illustration, labelled as such', icon: ImageIcon, starter: 'Draw an image of ' },
+  { label: 'Table across documents', hint: 'One cited row per document, CSV export', icon: Table2, starter: 'Extract  from each document', caret: 8 },
 ]
 
 export const Composer = forwardRef<
@@ -140,7 +141,7 @@ export const Composer = forwardRef<
                         const ta = taRef.current
                         if (ta) {
                           ta.focus()
-                          ta.setSelectionRange(c.starter.length, c.starter.length)
+                          ta.setSelectionRange(c.caret ?? c.starter.length, c.caret ?? c.starter.length)
                         }
                       })
                     }}
