@@ -4,7 +4,8 @@ import { useEffect } from 'react'
 import { Lightbulb } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
-import type { ExtractionVisual, ImageVisual, PageVisual, Source, VisualAnswer } from '@/lib/types'
+import type { ExtractionVisual, ImageVisual, PageVisual, ResearchVisual, Source, VisualAnswer } from '@/lib/types'
+import { ResearchView } from '@/components/visual/research-view'
 import { ExtractionView } from '@/components/visual/extraction-view'
 import { VisualAnswerView } from '@/components/visual/visual-answer'
 import { ImageCard, PageCard } from '@/components/visual/page-card'
@@ -18,7 +19,7 @@ export interface DocMessage {
   content: string
   sources: Source[]
   /** Visuals 2: a diagram (drawn), or a generated page / picture (its card) */
-  visual?: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual
+  visual?: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual | ResearchVisual
 }
 
 /**
@@ -90,7 +91,9 @@ export function ConversationDocument({
         const onCite = (k: number) => document.getElementById(anchor(k))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
         return (
           <section key={i} className="mt-3">
-            {m.visual?.kind === 'extraction' ? (
+            {m.visual?.kind === 'research' ? (
+              <ResearchView v={m.visual} />
+            ) : m.visual?.kind === 'extraction' ? (
               <div className="print:break-inside-avoid">
                 <ExtractionView v={m.visual} />
               </div>

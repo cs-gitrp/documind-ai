@@ -27,6 +27,7 @@ const CREATE: { label: string; hint: string; icon: typeof Bot; starter: string; 
   { label: 'Infographic', hint: 'Stat tiles and visuals, facts checked', icon: Shapes, starter: 'Create an infographic of ' },
   { label: 'Report page', hint: 'Summary, findings, next steps', icon: FileText, starter: 'Make me a report page on ' },
   { label: 'Image', hint: 'An AI illustration, labelled as such', icon: ImageIcon, starter: 'Draw an image of ' },
+  { label: 'Deep research', hint: 'A plan, then documents, web and apps into a cited report', icon: Telescope, starter: 'Do a deep research on ' },
   { label: 'Table across documents', hint: 'One cited row per document, CSV export', icon: Table2, starter: 'Extract  from each document', caret: 8 },
 ]
 

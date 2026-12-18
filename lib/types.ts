@@ -136,7 +136,7 @@ export interface ChatMessage {
   /** Auto mode: the route DocuMind chose, and why. */
   route?: RouteInfo
   /** S4: drawn as a diagram, flowchart, timeline, chart or table (content keeps the same answer as text). */
-  visual?: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual
+  visual?: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual | ResearchVisual
   /** R2: which parts of the question the answer covers. */
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
@@ -329,6 +329,20 @@ export interface PageVisual {
   /** a revision: the page it was made from, and what was asked */
   base?: string | null
   change?: string | null
+}
+
+/** Deep research: a plan researched across documents, the web and apps, written up with report-wide citations. */
+export interface ResearchVisual {
+  kind: 'research'
+  question: string
+  title: string
+  status: 'planning' | 'researching' | 'writing' | 'done' | 'failed'
+  reason?: string
+  steps: { q: string; status: 'waiting' | 'searching' | 'found' | 'done'; docs: number; web: number; apps: number }[]
+  summary: { text: string; cites: number[]; support?: string | null }[]
+  sections: { heading: string; findings: { text: string; cites: number[]; support?: string | null }[] }[]
+  conflicts: { text: string; cites: number[] }[]
+  sources: { n: number; origin: 'doc' | 'web' | 'app'; title: string; page?: number; doc_id?: string; url?: string; site?: string; provider?: string; text: string }[]
 }
 
 /** A table across documents: one row per document, each cell cited; it fills in live (pending → rows). */
