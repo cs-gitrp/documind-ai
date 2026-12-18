@@ -64,8 +64,8 @@ export function isNotionUrl(url: string | undefined): boolean {
   return !!url && /^https:\/\/((www|app)\.)?notion\.(so|site|com)\//.test(url)
 }
 
-export function plural(n: number, word: string): string {
-  return `${n} ${n === 1 ? word : `${word}s`}`
+export function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${n === 1 ? word : many}`
 }
 
 /** "4 Dec 2026" */

@@ -487,10 +487,24 @@ export interface CollectionItem {
   documentIds: string[]
   createdAt: Date
   updatedAt: Date
+  /** 2.3 team spaces: what this person may do here, how many others are in it, and comments they haven't seen */
+  role: 'owner' | 'editor' | 'viewer'
+  people: number
+  unread: number
 }
 
 export interface CollectionDetail extends CollectionItem {
-  documentList: { id: string; filename: string; fileType: string; status: string; pages: number | null }[]
+  documentList: {
+    id: string
+    filename: string
+    fileType: string
+    status: string
+    pages: number | null
+    mine: boolean
+    /** whose it is, when it's a teammate's */
+    addedBy: string | null
+    downloadToken?: string
+  }[]
 }
 
 /** 2.1 global search: a passage that matches, with its document and page. */

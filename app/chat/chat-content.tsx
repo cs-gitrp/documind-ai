@@ -38,6 +38,7 @@ const TemplatesPanel = dynamic(() => import('@/components/templates/templates-pa
 const StudyPanel = dynamic(() => import('@/components/study/study-panel').then((m) => m.StudyPanel), { ssr: false })
 const AudioPanel = dynamic(() => import('@/components/audio/audio-panel').then((m) => m.AudioPanel), { ssr: false })
 import { ShareButton } from '@/components/chat/share-dialog'
+import { CommentScope } from '@/components/collections/comments'
 import { CollectionChatHeader, CollectionChatIntro, useCollectionDetail } from '@/components/collections/collection-chat'
 import { PinScope } from '@/components/notebook/pin-button'
 import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
@@ -172,8 +173,9 @@ export default function ChatContent() {
   const mapSources = useCallback(
     (raw: unknown[] | undefined, forDoc: string): Source[] =>
       (raw || []).map((s) => {
-        const src = s as { doc_id?: string }
-        const name = documents.find((d) => d.id === (src.doc_id || forDoc))?.filename || 'Document'
+        const src = s as { doc_id?: string; filename?: string }
+        // a teammate's document (2.3) isn't in this library: the answer's own source names it
+        const name = documents.find((d) => d.id === (src.doc_id || forDoc))?.filename || src.filename || 'Document'
         return { ...toSource(s, name), docId: src.doc_id || forDoc }
       }),
     [documents],
@@ -614,6 +616,7 @@ export default function ChatContent() {
 
   return (
     <PinScope collectionId={collectionId}>
+    <CommentScope collectionId={collectionId && collection?.people ? collectionId : null}>
     <SourceViewerProvider doc={doc}>
       <GlossaryProvider entries={briefState.status === 'ready' ? briefState.artifact.payload.glossary : []}>
     <div className="flex h-full min-h-0">
@@ -922,6 +925,7 @@ export default function ChatContent() {
       )}
       </GlossaryProvider>
     </SourceViewerProvider>
+    </CommentScope>
     </PinScope>
   )
 }

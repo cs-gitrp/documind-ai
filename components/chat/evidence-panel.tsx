@@ -31,6 +31,7 @@ import { ScoreMeter } from '@/components/shared/brand'
 import { useOpenSource } from './source-viewer'
 import { useGlossaryText } from './glossary'
 import { PinButton } from '@/components/notebook/pin-button'
+import { CommentButton } from '@/components/collections/comments'
 
 const STOP = new Set(
   'the a an and or of to in on for with what which who whom is are was were be been how why when where does do did this that these those about from into than then them they it its as at by can could should would will your you our'.split(
@@ -309,6 +310,7 @@ export function EvidenceList({
           {(s.docId || viewer?.docId) && s.chunkId != null && (
             <PinButton target={{ kind: 'passage', docId: (s.docId || viewer?.docId)!, chunkId: s.chunkId }} className={cn('size-6', !viewer && 'ml-auto')} />
           )}
+          {s.docId && s.chunkId != null && <CommentButton docId={s.docId} chunkId={s.chunkId} quote={s.text} className="size-6" />}
           <button
             onClick={() => {
               navigator.clipboard.writeText(s.text)

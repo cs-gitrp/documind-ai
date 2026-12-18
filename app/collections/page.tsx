@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FolderPlus, Loader2, MessageSquare, MoreHorizontal, Search, Trash2 } from 'lucide-react'
+import { FolderPlus, Loader2, MessageSquare, MoreHorizontal, Search, Trash2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { createCollection, deleteCollection, listCollections } from '@/lib/api'
 import { useFeature, useFeatures } from '@/lib/features'
@@ -141,7 +141,7 @@ function CollectionCard({ c, docs, chats, onDelete }: { c: CollectionItem; docs:
             +
           </span>
         )}
-        <DropdownMenu>
+        {c.role === 'owner' && <DropdownMenu>
           <DropdownMenuTrigger
             className="relative z-[2] -mr-1.5 -mt-1.5 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 data-[popup-open]:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
             aria-label={`Actions for ${c.name}`}
@@ -153,14 +153,14 @@ function CollectionCard({ c, docs, chats, onDelete }: { c: CollectionItem; docs:
               <Trash2 className="size-4" /> Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
       </div>
 
       <h2 className="mt-5 truncate text-[15px] font-medium text-foreground" title={c.name}>
         {c.name}
       </h2>
       <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-[13px] leading-5 text-muted-foreground">
-        {c.description || (docs.length ? docs.map((d) => d.filename).join(', ') : 'No documents yet. Open it to add some.')}
+        {c.description || (docs.length ? docs.map((d) => d.filename).join(', ') : c.documents ? 'Documents shared by your team.' : 'No documents yet. Open it to add some.')}
       </p>
 
       <div className="mt-auto flex items-center gap-3 pt-4 text-xs tabular-nums text-muted-foreground">
@@ -170,6 +170,12 @@ function CollectionCard({ c, docs, chats, onDelete }: { c: CollectionItem; docs:
             <MessageSquare className="size-3" aria-hidden="true" /> {chats}
           </span>
         )}
+        {(c.people > 0 || c.role !== 'owner') && (
+          <span className="inline-flex items-center gap-1" title={c.role === 'owner' ? `Shared with ${plural(c.people, 'person', 'people')}` : 'Shared with you'}>
+            <Users className="size-3" aria-hidden="true" /> {c.role === 'owner' ? c.people + 1 : 'Shared with you'}
+          </span>
+        )}
+        {c.unread > 0 && <span className="rounded-full bg-ink px-1.5 text-[11px] font-medium text-ink-foreground">{plural(c.unread, 'new comment')}</span>}
         <span className="ml-auto" title={c.updatedAt.toLocaleString()}>
           {timeAgo(c.updatedAt)}
         </span>
