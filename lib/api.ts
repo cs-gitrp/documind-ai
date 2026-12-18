@@ -96,6 +96,7 @@ export function toDocument(d: any): DocumentItem {
     sourceUrl: d.source_url || undefined,
     origin: d.origin || undefined,
     previousId: d.previous_id || undefined,
+    language: d.language || undefined,
     privacy: d.privacy || undefined,
     media: d.media?.kind === 'youtube' && Array.isArray(d.media.timestamps) ? d.media : undefined,
   }

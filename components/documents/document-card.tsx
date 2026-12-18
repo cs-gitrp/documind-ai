@@ -175,6 +175,14 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
                 Picture
               </span>
             ) : null}
+            {ready && doc.language && (
+              <span
+                className="label-mono"
+                title={`Written in ${languageName(doc.language)}: searched with a multilingual model, so you can ask in English or in ${languageName(doc.language)}`}
+              >
+                {doc.language.toUpperCase()}
+              </span>
+            )}
             {ready && <PrivacyBadge doc={doc} />}
             {ready && doc.ocrPages ? (
               <span className="label-mono" title={`${plural(doc.ocrPages, 'scanned page')} read with OCR`}>
@@ -233,4 +241,13 @@ export function DocumentRow({ doc, ...handlers }: DocumentHandlers & { doc: Docu
       </div>
     </div>
   )
+}
+
+
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
 }
