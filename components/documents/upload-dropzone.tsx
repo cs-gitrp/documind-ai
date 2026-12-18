@@ -15,7 +15,8 @@ import { formatBytes, fileExt, plural } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
 import { FileBadge } from '@/components/shared/brand'
 
-const ALLOWED = ['pdf', 'docx', 'txt']
+// images become searchable one-page PDFs on the server (OCR + an AI description of the picture)
+const ALLOWED = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff']
 const MAX_BYTES = 25 * 1024 * 1024
 
 type Phase = 'fetching' | 'uploading' | 'indexing' | 'ready' | 'failed'
@@ -94,7 +95,7 @@ export function UploadDropzone({
       for (const file of files) {
         const ext = fileExt(file.name)
         if (!ALLOWED.includes(ext)) {
-          toast.error(`${file.name}: unsupported type`, { description: 'Upload a PDF, DOCX or TXT file.' })
+          toast.error(`${file.name}: unsupported type`, { description: 'Upload a PDF, DOCX, TXT or an image (JPG, PNG, WebP…).' })
           continue
         }
         if (file.size > MAX_BYTES) {
@@ -268,14 +269,14 @@ export function UploadDropzone({
               </>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">PDF, DOCX or TXT · up to {formatBytes(MAX_BYTES)} each · multiple files welcome · uploads are deleted after 7 days</p>
+          <p className="text-xs text-muted-foreground">PDF, DOCX, TXT or images (photos, screenshots, receipts) · up to {formatBytes(MAX_BYTES)} each · multiple files welcome · uploads are deleted after 7 days</p>
         </div>
         <input
           ref={inputRef}
           type="file"
           multiple
           hidden
-          accept=".pdf,.docx,.txt"
+          accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff"
           onChange={(e) => {
             start(Array.from(e.currentTarget.files || []))
             e.currentTarget.value = ''

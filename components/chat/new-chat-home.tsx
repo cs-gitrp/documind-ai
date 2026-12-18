@@ -182,7 +182,7 @@ export function NewChatHome({
           <input
             ref={fileRef}
             type="file"
-            accept=".pdf,.docx,.txt"
+            accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff"
             multiple
             hidden
             onChange={(e) => {

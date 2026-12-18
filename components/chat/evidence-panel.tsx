@@ -284,9 +284,13 @@ export function EvidenceList({
           {s.kind === 'figure' && (
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-amber-500/40 bg-amber-500/10 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:text-amber-300"
-              title="An AI model described this chart from its image. Values are approximate readings, not numbers printed in the document: check the figure."
+              title={
+                s.text.startsWith('Image description')
+                  ? 'An AI model described this picture. It is not text printed in the document: check the image.'
+                  : 'An AI model described this chart from its image. Values are approximate readings, not numbers printed in the document: check the figure.'
+              }
             >
-              <ChartLine className="size-3" /> chart · AI-read
+              <ChartLine className="size-3" /> {s.text.startsWith('Image description') ? 'picture · AI-described' : 'chart · AI-read'}
             </span>
           )}
           {s.flagged && (
