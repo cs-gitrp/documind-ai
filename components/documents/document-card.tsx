@@ -168,6 +168,8 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
               </span>
             ) : doc.origin === 'dropbox' ? (
               <span className="min-w-0 truncate">Dropbox</span>
+            ) : doc.origin === 'telegram' ? (
+              <span className="min-w-0 truncate" title="Sent to the DocuMind bot on Telegram">Telegram</span>
             ) : doc.origin === 'image' ? (
               <span className="min-w-0 truncate" title="A picture: its words read with OCR, plus an AI description of what it shows">
                 Picture

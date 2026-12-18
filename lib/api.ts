@@ -130,6 +130,20 @@ export function startPairing() {
   return request<{ code: string; expires_in: number }>('/api/pair/start', { method: 'POST' })
 }
 
+/** PRD 2.2: the Telegram bot, if this server has one, and how many chats are linked to this library. */
+export function getTelegramStatus() {
+  return request<{ enabled: boolean; bot: string | null; linked: number }>('/api/telegram/status')
+}
+
+/** A one-time t.me link (10 minutes) that links the Telegram chat opening it to this library. */
+export function makeTelegramLink() {
+  return request<{ url: string; expires_in: number; bot: string }>('/api/telegram/link', { method: 'POST' })
+}
+
+export function unlinkTelegram() {
+  return request<{ unlinked: number }>('/api/telegram/link', { method: 'DELETE' })
+}
+
 /** D5: import a web page or PDF link (the server fetches it with an SSRF guard). */
 export function importDocumentFromUrl(url: string) {
   return request<{ id: string; filename: string; status: string; source_url: string }>('/api/documents/import-url', {
