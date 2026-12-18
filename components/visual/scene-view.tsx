@@ -129,6 +129,17 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
     return ids
   }, [hot, edges])
   const dim = (id: string) => !!lit && lit.size > 1 && !lit.has(id) && !lit.has(groupOf[id] ?? '')
+  // boxes (not groups) an arrow must not cross
+  const boxRects = useMemo(
+    () => (geo ? v.groups.flatMap((g) => g.boxes.map((b) => geo.rects[b.id])).filter(Boolean) : []),
+    [geo, v],
+  )
+  // UI pass: boxes arrive in reading order and arrows draw after them (globals.css .scene-box / .scene-edge-draw)
+  const order = useMemo(() => {
+    const m: Record<string, number> = {}
+    v.groups.flatMap((g) => g.boxes).forEach((b, i) => (m[b.id] = i))
+    return m
+  }, [v])
 
   const boxView = (b: Box, gid: string, className?: string) => (
     <div
@@ -143,7 +154,7 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
       onClick={() => b.cites[0] && onCite?.(b.cites[0])}
       onKeyDown={(e) => e.key === 'Enter' && b.cites[0] && onCite?.(b.cites[0])}
       title={b.support === 'partial' ? 'Partly supported by the passage it cites' : 'Open the passage this comes from'}
-      style={{ ['--h' as string]: hueOf(gid) }}
+      style={{ ['--h' as string]: hueOf(gid), ['--i' as string]: order[b.id] ?? 0 }}
       className={cn(
         'scene-box relative cursor-pointer rounded-lg px-2.5 py-2 text-center transition-[opacity,box-shadow,transform] duration-150 hover:-translate-y-px focus-visible:outline-2',
         b.support === 'partial' && 'border-dashed',
@@ -282,7 +293,7 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
               </marker>
             </defs>
             {edges.map((e) => {
-              const p = path(geo.rects[e.from], geo.rects[e.to], e.route, geo.w)
+              const p = path(geo.rects[e.from], geo.rects[e.to], e.route, geo.w, boxRects)
               if (!p) return null
               const on = lit?.has(e.from) && lit?.has(e.to) && (e.from === hot || e.to === hot)
               const hierarchy = layout === 'tree' || layout === 'mindmap'
@@ -291,7 +302,10 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
                   key={e.key}
                   d={p.d}
                   strokeDasharray={e.implied ? '3 4' : undefined}
-                  className={cn('scene-edge fill-none transition-opacity', on && 'scene-edge-lit', e.implied && 'opacity-60', lit && !on && 'opacity-25')}
+                  // drawn along its length once (implied links keep their dashes and simply appear)
+                  pathLength={e.implied ? undefined : 1}
+                  style={{ ['--i' as string]: Math.max(order[e.from] ?? 0, order[e.to] ?? 0) }}
+                  className={cn('scene-edge fill-none transition-opacity', !e.implied && 'scene-edge-draw', on && 'scene-edge-lit', e.implied && 'opacity-60', lit && !on && 'opacity-25')}
                   markerEnd={hierarchy ? undefined : `url(#${marker}-${on ? 'b' : 'a'})`}
                 />
               )
@@ -301,7 +315,7 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
         {geo &&
           edges.map((e) => {
             if (!e.label) return null
-            const p = path(geo.rects[e.from], geo.rects[e.to], e.route, geo.w)
+            const p = path(geo.rects[e.from], geo.rects[e.to], e.route, geo.w, boxRects)
             if (!p || p.short) return null
             const at = labelAt(e, p)
             return (
@@ -343,7 +357,7 @@ export function SceneView({ v, sources, onCite }: { v: Scene; sources: Source[];
  * (or top to bottom); `h`: always side to side; `elbow`: down a rail on A's left, then across into B (trees);
  * `left`/`right`: out to the margin, along it, and back in (to skip the layers in between).
  */
-function path(a: Rect | undefined, b: Rect | undefined, route: Route, w: number) {
+function path(a: Rect | undefined, b: Rect | undefined, route: Route, w: number, obstacles: Rect[] = []) {
   if (!a || !b) return null
   const level = a.t < b.b && b.t < a.b
   if (route === 'elbow') {
@@ -371,6 +385,18 @@ function path(a: Rect | undefined, b: Rect | undefined, route: Route, w: number)
   }
   if (route === 'h' || (route === 'auto' && level)) {
     const right = b.cx >= a.cx
+    // a box sits between them on the same row: arc over the row instead of running through it
+    const [lo, hi] = right ? [a.r, b.l] : [b.r, a.l]
+    const between = obstacles.filter(
+      (r) => r !== a && r !== b && r.l >= lo - 1 && r.r <= hi + 1 && r.t < Math.max(a.b, b.b) && r.b > Math.min(a.t, b.t),
+    )
+    if (between.length) {
+      const peak = Math.min(a.t, b.t, ...between.map((r) => r.t)) - 14
+      const x1 = a.cx + (right ? 14 : -14)
+      const x2 = b.cx + (right ? -14 : 14)
+      const c = a.t - (a.t - peak) / 0.75          // a cubic reaches 3/4 of the way to its control points
+      return { d: `M${x1},${a.t} C${x1},${c} ${x2},${c} ${x2},${b.t}`, lx: (x1 + x2) / 2, ly: peak, anchor: 'top' as const, short: false }
+    }
     const x1 = right ? a.r : a.l
     const x2 = right ? b.l : b.r
     const dx = (x2 - x1) / 2

@@ -1,4 +1,5 @@
 import { parseDate } from './format'
+import { isPrivateMode, privateAnswer } from './private-llm'
 import { waitingLabel } from './queue'
 import type {
   LiveEvalReport,
@@ -96,6 +97,8 @@ export function toDocument(d: any): DocumentItem {
     sourceUrl: d.source_url || undefined,
     origin: d.origin || undefined,
     previousId: d.previous_id || undefined,
+    language: d.language || undefined,
+    privacy: d.privacy || undefined,
     media: d.media?.kind === 'youtube' && Array.isArray(d.media.timestamps) ? d.media : undefined,
   }
 }
@@ -127,6 +130,20 @@ export async function getDocuments(): Promise<DocumentItem[]> {
 /** D4: a short code the browser extension types to use this browser's library. */
 export function startPairing() {
   return request<{ code: string; expires_in: number }>('/api/pair/start', { method: 'POST' })
+}
+
+/** PRD 2.2: the Telegram bot, if this server has one, and how many chats are linked to this library. */
+export function getTelegramStatus() {
+  return request<{ enabled: boolean; bot: string | null; linked: number }>('/api/telegram/status')
+}
+
+/** A one-time t.me link (10 minutes) that links the Telegram chat opening it to this library. */
+export function makeTelegramLink() {
+  return request<{ url: string; expires_in: number; bot: string }>('/api/telegram/link', { method: 'POST' })
+}
+
+export function unlinkTelegram() {
+  return request<{ unlinked: number }>('/api/telegram/link', { method: 'DELETE' })
 }
 
 /** D5: import a web page or PDF link (the server fetches it with an SSRF guard). */
@@ -229,6 +246,8 @@ export function sendMessage(opts: {
   /** connectors: false keeps this question out of the person's Notion (the composer's Notion switch) */
   notion?: boolean
 }) {
+  // Private mode: the answer is written in this browser; only the search happens on DocuMind's server
+  if (isPrivateMode()) return Promise.resolve(privateAnswer(opts))
   return apiFetch(`${API_BASE}/api/chat/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -373,6 +392,24 @@ export async function getArtifactFile(id: string): Promise<Blob> {
   }
   if (!res.ok) throw new ApiError(res.status, 'Could not load the audio')
   return res.blob()
+}
+
+/** A copy of a document with the chosen kinds of personal data removed (the server applies real redactions). */
+export async function downloadRedacted(docId: string, kinds: string[]): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/documents/${docId}/redacted?kinds=${encodeURIComponent(kinds.join(','))}`, { headers: headers() })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the DocuMind server.')
+  }
+  if (!res.ok) throw new ApiError(res.status, res.status === 409 ? 'The scan is still running.' : 'Could not make the redacted copy')
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'redacted'
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // ── Export & share (D3) ────────────────────────────────

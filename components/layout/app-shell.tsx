@@ -11,9 +11,19 @@ import { MobileBar } from './topbar'
 import { CommandPalette } from './command-palette'
 import { ServerWakeCard } from './server-status'
 
+/** PRD 2.3: the installable app reads offline (public/sw.js). Production builds only: dev reloads stay untouched. */
+function OfflineSupport() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  }, [])
+  return null
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
+      <OfflineSupport />
       <WorkspaceProvider>
         <ConfirmProvider>
           <ShellFrame>{children}</ShellFrame>

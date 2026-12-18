@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { API_BASE, createDeviceLink, getClientId, getMcpConnections, revokeMcpConnection } from '@/lib/api'
 import { useAccount } from '@/lib/account'
 
-type Client = { id: string; label: string; where: string; lang: 'bash' | 'json'; snippet: (url: string, key: string) => string }
+type Client = { id: string; label: string; where: string; lang: 'bash' | 'json' | 'python'; snippet: (url: string, key: string) => string }
 
 const CLIENTS: Client[] = [
   {
@@ -54,6 +54,32 @@ const CLIENTS: Client[] = [
         2,
       ),
   },
+  {
+    // the same key works for the REST API (interactive docs at /docs) and the Python SDK
+    id: 'python',
+    label: 'Python',
+    where: 'pip install "git+https://github.com/cs-gitrp/documind-backend#subdirectory=sdk/python"',
+    lang: 'python',
+    snippet: (url, key) =>
+      [
+        'from documind_sdk import DocuMind',
+        '',
+        `dm = DocuMind(api_key="${key}", base_url="${url.replace(/\/mcp$/, '')}")`,
+        'a = dm.ask("What are the key deadlines?")          # cited answer across your library',
+        'print(a.text)',
+        'table = dm.extract_table("extract the vendor, amount and due date from these invoices")',
+        'open("table.csv", "w").write(table.csv)',
+        'print(dm.research("how do these policies treat remote work?").markdown)',
+      ].join('\n'),
+  },
+  {
+    id: 'curl',
+    label: 'REST',
+    where: 'Any language · interactive docs at /docs on the server',
+    lang: 'bash',
+    snippet: (url, key) =>
+      `curl -N ${url.replace(/\/mcp$/, '')}/api/chat/ \\\n  -H "X-Client-Id: ${key}" -H "Content-Type: application/json" \\\n  -d '{"query": "What are the key deadlines?", "mode": "auto"}'`,
+  },
 ]
 
 const CAPABILITIES: [string, string][] = [
@@ -61,6 +87,11 @@ const CAPABILITIES: [string, string][] = [
   ['verify_answer', 'Fact-checks any answer claim by claim, with verbatim quotes'],
   ['ask', 'A finished answer from the DocuMind agent, with progress as it works'],
   ['get_passage', 'Reads around a passage for context'],
+  ['extract_table', 'One cited row per document, as CSV too: "the vendor and amount from these invoices"'],
+  ['research', 'A plan researched across your documents (and the web) into a cited report'],
+  ['get_brief', 'A document’s cited summary, key numbers, outline and glossary'],
+  ['get_actions', 'Deadlines, obligations and to-dos, each with its passage'],
+  ['map_document', 'A document’s main ideas and how they connect, with pages'],
 ]
 
 function CopyButton({ text, label }: { text: string; label: string }) {

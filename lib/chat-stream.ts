@@ -11,7 +11,7 @@
  * whole buffer received so far.
  */
 
-import type { AgentStep, CachedInfo, CheckedClaim, Coverage, GuardNotice, PageVisual, RouteInfo, TraceSummary, VisualAnswer, WebLookup, ImageVisual } from './types'
+import type { AgentStep, CachedInfo, CheckedClaim, Coverage, GuardNotice, PageVisual, RouteInfo, TraceSummary, VisualAnswer, WebLookup, ImageVisual, ExtractionVisual, ResearchVisual, PrivateInfo } from './types'
 
 const TRAILER = '\n__SESSION_ID__'
 const TOOL_RE = /\n?\[🔧 Used tool: ([^\]]*)\]\n?/g
@@ -29,6 +29,8 @@ const CACHED_RE = /\n?⟦cached (\{[\s\S]*?\})⟧\n?/g
 const COVERAGE_RE = /\n?⟦coverage (\{[\s\S]*?\})⟧\n?/g
 /** C4: web lookup after the answer ("searching", then the result with its sources). The last one wins. */
 const WEB_RE = /\n?⟦web (\{[\s\S]*?\})⟧\n?/g
+/** Private mode: the on-device model's state. The last one wins. */
+const PRIVATE_RE = /\n?⟦private (\{[\s\S]*?\})⟧\n?/g
 
 export const WITHHELD =
   "This answer was withheld because it repeated DocuMind's internal instructions, which usually means a document tried to manipulate the model."
@@ -46,13 +48,14 @@ export interface ParsedStream {
   /** auto mode: the route, as soon as it arrives (first thing in the stream) */
   route: RouteInfo | undefined
   /** S4: the visual answer, when the server drew one */
-  visual: VisualAnswer | PageVisual | ImageVisual | undefined
+  visual: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual | ResearchVisual | undefined
   /** R2: parts of the question covered / not covered */
   coverage: Coverage | undefined
   /** C3: answered from an earlier identical question */
   cached: CachedInfo | undefined
   /** C4: web lookup status and sources */
   web: WebLookup | undefined
+  private: PrivateInfo | undefined
   sessionId: string | null
   rawSources: unknown[] | null
   complete: boolean
@@ -148,6 +151,16 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
+  let priv: PrivateInfo | undefined
+  body = body.replace(PRIVATE_RE, (_, json: string) => {
+    try {
+      priv = JSON.parse(json)
+    } catch {
+      /* ignore a malformed marker */
+    }
+    return ''
+  })
+
   let web: WebLookup | undefined
   body = body.replace(WEB_RE, (_, json: string) => {
     try {
@@ -158,7 +171,7 @@ export function parseChatStream(buffer: string): ParsedStream {
     return ''
   })
 
-  let visual: VisualAnswer | PageVisual | ImageVisual | undefined
+  let visual: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual | ResearchVisual | undefined
   body = body.replace(VISUAL_RE, (_, json: string) => {
     try {
       visual = JSON.parse(json)
@@ -192,7 +205,7 @@ export function parseChatStream(buffer: string): ParsedStream {
   // Hide a marker that is still arriving.
   body = body.replace(/\n?(⟦[^⟧]*|\[🔧[^\]]*)$/, '')
 
-  return { answer: body.trimStart(), tools, steps, claims, perf, guard, route, visual, coverage, cached, web, sessionId, rawSources, complete }
+  return { answer: body.trimStart(), tools, steps, claims, perf, guard, route, visual, coverage, cached, web, private: priv, sessionId, rawSources, complete }
 }
 
 /** Old backend error payload for a missing index → friendly message. */

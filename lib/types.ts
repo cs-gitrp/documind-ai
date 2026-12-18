@@ -29,6 +29,10 @@ export interface DocumentItem {
   origin?: string
   /** 2.1: the earlier version this document replaces */
   previousId?: string
+  /** ISO code when the text isn't English ('hi', 'es'): indexed with the multilingual model */
+  language?: string
+  /** personal data found by the scan after upload (services/privacy.py) */
+  privacy?: { total: number; counts: Record<string, number>; artifact_id: string }
   /** D4: a video transcript imported by the extension; page n starts at timestamps[n-1] seconds */
   media?: { kind: 'youtube'; timestamps: number[] }
 }
@@ -136,11 +140,13 @@ export interface ChatMessage {
   /** Auto mode: the route DocuMind chose, and why. */
   route?: RouteInfo
   /** S4: drawn as a diagram, flowchart, timeline, chart or table (content keeps the same answer as text). */
-  visual?: VisualAnswer | PageVisual | ImageVisual
+  visual?: VisualAnswer | PageVisual | ImageVisual | ExtractionVisual | ResearchVisual
   /** R2: which parts of the question the answer covers. */
   coverage?: Coverage
   /** C3: reused from an earlier identical question. */
   cached?: CachedInfo
+  /** private mode: written by a model in this browser (lib/private-llm.ts) */
+  private?: PrivateInfo
   /** C4: the web lookup that continued an answer the document couldn't give. */
   web?: WebLookup
   /** The answer's id on the server (needed to rate it). */
@@ -331,6 +337,36 @@ export interface PageVisual {
   change?: string | null
 }
 
+/** Deep research: a plan researched across documents, the web and apps, written up with report-wide citations. */
+export interface ResearchVisual {
+  kind: 'research'
+  question: string
+  title: string
+  status: 'planning' | 'researching' | 'writing' | 'done' | 'failed'
+  reason?: string
+  steps: { q: string; status: 'waiting' | 'searching' | 'found' | 'done'; docs: number; web: number; apps: number }[]
+  summary: { text: string; cites: number[]; support?: string | null }[]
+  sections: { heading: string; findings: { text: string; cites: number[]; support?: string | null }[] }[]
+  conflicts: { text: string; cites: number[] }[]
+  sources: { n: number; origin: 'doc' | 'web' | 'app'; title: string; page?: number; doc_id?: string; url?: string; site?: string; provider?: string; text: string }[]
+}
+
+/** A table across documents: one row per document, each cell cited; it fills in live (pending → rows). */
+export interface ExtractionVisual {
+  kind: 'extraction'
+  title: string
+  fields: string[]
+  rows: {
+    doc_id: string
+    filename: string
+    error?: string
+    cells: Record<string, { value: string; support?: 'yes' | 'partial' | null; cites: { chunk_id: number; page: number; text: string }[] } | null>
+  }[]
+  pending: { doc_id: string; filename: string }[]
+  done: number
+  total: number
+}
+
 /** Visuals 2: an AI illustration asked for in chat; always labelled, never a source of facts. */
 export interface ImageVisual {
   kind: 'image'
@@ -390,6 +426,14 @@ export interface Coverage {
 }
 
 /** C3: an answer reused from an earlier equivalent question. */
+/** Private mode: the on-device model's state for this answer. */
+export interface PrivateInfo {
+  state: 'loading' | 'answering' | 'done' | 'error'
+  model: string
+  /** 0..1 while the model downloads or loads */
+  progress?: number
+}
+
 export interface CachedInfo {
   question: string
   similarity: number

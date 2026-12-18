@@ -138,7 +138,9 @@ function SourceViewer({ doc, target, onClose }: { doc: DocumentItem; target: Sou
       {passage && (
         <footer className="flex items-start gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
           <span className="mt-0.5 inline-block size-2.5 shrink-0 rounded-[2px] bg-[oklch(0.8_0.17_85)]" />
-          {onPassagePage && quality ? (
+          {onPassagePage && passage.text.startsWith('Image description') ? (
+            <span>This passage is an AI model’s description of the whole picture, not words printed on it: check it against the image.</span>
+          ) : onPassagePage && quality ? (
             <span>
               {focused ? <>The strong highlight is the exact text the answer relies on; the light tint is the rest of the cited passage. </> : null}
               {QUALITY_NOTE[quality]}

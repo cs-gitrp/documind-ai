@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatBytes, isDriveUrl, isNotionUrl, plural, timeAgo } from '@/lib/format'
 import { getDownloadUrl, refreshNotionDocument } from '@/lib/api'
+import { PrivacyBadge } from './privacy-dialog'
 import { useWorkspace } from '@/lib/workspace'
 import { useFeature } from '@/lib/features'
 import { VersionsDialog, changesHref } from '@/components/versions/versions-dialog'
@@ -167,7 +168,22 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
               </span>
             ) : doc.origin === 'dropbox' ? (
               <span className="min-w-0 truncate">Dropbox</span>
+            ) : doc.origin === 'telegram' ? (
+              <span className="min-w-0 truncate" title="Sent to the DocuMind bot on Telegram">Telegram</span>
+            ) : doc.origin === 'image' ? (
+              <span className="min-w-0 truncate" title="A picture: its words read with OCR, plus an AI description of what it shows">
+                Picture
+              </span>
             ) : null}
+            {ready && doc.language && (
+              <span
+                className="label-mono"
+                title={`Written in ${languageName(doc.language)}: searched with a multilingual model, so you can ask in English or in ${languageName(doc.language)}`}
+              >
+                {doc.language.toUpperCase()}
+              </span>
+            )}
+            {ready && <PrivacyBadge doc={doc} />}
             {ready && doc.ocrPages ? (
               <span className="label-mono" title={`${plural(doc.ocrPages, 'scanned page')} read with OCR`}>
                 OCR
@@ -225,4 +241,13 @@ export function DocumentRow({ doc, ...handlers }: DocumentHandlers & { doc: Docu
       </div>
     </div>
   )
+}
+
+
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
 }

@@ -128,6 +128,21 @@ export function dropEmptyColumns(md: string): string {
   return lines.join('\n')
 }
 
+/**
+ * Models put `<br>` inside table cells (a cell can't hold a newline in markdown). Raw HTML is never rendered here,
+ * so it showed as literal text; this turns only `<br>` HTML nodes into real line breaks. Other HTML stays inert.
+ */
+type MdNode = { type: string; value?: string; children?: MdNode[] }
+export function remarkBreaks() {
+  const walk = (node: MdNode) => {
+    node.children?.forEach((child, i, list) => {
+      if (child.type === 'html' && /^<br\s*\/?>$/i.test((child.value ?? '').trim())) list[i] = { type: 'break' }
+      else walk(child)
+    })
+  }
+  return (tree: MdNode) => walk(tree)
+}
+
 export const Markdown = memo(function Markdown({
   content,
   sources = [],
@@ -146,7 +161,7 @@ export const Markdown = memo(function Markdown({
   return (
     <div className="prose-answer">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkBreaks]}
         components={{
           // Never load images from an answer: a poisoned document can ask the model to embed
           // an image whose URL carries the conversation to an attacker's server.

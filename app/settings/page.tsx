@@ -16,6 +16,8 @@ import { VoiceSetting } from '@/components/settings/voice-setting'
 import { ReadingLevelSetting } from '@/components/settings/reading-level-setting'
 import { WebLookupSetting } from '@/components/settings/web-lookup-setting'
 import { ExtensionPairing } from '@/components/settings/extension-pairing'
+import { TelegramLink, useTelegram } from '@/components/settings/telegram-link'
+import { PrivateModeSetting } from '@/components/settings/private-mode-setting'
 import { AccountSection } from '@/components/settings/account-section'
 import { useAccount } from '@/lib/account'
 import { useFeature } from '@/lib/features'
@@ -172,6 +174,8 @@ export default function SettingsPage() {
   const pairingOn = useFeature('pairing')
   const accountsOn = useFeature('accounts')
   const connectorsOn = useFeature('connectors')
+  const telegram = useTelegram()
+  const privateOn = useFeature('private_mode')
   const account = useAccount()
   const { theme, setTheme } = useTheme()
   const { storage, refresh } = useWorkspace()
@@ -369,6 +373,18 @@ export default function SettingsPage() {
             <ExtensionPairing />
           </Section>
         )
+      )}
+
+      {privateOn && (
+        <Section title="Private mode" description="Keep questions and answers away from every outside AI service.">
+          <PrivateModeSetting />
+        </Section>
+      )}
+
+      {telegram.status?.enabled && (
+        <Section title="Telegram" description="Your library in your pocket: ask by message or voice note.">
+          <TelegramLink status={telegram.status} refresh={telegram.refresh} />
+        </Section>
       )}
 
       <Section title="Voice" description="How answers to spoken questions are read aloud. Saved in this browser.">

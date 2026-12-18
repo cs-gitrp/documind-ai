@@ -50,7 +50,10 @@ const TYPE_TINT: Record<string, string> = {
   pdf: 'bg-[oklch(0.58_0.17_28)]',
   docx: 'bg-[oklch(0.52_0.13_255)]',
   txt: 'bg-[oklch(0.5_0.01_70)]',
+  img: 'bg-[oklch(0.55_0.13_160)]',
 }
+// a picture is stored as a one-page PDF, but its badge says what the person uploaded
+const IMAGE_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff'])
 
 /** A tiny page thumbnail with a type tab, instead of a generic icon. */
 export function FileBadge({
@@ -64,7 +67,8 @@ export function FileBadge({
   size?: 'sm' | 'md' | 'lg'
   className?: string
 }) {
-  const ext = (type || fileExt(filename, 'doc')).replace('.', '').toLowerCase()
+  const named = fileExt(filename, '')
+  const ext = (IMAGE_EXT.has(named) ? named : type || named || 'doc').replace('.', '').toLowerCase()
   const dims = { sm: 'h-8 w-[26px]', md: 'h-10 w-8', lg: 'h-14 w-11' }[size]
   return (
     <span className={cn('relative inline-flex shrink-0', dims, className)} aria-hidden="true">
@@ -79,7 +83,7 @@ export function FileBadge({
         className={cn(
           'absolute -left-[3px] bottom-[18%] rounded-[3px] px-[3px] font-mono font-semibold uppercase leading-none text-white',
           size === 'lg' ? 'py-[3px] text-[8.5px]' : 'py-[2px] text-[7px]',
-          TYPE_TINT[ext] || TYPE_TINT.txt,
+          TYPE_TINT[IMAGE_EXT.has(ext) ? 'img' : ext] || TYPE_TINT.txt,
         )}
       >
         {ext.slice(0, 4)}
