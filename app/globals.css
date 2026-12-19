@@ -137,6 +137,7 @@
   --shadow-md: 0 1px 2px oklch(0.2 0.01 70 / 5%), 0 6px 16px -6px oklch(0.2 0.01 70 / 10%);
   --shadow-lg: 0 2px 4px oklch(0.2 0.01 70 / 5%), 0 18px 40px -12px oklch(0.2 0.01 70 / 18%);
   --field-line: oklch(0.2 0.008 70 / 5.5%);
+  --bar: 60px;
   /* Charts (validated with the dataviz palette checker against this surface) */
   --viz-emph: #d4552b;
   --viz-muted: #8a857c;
@@ -324,18 +325,11 @@
     opacity: 1;
     transform: none;
   }
-  .page-enter {
-    animation: page-enter 420ms var(--ease-out-expo) both;
-  }
   .pulse-text {
     animation: pulse-text 1.6s ease-in-out infinite;
   }
 }
 
-@keyframes page-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes caret {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
@@ -363,19 +357,57 @@
   100% { offset-distance: 100%; opacity: 0; }
 }
 
-/* Theme switch: circular reveal from the toggle (View Transitions API). */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-::view-transition-new(root) {
-  animation: theme-reveal 520ms var(--ease-out-expo);
-}
+/* ── Moving between pages ──────────────────────────────
+   A page is a sheet of paper. Along the nav, sheets lie side by side: the next one slides over the last, and going
+   back slides it off again. Everything else (opening a chat, a folder) lifts up from below. The bar stays put. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.running-head { view-transition-name: running-head; }
+.dock { view-transition-name: dock; }
+::view-transition-group(running-head), ::view-transition-group(dock) { z-index: 50; animation: none; }
+::view-transition-old(running-head), ::view-transition-old(dock) { display: none; }
+::view-transition-new(running-head), ::view-transition-new(dock) { animation: none; }
+
+::view-transition-group(.turn-forward), ::view-transition-group(.turn-back), ::view-transition-group(.sheet-up) { animation: none; }
+::view-transition-old(.turn-forward) { animation: sheet-under 560ms var(--ease-out-expo) both; }
+::view-transition-new(.turn-forward) { animation: sheet-over 560ms var(--ease-out-expo) both; box-shadow: -24px 0 60px oklch(0 0 0 / 0.35); }
+::view-transition-old(.turn-back) { --from: -14%; animation: sheet-under 560ms var(--ease-out-expo) both; --to: 14%; }
+::view-transition-new(.turn-back) { --from: -100%; animation: sheet-over 560ms var(--ease-out-expo) both; box-shadow: 24px 0 60px oklch(0 0 0 / 0.35); }
+@keyframes sheet-over { from { transform: translateX(var(--from, 100%)); } }
+@keyframes sheet-under { to { transform: translateX(var(--to, -14%)); filter: brightness(0.72); } }
+::view-transition-old(.sheet-up) { animation: sheet-away 200ms ease-in both; }
+::view-transition-new(.sheet-up) { animation: sheet-rise 520ms 60ms var(--ease-out-expo) both; }
+@keyframes sheet-away { to { opacity: 0; } }
+@keyframes sheet-rise { from { opacity: 0; transform: translateY(28px); } }
+
+/* A thing that exists on both pages (a cover, a folder) travels between its two places. */
+::view-transition-group(.carry) { animation-duration: 520ms; animation-timing-function: var(--ease-out-expo); z-index: 20; }
+::view-transition-old(.carry), ::view-transition-new(.carry) { height: 100%; object-fit: cover; object-position: top; }
+
+/* Theme switch: circular reveal from the toggle. */
+.theme-turn::view-transition-new(root) { animation: theme-reveal 520ms var(--ease-out-expo); }
+.theme-turn .running-head, .theme-turn .dock { view-transition-name: none; }
 @keyframes theme-reveal {
   from { clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0)); }
   to { clip-path: circle(150% at var(--vt-x, 100%) var(--vt-y, 0)); }
 }
+
+/* The highlighter that says "you are here" (components/shared/marker.tsx) */
+.marker-stroke {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  height: 0.62em;
+  border-radius: 2px 5px 3px 6px;
+  background: var(--highlight);
+  opacity: 0;
+  rotate: -0.6deg;
+  pointer-events: none;
+  transition: transform 520ms var(--ease-out-expo), width 520ms var(--ease-out-expo), opacity 200ms;
+}
+.more-sheet { transition: opacity 180ms, transform 260ms var(--ease-out-expo); }
+.more-sheet[data-starting-style], .more-sheet[data-ending-style] { opacity: 0; transform: translateY(-8px) scale(0.97); }
 
 /* Range inputs */
 input[type='range'].range {
@@ -478,6 +510,7 @@ input[type='range'].range::-moz-range-thumb {
 .prose-answer hr { border-color: var(--border); margin: 1.4em 0; }
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;

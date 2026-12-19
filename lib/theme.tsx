@@ -55,14 +55,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setThemeState(t)
       const willBeDark = t === 'dark' || (t === 'system' && systemPrefersDark())
       const changes = willBeDark !== document.documentElement.classList.contains('dark')
-      const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+      const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (changes && doc.startViewTransition && !reduced) {
         // Circular reveal from wherever the switch was clicked.
         const root = document.documentElement
         root.style.setProperty('--vt-x', `${origin?.x ?? window.innerWidth}px`)
         root.style.setProperty('--vt-y', `${origin?.y ?? 0}px`)
-        doc.startViewTransition(() => apply(t))
+        root.classList.add('theme-turn') // the whole window changes at once, the bar included
+        doc.startViewTransition(() => apply(t)).finished.finally(() => root.classList.remove('theme-turn'))
       } else {
         apply(t)
       }

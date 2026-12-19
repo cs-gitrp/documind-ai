@@ -1,7 +1,7 @@
 /* The home page and its tour. */
 
-.home { --screen: 100dvh; }
-@media (max-width: 1023px) { .home { --screen: calc(100dvh - 52px); } }
+.home { --screen: calc(100dvh - var(--bar)); }
+@media (max-width: 1023px) { .home { --screen: calc(100dvh - var(--bar) - 57px); } }
 
 /* A highlighter stroke drawn left to right. */
 .ink-mark {
