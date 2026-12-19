@@ -132,7 +132,7 @@ export const Composer = forwardRef<
                 {CREATE.filter((c) => c.label !== 'Image' || imagesOn).map((c) => (
                   <DropdownMenuItem
                     key={c.label}
-                    className="cursor-pointer items-start gap-2.5 py-2"
+                    className="items-start gap-3"
                     onClick={() => {
                       setValue(c.starter)
                       requestAnimationFrame(() => {
@@ -146,8 +146,8 @@ export const Composer = forwardRef<
                   >
                     <c.icon className="mt-0.5 size-4 text-muted-foreground" />
                     <span>
-                      <span className="block text-[13px] font-medium">{c.label}</span>
-                      <span className="block text-[11.5px] text-muted-foreground">{c.hint}</span>
+                      <span className="block font-medium">{c.label}</span>
+                      <span className="block text-[12.5px] leading-snug text-muted-foreground">{c.hint}</span>
                     </span>
                   </DropdownMenuItem>
                 ))}

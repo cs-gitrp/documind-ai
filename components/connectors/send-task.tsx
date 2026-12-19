@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { btn } from '@/components/shared/brand'
 import { AppIcon } from './app-icon'
 import { TaskTargetFields, useTaskTargets } from './task-targets'
+import { Choice } from '@/components/ui/choice'
+import { DateField } from '@/components/ui/date-field'
 
 type App = 'linear' | 'atlassian' | 'github' | 'calendar'
 const NAME: Record<App, string> = { linear: 'Linear', atlassian: 'Jira', github: 'GitHub', calendar: 'Google Calendar' }
@@ -17,6 +19,18 @@ export const APP_NAME = NAME
 /** The tool each app's "create" rule is stored under. */
 const CREATE_TOOL: Record<App, string> = { linear: 'save_issue', atlassian: 'createJiraIssue', github: 'issue', calendar: 'create' }
 const LENGTHS = [15, 30, 45, 60, 90, 120]
+/** Every quarter of an hour, from 7 in the morning round to 6:45 the next. */
+const TIMES = [
+  { value: '', label: 'All day' },
+  ...Array.from({ length: 96 }, (_, i) => {
+    const m = (i * 15 + 7 * 60) % 1440
+    const at = new Date(2024, 0, 1, Math.floor(m / 60), m % 60)
+    return {
+      value: `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`,
+      label: at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+    }
+  }),
+]
 
 /** Which work apps this browser's owner has connected (and hasn't switched creating off in). */
 let cached: App[] | null = null
@@ -162,20 +176,25 @@ export function SendTaskDialog({
         {t.loadError && <p className="text-sm text-destructive">{t.loadError}</p>}
         {app === 'calendar' ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <label className="col-span-2 block text-xs font-medium text-muted-foreground sm:col-span-1">
+            <div className="col-span-2 block text-xs font-medium text-muted-foreground sm:col-span-1">
               Date
-              <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={cn(field, 'mt-1')} />
-            </label>
-            <label className="block text-xs font-medium text-muted-foreground">
+              <DateField label="Date" value={due} onChange={setDue} className="mt-1 font-normal" />
+            </div>
+            <div className="block text-xs font-medium text-muted-foreground">
               Time
-              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={cn(field, 'mt-1')} />
-            </label>
-            <label className="block text-xs font-medium text-muted-foreground">
+              <Choice label="Time" value={start} onChange={setStart} options={TIMES} className="mt-1 font-normal text-foreground" />
+            </div>
+            <div className="block text-xs font-medium text-muted-foreground">
               Length
-              <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} disabled={!start} className={cn(field, 'mt-1')}>
-                {LENGTHS.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
-              </select>
-            </label>
+              <Choice
+                label="Length"
+                value={String(minutes)}
+                onChange={(m) => setMinutes(Number(m))}
+                disabled={!start}
+                options={LENGTHS.map((m) => ({ value: String(m), label: m < 60 ? `${m} min` : `${m / 60} h` }))}
+                className="mt-1 font-normal text-foreground"
+              />
+            </div>
             <p className="col-span-2 text-[11px] text-muted-foreground sm:col-span-3">
               {!due
                 ? item.due ? `The document says “${item.due}” without an exact date; choose one.` : 'Choose a date.'
@@ -194,11 +213,11 @@ export function SendTaskDialog({
             Description
             <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={6} className="mt-1 w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-xs leading-relaxed outline-none focus-visible:border-ink/40" />
           </label>
-          <label className={cn('block text-xs font-medium text-muted-foreground sm:w-40', app === 'calendar' && 'hidden')}>
+          <div className={cn('block text-xs font-medium text-muted-foreground sm:w-40', app === 'calendar' && 'hidden')}>
             Due date
-            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={cn(field, 'mt-1')} />
+            <DateField label="Due date" value={due} onChange={setDue} className="mt-1 font-normal" />
             {!item.date && item.due && <span className="mt-1 block text-[11px] font-normal">No exact date in the document; set one if you like.</span>}
-          </label>
+          </div>
         </div>
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="size-3.5 shrink-0" /> DocuMind creates it only now, from your click.

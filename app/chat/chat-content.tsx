@@ -4,7 +4,7 @@ import '@/components/chat/ask.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, Library, ListChecks, Network, PanelLeft, Plus, ShieldAlert, Upload, Wand2 } from 'lucide-react'
+import { ArrowDown, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, Library, ListChecks, Network, PanelLeft, Plus, ShieldAlert, Upload, Wand2 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -22,6 +22,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -712,20 +713,20 @@ export default function ChatContent() {
               {doc && <span className="hidden shrink-0 text-[13px] text-muted-foreground md:inline">{plural(doc.pages, 'page')}</span>}
               <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-96 w-80 overflow-y-auto p-1.5">
+            <DropdownMenuContent align="start" className="max-h-96 w-[min(22rem,92vw)]">
               {ready.map((d) => (
-                <DropdownMenuItem key={d.id} onClick={() => switchDoc(d.id)} className="cursor-pointer gap-3 rounded-lg py-2">
+                <DropdownMenuItem key={d.id} current={d.id === docId} onClick={() => switchDoc(d.id)} className="gap-3">
                   <FileBadge filename={d.filename} type={d.fileType} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">{d.filename}</span>
+                    <span className="block truncate"><span className="menu-mark">{d.filename}</span></span>
                     <span className="block text-[12px] text-muted-foreground">{plural(d.pages, 'page')}</span>
                   </span>
-                  {d.id === docId && <Check className="size-4" />}
                 </DropdownMenuItem>
               ))}
-              <Link href="/documents?upload=1" className="mt-1 flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
-                <Upload className="size-4" /> Add another
-              </Link>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="gap-3 text-muted-foreground" render={<Link href="/documents?upload=1" />}>
+                <span className="flex w-8 justify-center"><Upload /></span> Add another
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           ) : collectionId ? (

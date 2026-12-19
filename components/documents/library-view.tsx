@@ -210,8 +210,8 @@ export function LibraryView({ documents, loading, autoUpload = false }: { docume
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 {(Object.keys(SORTS) as Sort[]).map((s) => (
-                  <DropdownMenuItem key={s} className="cursor-pointer" onClick={() => setSort(s)}>
-                    {SORTS[s]}
+                  <DropdownMenuItem key={s} current={s === sort} onClick={() => setSort(s)}>
+                    <span><span className="menu-mark">{SORTS[s]}</span></span>
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

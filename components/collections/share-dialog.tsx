@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { btn } from '@/components/shared/brand'
 import { useConfirm } from '@/components/shared/confirm'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Choice } from '@/components/ui/choice'
 
 const ROLES = {
   viewer: { label: 'Can view', hint: 'Read the documents, ask questions and comment' },
@@ -218,20 +219,23 @@ export function ShareDialog({
                     <span className="text-xs text-muted-foreground">Owner</span>
                   ) : (
                     <>
-                      <select
+                      <Choice
+                        look="quiet"
+                        align="end"
+                        label={`What ${m.name} can do`}
                         value={m.role}
                         disabled={busy}
-                        aria-label={`What ${m.name} can do`}
-                        onChange={(e) =>
+                        className="h-8 text-xs"
+                        onChange={(role) =>
                           run('Could not change that', async () => {
-                            setTeam(await setMemberRole(id, m.id!, e.target.value as Role))
+                            setTeam(await setMemberRole(id, m.id!, role as Role))
                           })
                         }
-                        className="h-7 rounded-md border border-transparent bg-transparent text-xs text-muted-foreground outline-none hover:border-border focus-visible:border-border"
-                      >
-                        <option value="viewer">Can view</option>
-                        <option value="editor">Can edit</option>
-                      </select>
+                        options={[
+                          { value: 'viewer', label: 'Can view' },
+                          { value: 'editor', label: 'Can edit' },
+                        ]}
+                      />
                       <button onClick={() => kick(m.id!, m.name)} disabled={busy} className={btn.iconSm} aria-label={`Remove ${m.name}`} title={`Remove ${m.name}`}>
                         <X />
                       </button>

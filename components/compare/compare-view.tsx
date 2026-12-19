@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, Columns2, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronLeft, Columns2, RotateCcw, Search, X } from 'lucide-react'
 import { useArtifact } from '@/lib/use-artifact'
 import { plural, stripExt } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
@@ -280,13 +280,12 @@ function Slot({ label, doc, docs, exclude, onPick }: { label: string; doc?: Docu
         )}
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto">
+      <DropdownMenuContent align="start" className="max-h-80 w-[min(22rem,calc(100vw-2rem))]">
         {docs.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">No finished documents yet.</p>}
         {docs.map((d) => (
-          <DropdownMenuItem key={d.id} disabled={d.id === exclude} onClick={() => onPick(d.id)} className="cursor-pointer gap-2.5 py-1.5">
+          <DropdownMenuItem key={d.id} current={d.id === doc?.id} disabled={d.id === exclude} onClick={() => onPick(d.id)}>
             <FileBadge filename={d.filename} type={d.fileType} size="sm" />
-            <span className="min-w-0 flex-1 truncate">{d.filename}</span>
-            {d.id === doc?.id && <Check className="size-4" />}
+            <span className="min-w-0 flex-1 truncate"><span className="menu-mark">{d.filename}</span></span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

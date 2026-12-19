@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, ChevronDown, Library, Paperclip } from 'lucide-react'
+import { ArrowDown, ArrowUp, Library, Paperclip } from 'lucide-react'
 import { useWorkspace } from '@/lib/workspace'
 import { plural, timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,7 @@ import { FileBadge, btn } from '@/components/shared/brand'
 import { UploadDropzone } from '@/components/documents/upload-dropzone'
 import { Film } from './film/film'
 import { Rise } from '@/components/shared/rise'
+import { Choice } from '@/components/ui/choice'
 
 const THINGS = ['contracts', 'lecture notes', 'reports', 'lab results', 'old scans', 'meeting notes', 'manuals']
 const HINTS = ['What are the key findings?', 'Which risks are mentioned?', 'List every date and deadline', 'Explain it in plain words']
@@ -51,12 +52,14 @@ export function Hero() {
     return () => clearInterval(t)
   }, [])
 
+  // one deleted since is no longer a choice
+  const about = ready.some((d) => d.id === docId) ? docId : ''
+
   const ask = (q: string) => {
     if (!q.trim()) return
     sessionStorage.removeItem('documind_session_id')
-    router.push(`/chat?${docId ? `docId=${docId}&` : ''}q=${encodeURIComponent(q.trim())}&new=${Date.now()}`)
+    router.push(`/chat?${about ? `docId=${about}&` : ''}q=${encodeURIComponent(q.trim())}&new=${Date.now()}`)
   }
-  const selected = ready.find((d) => d.id === docId)
   const empty = !loading && ready.length === 0
 
   return (
@@ -98,27 +101,17 @@ export function Hero() {
                   aria-label="Ask a question"
                 />
                 <div className="flex items-center gap-1 px-2.5 pb-2.5">
-                  <label className="relative flex min-w-0 items-center">
-                    <span className="sr-only">What to ask</span>
-                    {selected ? (
-                      <FileBadge filename={selected.filename} type={selected.fileType} size="sm" className="pointer-events-none absolute left-2 scale-[0.8]" />
-                    ) : (
-                      <Library className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
-                    )}
-                    <select
-                      value={docId}
-                      onChange={(e) => setDocId(e.target.value)}
-                      className="h-9 max-w-[min(48vw,270px)] appearance-none truncate rounded-lg bg-transparent pl-9 pr-7 text-[13px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <option value="">All your documents</option>
-                      {ready.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.filename}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute right-2 size-3.5 text-muted-foreground" />
-                  </label>
+                  <Choice
+                    look="quiet"
+                    label="What to ask"
+                    value={about}
+                    onChange={setDocId}
+                    className="max-w-[min(48vw,270px)]"
+                    options={[
+                      { value: '', label: 'All your documents', icon: <Library className="size-4 text-muted-foreground" /> },
+                      ...ready.map((d) => ({ value: d.id, label: d.filename, icon: <FileBadge filename={d.filename} type={d.fileType} size="sm" className="shrink-0 scale-[0.72]" /> })),
+                    ]}
+                  />
                   <Link href="/documents?upload=1" className={cn(btn.ghost, 'h-9 px-2.5 text-[13px]')}>
                     <Paperclip className="!size-3.5" /> <span className="hidden sm:inline">Add a file</span>
                   </Link>

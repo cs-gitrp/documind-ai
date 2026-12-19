@@ -17,6 +17,7 @@ import { Markdown } from '@/components/chat/markdown'
 import { Marked } from '@/components/documents/library-view'
 import { cn } from '@/lib/utils'
 import type { SessionItem } from '@/lib/types'
+import { Choice } from '@/components/ui/choice'
 
 const DAY = 86400000
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
@@ -134,19 +135,14 @@ export default function HistoryPage() {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
           <Days sessions={sessions} day={day} onDay={setDay} />
           {docsWithChats.length > 1 && (
-            <select
+            <Choice
+              look="pill"
+              align="end"
+              label="Filter by document"
               value={docFilter}
-              onChange={(e) => setDocFilter(e.target.value)}
-              className="h-10 max-w-64 rounded-full border border-border bg-card px-4 text-sm outline-none focus:border-foreground/30"
-              aria-label="Filter by document"
-            >
-              <option value="all">About any document</option>
-              {docsWithChats.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.filename}
-                </option>
-              ))}
-            </select>
+              onChange={setDocFilter}
+              options={[{ value: 'all', label: 'About any document' }, ...docsWithChats.map((d) => ({ value: d.id, label: d.filename }))]}
+            />
           )}
         </div>
       </header>
