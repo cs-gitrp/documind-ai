@@ -22,6 +22,7 @@ import { ExtensionPairing } from '@/components/settings/extension-pairing'
 import { TelegramLink, useTelegram } from '@/components/settings/telegram-link'
 import { PrivateModeSetting } from '@/components/settings/private-mode-setting'
 import { AccountSection } from '@/components/settings/account-section'
+import { CursorSetting } from '@/components/settings/cursor-setting'
 import { useAccount } from '@/lib/account'
 import { useFeature } from '@/lib/features'
 
@@ -411,6 +412,9 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
+      </Section>
+      <Section title="Cursor" description="DocuMind's own, in the colours of the page, or the one your computer uses. Saved in this browser.">
+        <CursorSetting />
       </Section>
           </Group>
           <Group id="voice" title="Voice and privacy">

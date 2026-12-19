@@ -434,6 +434,15 @@
 }
 
 /* The highlighter that says "you are here" (components/shared/marker.tsx) */
+/* Everything you can press says so with a hand. Zero specificity (:where), so a component's own cursor still wins. */
+:where(button:not(:disabled), [role="button"], a[href], summary, label[for], select, [role="menuitem"]:not([data-disabled]),
+  [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]:not([data-disabled]), [role="tab"], [role="switch"],
+  [role="checkbox"], [role="radio"], input[type="checkbox"], input[type="radio"], input[type="file"], input[type="range"],
+  input[type="color"], input[type="submit"], input[type="button"]) {
+  cursor: pointer;
+}
+:where(button:disabled, [aria-disabled="true"], [data-disabled]) { cursor: not-allowed; }
+
 .marker-stroke {
   position: absolute;
   left: 0;

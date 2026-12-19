@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import { Geist, Geist_Mono, Newsreader } from 'next/font/google'
 import { AppShell } from '@/components/layout/app-shell'
+import { SiteCursor } from '@/components/layout/site-cursor'
 import { themeInitScript } from '@/lib/theme'
 import './globals.css'
 import '@/components/documents/library.css'
@@ -54,6 +55,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </head>
       <body className="font-sans antialiased">
         <AppShell>{children}</AppShell>
+        <SiteCursor />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
