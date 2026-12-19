@@ -1,10 +1,12 @@
 /**
- * What's new, newest first. Add to the top when something people will notice ships; `id` never changes (it's how the app
- * knows what someone has already seen). Only what is really live goes here; what isn't goes in COMING, without dates.
+ * What's new, newest first, grouped into editions the way a book is. No dates on screen: a month ages, an edition
+ * doesn't. Add to the top when something people will notice ships; `id` never changes (it's how the app knows what
+ * someone has already seen). Only what is really live goes here; what isn't goes in COMING.
  */
 export interface News {
   id: string
-  when: string
+  /** the edition it shipped in (EDITIONS) */
+  edition: number
   /** *stars* mark the italic word */
   title: string
   text: string
@@ -14,7 +16,7 @@ export interface News {
 export const NEWS: News[] = [
   {
     id: '2026-12-new-look',
-    when: 'December 2026',
+    edition: 2,
     title: 'A whole new *DocuMind*',
     text: 'Every page has been redrawn around one idea: ink, paper and a highlighter. The line you need should be the thing you see.',
     points: [
@@ -27,7 +29,7 @@ export const NEWS: News[] = [
   },
   {
     id: '2026-12-everywhere',
-    when: 'December 2026',
+    edition: 2,
     title: 'Ask from *anywhere*',
     text: 'DocuMind now comes with you.',
     points: [
@@ -38,7 +40,7 @@ export const NEWS: News[] = [
   },
   {
     id: '2026-12-answers',
-    when: 'December 2026',
+    edition: 2,
     title: 'Answers that *find* more',
     text: 'Broad questions used to come back empty when the answer was right there. Not any more.',
     points: [
@@ -49,7 +51,7 @@ export const NEWS: News[] = [
   },
   {
     id: '2026-12-make',
-    when: 'December 2026',
+    edition: 2,
     title: 'Make something *of it*',
     text: 'An answer doesn’t have to stay an answer.',
     points: [
@@ -59,6 +61,12 @@ export const NEWS: News[] = [
       { what: 'Act', text: 'Put a deadline in your calendar or open a ticket, once you say yes.' },
     ],
   },
+]
+
+/** The editions, newest first. A new one starts when DocuMind changes enough to feel like a different book. */
+export const EDITIONS: { n: number; name: string; text: string }[] = [
+  { n: 2, name: 'The second edition', text: 'Redrawn from the first page to the last, and taken everywhere you read.' },
+  { n: 1, name: 'The first edition', text: 'Where it started: ask your PDFs and Word files, and every answer shows the passage it came from, checked claim by claim.' },
 ]
 
 /** In the works: what already works, getting closer. Never "missing", and no dates. */
