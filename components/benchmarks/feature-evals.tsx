@@ -141,7 +141,7 @@ export function FeatureEvals({ data }: { data: Benchmark & { features?: FeatureE
       }
       chart={
         <div className="space-y-6">
-          <div className={cn('grid gap-px overflow-hidden rounded-lg border border-border bg-border', tiles.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3')}>
+          <div className={cn('grid gap-px overflow-hidden rounded-lg border border-border bg-border', tiles.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : tiles.length === 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-3')}>
             {tiles.map((t) => (
               <Tile key={t.label} {...t} />
             ))}

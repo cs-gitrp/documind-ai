@@ -1,0 +1,29 @@
+/* ── Forty-eight questions ── */
+.field { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(6px, 1.1vw, 15px); }
+@media (max-width: 639px) { .field { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; } }
+.field-page { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 1 / 1.3; padding: 18% 14%; border-radius: 2px 4px 4px 2px; background: var(--paper); box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 16%), var(--shadow-sm); cursor: pointer; transition: transform 380ms var(--ease-out-expo), background 500ms, box-shadow 500ms, opacity 250ms; transition-delay: calc(var(--i) * 9ms); animation: field-in 700ms calc(var(--i) * 14ms) var(--ease-out-expo) backwards; }
+@keyframes field-in { from { opacity: 0; transform: translateY(20px) rotate(3deg); } }
+.field-page i { position: relative; z-index: 1; height: 2px; border-radius: 2px; background: var(--paper-ink); opacity: 0.26; }
+.field-page i:nth-child(2) { width: 88%; }
+.field-page i:nth-child(4) { width: 94%; }
+.field-page i:nth-child(5) { width: 68%; }
+/* the mark sits on the line that was right: 18% down for the first, 16% further for each one after */
+.field-page b { position: absolute; left: 9%; right: 9%; top: calc(14% + var(--r) * 16.4%); height: 11%; border-radius: 2px; background: var(--paper-mark); transition: top 800ms var(--ease-out-expo), opacity 400ms; transition-delay: calc(var(--i) * 11ms); }
+.field-miss { background: transparent; box-shadow: inset 0 0 0 1.2px color-mix(in oklch, var(--muted-foreground) 38%, transparent); }
+.field-miss i { background: var(--muted-foreground); }
+.field-miss b { opacity: 0; }
+.field-quiet { opacity: 0.45; transition-delay: 0s; }
+.field-page:is(:hover, :focus-visible) { transform: translateY(-6px) rotate(-2deg) scale(1.1); z-index: 2; transition-delay: 0s; }
+
+.field-stage { position: relative; display: flex; width: 100%; align-items: baseline; gap: 1rem; padding: 0.62rem 0 0.62rem 1.1rem; border-left: 2px solid var(--border); text-align: left; cursor: pointer; }
+.field-stage::before { content: ''; position: absolute; left: -2px; top: 0; bottom: 0; width: 2px; background: var(--brand); transform: scaleY(0); transform-origin: top; transition: transform 500ms var(--ease-out-expo); }
+.field-stage-on::before { transform: scaleY(1); }
+.field-line { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 420ms var(--ease-out-expo); }
+.field-line > span { min-height: 0; }
+.field-stage-on .field-line { grid-template-rows: 1fr; }
+
+/* a chapter of the study */
+.figure + .figure { border-top: 1px solid var(--border); }
+.spy-row { position: sticky; top: 0; z-index: 12; background: color-mix(in oklch, var(--background) 90%, transparent); backdrop-filter: blur(10px); }
+
+@media (prefers-reduced-motion: reduce) { .field-page { animation: none; } }

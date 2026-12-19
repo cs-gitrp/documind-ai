@@ -5,7 +5,7 @@ import { BarChart3, Table2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useReveal } from '@/lib/motion'
 
-/** Card for one chart: title, takeaway, optional controls, and a chart/table switch. */
+/** One figure: what it says on the left, what it shows on the right, with the numbers a press away. */
 export function ChartCard({
   eyebrow,
   title,
@@ -26,35 +26,22 @@ export function ChartCard({
   const [view, setView] = useState<'chart' | 'table'>('chart')
   const ref = useReveal<HTMLElement>()
   return (
-    <section ref={ref} className={cn('reveal rounded-xl border border-border bg-card shadow-soft', className)}>
-      <header className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="label-mono">{eyebrow}</p>
-          <h3 className="mt-1.5 text-[15px] font-medium">{title}</h3>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{takeaway}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+    <section ref={ref} className={cn('figure reveal grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(2rem,4.5vw,5rem)] gap-y-8 py-16 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]', className)} aria-label={eyebrow}>
+      <header className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+        <h3 className="font-display text-[clamp(1.5rem,1.15rem+1.1vw,2.05rem)]">{title}</h3>
+        <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{takeaway}</p>
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
           {controls}
-          <div className="flex rounded-lg bg-surface-2 p-0.5" role="tablist" aria-label="View">
-            {(['chart', 'table'] as const).map((v) => (
-              <button
-                key={v}
-                role="tab"
-                aria-selected={view === v}
-                onClick={() => setView(v)}
-                className={cn(
-                  'flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-all',
-                  view === v ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {v === 'chart' ? <BarChart3 className="size-3.5" /> : <Table2 className="size-3.5" />}
-                <span className="capitalize">{v}</span>
-              </button>
-            ))}
-          </div>
+          <button
+            onClick={() => setView(view === 'chart' ? 'table' : 'chart')}
+            className="inline-flex items-center gap-1.5 text-[13.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {view === 'chart' ? <Table2 className="size-3.5" /> : <BarChart3 className="size-3.5" />}
+            {view === 'chart' ? 'See the numbers' : 'See the chart'}
+          </button>
         </div>
       </header>
-      <div className="p-5">{view === 'chart' ? chart : <div className="overflow-x-auto scrollbar-thin">{table}</div>}</div>
+      <div className="min-w-0">{view === 'chart' ? chart : <div className="overflow-x-auto scrollbar-thin">{table}</div>}</div>
     </section>
   )
 }
