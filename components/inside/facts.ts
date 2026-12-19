@@ -84,8 +84,8 @@ export const STATIONS = [
     what: 'Each sentence is split into claims and checked against its passage. The trained verifier decides the clear ones; only the unsure ones go to a language model.',
     specs: [
       { label: 'Verifier', value: 'M2, DeBERTa-v3', src: 'services/claim_check.py' },
-      { label: 'Fewer LLM calls', value: '49%', src: 'training/m2_verifier/results.json' },
-      { label: 'Per claim', value: '135 ms' },
+      { label: 'Fewer LLM calls', value: '17%', src: 'training/m2_verifier/results.json' },
+      { label: 'Per claim', value: '131 ms' },
     ],
   },
   {

@@ -467,7 +467,6 @@
 .manual .mspecimen { display: grid; place-items: center; gap: 12px; min-height: 120px; }
 .manual .mspecimen-id { font-size: 72px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; color: transparent; -webkit-text-stroke: 1.5px var(--foreground); }
 .manual .mspecimen-honest { font-size: 12.5px; line-height: 1.5; color: var(--muted-foreground); text-align: center; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--border); }
-.manual .mspecimen-planned { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: baseline; padding: 18px 22px; border-radius: 16px; border: 1.5px dashed color-mix(in oklch, var(--foreground) 25%, transparent); font-size: 14px; color: var(--muted-foreground); }
 
 /* ── Chapter 10 ── */
 .manual .clock { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }

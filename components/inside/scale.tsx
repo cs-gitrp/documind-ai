@@ -162,7 +162,7 @@ export function Deploy() {
       specs={[
         { label: 'Fleet', value: 'nginx least_conn → 2 API · 1 worker · Postgres 16 · Redis 7', src: 'deploy/scale/docker-compose.yml' },
         { label: '150 visitors', value: '54 answers/s · first words p50 0.33 s, p95 0.63 s · 0 failures', src: 'docs/product/TRD.md' },
-        { label: 'Replica killed', value: '0.4% of requests failed (9 of 2,272)' },
+        { label: 'Replica killed', value: '60 visitors: 0.4% of requests failed (9 of 2,272)', src: 'docs/product/TRD.md' },
       ]}
     >
       <Fleet />

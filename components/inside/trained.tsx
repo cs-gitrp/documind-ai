@@ -22,12 +22,24 @@ const MODELS = [
     name: 'Verifier',
     job: 'Decides whether a passage supports a claim. Sure answers are kept; unsure ones go to a language model.',
     base: 'DeBERTa-v3-xsmall NLI, fine-tuned on 1,478 labelled pairs',
-    result: 'M2 first, the LLM when unsure: 90.3% agreement with people vs 88.9% for the LLM alone, with 49% fewer LLM calls',
+    result: 'M2 first, the LLM when unsure: 90.3% agreement with people vs 88.9% for the LLM alone, with 17% fewer LLM calls',
     bars: [['LLM alone', 0.889, '88.9%'], ['M2 + LLM', 0.903, '90.3%']],
     measure: 'Agreement with people',
-    cost: '135 ms a claim',
+    cost: '131 ms a claim',
     src: 'training/m2_verifier/results.json',
-    honest: 'On its own it agrees with the LLM 83% of the time: short of the 90% target, so it never decides alone.',
+    honest: 'On its own it agrees with the LLM 89% of the time: just short of the 90% target, so it never decides alone. Only its confident yes is trusted, right 51 of 53 times.',
+  },
+  {
+    id: 'M3',
+    name: 'Search',
+    job: 'Turns questions and passages into meaning, so search finds a line that uses other words.',
+    base: 'all-MiniLM-L6-v2 fine-tuned on 888 questions written by vetted LLMs, 23 s on a Kaggle T4',
+    result: 'Recall@5 0.644 vs 0.534 when searching by meaning alone, on 146 questions from 3 held-out documents',
+    bars: [['Base', 0.534, '0.534'], ['M3', 0.644, '0.644']],
+    measure: 'Recall@5, by meaning alone',
+    cost: 'The same size and speed as the base model',
+    src: 'training/m3_retrieval/results.json',
+    honest: 'In the full search, with word matching and the reranker, it moved 73% to 74%: not a clear gain, and the benchmark didn’t change (Hit@1 0.88 both). So the base model stays the default.',
   },
   {
     id: 'M4',
@@ -76,10 +88,6 @@ export function Trained() {
           </div>
         </Plate>
       ))}
-      <div className="mspecimen-planned">
-        <p className="label-mono">M3 · Planned</p>
-        <p>Search embeddings tuned on DocuMind’s own documents. Not trained yet; the general embedder does the job today.</p>
-      </div>
     </div>
   )
 }
