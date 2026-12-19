@@ -192,15 +192,14 @@ export function ConnectAssistant() {
         <div className="flex gap-3 px-4 py-3.5">
           <LogIn className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1 text-sm">
-            <p className="font-medium">Inside Claude and ChatGPT{!inside && <span className="ml-2 font-normal text-muted-foreground">Coming soon</span>}</p>
+            <p className="font-medium">Claude.ai, ChatGPT and other apps that sign in</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
-              {inside
-                ? 'Add a custom connector with the server URL below. The app opens DocuMind to ask your OK, so there’s no key to copy.'
-                : 'You’ll add DocuMind from inside the app and approve it here, with no key to copy. Until then, use a key below.'}
+              Add a custom connector with the server URL below. The app opens DocuMind to ask your OK, so there’s no key to copy.
             </p>
           </div>
-          {inside && <CopyButton text={`${API_BASE.replace(/\/$/, '')}/mcp`} label="Copy server URL for sign-in" />}
+          <CopyButton text={`${API_BASE.replace(/\/$/, '')}/mcp`} label="Copy server URL for sign-in" />
         </div>
+        {!inside && <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">Planned: we’re setting this one up. Until then, the key below works today.</p>}
         <SignedInAssistants />
       </div>
 

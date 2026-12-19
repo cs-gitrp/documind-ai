@@ -150,7 +150,7 @@ export function NewChatHome({
         </div>
 
         {/* what this chat covers */}
-        <div className={cn('mb-3 flex min-h-0 flex-wrap items-center justify-center gap-1.5', chosen.length > 3 && 'max-h-[min(8.5rem,24dvh)] overflow-y-auto overscroll-contain py-1 scrollbar-thin')} role="group" aria-label="This chat covers">
+        <div className={cn('mb-3 flex min-h-0 flex-wrap items-center justify-center gap-1.5', chosen.length > 3 && 'max-h-[min(8.5rem,24dvh)] overflow-y-auto overscroll-contain pb-5 pt-1 scrollbar-thin [mask-image:linear-gradient(#000_78%,transparent)]')} role="group" aria-label="This chat covers">
           {chosen.length === 0 ? (
             <span className="inline-flex h-8 items-center gap-2 px-2 text-[13.5px] text-muted-foreground">
               <Library className="size-3.5 text-muted-foreground" /> All your documents

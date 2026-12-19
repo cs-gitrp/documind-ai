@@ -87,7 +87,7 @@ Open Connectors and choose Telegram to link DocuMind's Telegram bot to your libr
 
 ## Using DocuMind from Claude Code, Cursor or VS Code
 
-Open Connectors and choose Claude Code, Cursor, VS Code. DocuMind gives you the settings to paste into your assistant. The assistant can then search your library, quote it with citations and fact-check its own answers against it. It can read your library but not change it. Adding DocuMind from inside the Claude and ChatGPT apps is coming soon.
+Open Connectors and choose Claude, Cursor, VS Code. DocuMind gives you the settings to paste into your assistant. The assistant can then search your library, quote it with citations and fact-check its own answers against it. It can read your library but not change it. Adding DocuMind from inside the Claude and ChatGPT apps is coming soon.
 
 ## Privacy
 
