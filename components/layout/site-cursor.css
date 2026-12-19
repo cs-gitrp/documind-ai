@@ -6,6 +6,9 @@ html.dm-cursor :is(input:not([type="checkbox"], [type="radio"], [type="range"], 
 }
 
 .site-cursor {
+  /* the ink and its edge, opposite to the surface under the mouse (set from site-cursor.tsx) */
+  --cursor-ink: var(--foreground);
+  --cursor-edge: var(--background);
   position: fixed;
   left: 0;
   top: 0;
@@ -25,19 +28,28 @@ html.dm-cursor :is(input:not([type="checkbox"], [type="radio"], [type="range"], 
 }
 /* each shape is placed so its working point (the arrow's tip, the finger's tip, the palm) sits on the mouse */
 .site-cursor .arrow { width: 20px; height: 20px; left: -3.4px; top: -3.8px; transform-origin: 3.4px 3.8px; }
-.site-cursor .point { width: 24px; height: 24px; left: -8px; top: -2px; transform-origin: 8px 2px; }
+.site-cursor .point { width: 17px; height: 21px; left: -6.75px; top: -1.3px; transform-origin: 6.75px 1.3px; }
 .site-cursor .grab,
-.site-cursor .grabbing { width: 24px; height: 24px; left: -12px; top: -12px; }
+.site-cursor .grabbing { width: 17px; height: 21px; left: -9.5px; top: -12.6px; }
 
+.site-cursor[data-surface="light"] { --cursor-ink: oklch(0.22 0.01 70); --cursor-edge: oklch(0.99 0.004 85); }
+.site-cursor[data-surface="dark"] { --cursor-ink: oklch(0.96 0.008 85); --cursor-edge: oklch(0.17 0.006 70); }
 .site-cursor .arrow-body {
-  fill: var(--foreground);
-  stroke: var(--background);
+  fill: var(--cursor-ink);
+  stroke: var(--cursor-edge);
   stroke-width: 1.6px;
   stroke-linejoin: round;
   paint-order: stroke;
 }
-.site-cursor .edge { stroke: var(--background); stroke-width: 4.6px; }
-.site-cursor .ink { stroke: var(--foreground); stroke-width: 1.9px; transition: stroke 120ms; }
+.site-cursor .hand-body {
+  fill: var(--cursor-ink);
+  stroke: var(--cursor-edge);
+  stroke-width: 1.7px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  transition: fill 120ms, stroke 120ms;
+}
+.site-cursor .hand-crease { fill: none; stroke: var(--cursor-edge); stroke-width: 0.7px; stroke-linecap: round; }
 
 .site-cursor[data-shown="true"][data-kind="arrow"] .arrow,
 .site-cursor[data-shown="true"][data-kind="no"] .arrow,
@@ -46,9 +58,8 @@ html.dm-cursor :is(input:not([type="checkbox"], [type="radio"], [type="range"], 
 .site-cursor[data-shown="true"][data-kind="grabbing"] .grabbing { opacity: 1; scale: 1; }
 .site-cursor[data-kind="no"] .arrow { opacity: 0.4 !important; }
 
-/* a press: the hand dips and its ink turns vermilion; the arrow just dips */
+/* a press: it dips. (No colour change: a vermilion hand vanished on a vermilion button.) */
 .site-cursor[data-down="true"] .shape { scale: 0.86 !important; }
-.site-cursor[data-down="true"] .ink { stroke: var(--brand); }
 
 @media (prefers-reduced-motion: reduce) {
   .site-cursor .shape { transition: opacity 80ms; }

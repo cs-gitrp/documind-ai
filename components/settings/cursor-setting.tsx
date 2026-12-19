@@ -2,10 +2,10 @@
 
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useCursorChoice, type CursorChoice } from '@/components/layout/site-cursor'
+import { CREASES, POINTING, useCursorChoice, type CursorChoice } from '@/components/layout/site-cursor'
 
 const CHOICES: { id: CursorChoice; label: string; hint: string }[] = [
-  { id: 'documind', label: 'DocuMind’s', hint: 'Glides a little, turns into a hand over anything you can press' },
+  { id: 'documind', label: 'DocuMind’s', hint: 'Glides a little, turns into a hand over anything you can press, and stays dark on light things and light on dark ones' },
   { id: 'system', label: 'Your computer’s', hint: 'Exactly what you see everywhere else' },
 ]
 
@@ -32,10 +32,9 @@ export function CursorSetting() {
                   <path d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.12 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.12a.5.5 0 0 1-.95.06z"
                     fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.6" strokeLinejoin="round" paintOrder="stroke" />
                 </svg>
-                <svg viewBox="0 0 24 24" className="size-6 overflow-visible" fill="none" stroke="var(--foreground)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 14a8 8 0 0 1-8 8" /><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2" /><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1" />
-                  <path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10" />
-                  <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+                <svg viewBox="0 0 16 20" className="h-[21px] w-[17px] overflow-visible">
+                  <path d={POINTING} fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.7" strokeLinejoin="round" paintOrder="stroke" />
+                  <path d={CREASES} fill="none" stroke="var(--background)" strokeWidth="0.7" strokeLinecap="round" />
                 </svg>
               </>
             ) : (
