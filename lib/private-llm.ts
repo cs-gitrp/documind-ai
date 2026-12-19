@@ -143,7 +143,7 @@ let queue: Promise<unknown> = Promise.resolve()
 
 class Aborted extends Error {}
 
-export function privateAnswer(opts: { query: string; documentId: string; documentIds?: string[]; signal?: AbortSignal }): Response {
+export function privateAnswer(opts: { query: string; documentId: string; documentIds?: string[]; collectionId?: string; signal?: AbortSignal }): Response {
   const enc = new TextEncoder()
   const model = privateModel()
   const stream = new ReadableStream<Uint8Array>({
@@ -173,7 +173,7 @@ export function privateAnswer(opts: { query: string; documentId: string; documen
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             query: opts.query,
-            ...(opts.documentId ? { document_id: opts.documentId } : opts.documentIds?.length ? { document_ids: opts.documentIds } : {}),
+            ...(opts.documentId ? { document_id: opts.documentId } : opts.collectionId ? { collection_id: opts.collectionId } : opts.documentIds?.length ? { document_ids: opts.documentIds } : {}),
           }),
           signal: opts.signal,
         })
