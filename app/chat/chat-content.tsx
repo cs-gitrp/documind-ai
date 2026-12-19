@@ -202,6 +202,7 @@ export default function ChatContent() {
     const qSession = params.get('sessionId')
     const qQuestion = params.get('q')
     const qCollection = params.get('collection')
+    const qDocs = params.get('docs')?.split(',').filter((id) => ready.some((d) => d.id === id)) ?? [] // several, picked in the library
     const isNew = params.has('new')
 
     // No document is picked in advance: without one in the link or the conversation, the chat asks across the
@@ -215,7 +216,7 @@ export default function ChatContent() {
     const target = inCollection ? '' : [qDoc, sess?.documentId].find((id) => id && ready.some((d) => d.id === id)) || ''
     setDocId(target)
     setCollectionId(inCollection)
-    setScope(!target && !inCollection && Array.isArray(sess?.sources) ? sess.sources : [])
+    setScope(target || inCollection ? [] : qDocs.length ? qDocs : Array.isArray(sess?.sources) ? sess.sources : [])
     setMessages([])
     setEvidenceFor(null)
     setSessionId(null)

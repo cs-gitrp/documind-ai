@@ -138,6 +138,16 @@
   --shadow-lg: 0 2px 4px oklch(0.2 0.01 70 / 5%), 0 18px 40px -12px oklch(0.2 0.01 70 / 18%);
   --field-line: oklch(0.2 0.008 70 / 5.5%);
   --bar: 60px;
+  /* a sheet of paper is paper in both themes */
+  --paper: oklch(0.995 0.004 88);
+  --paper-2: oklch(0.96 0.008 88);
+  --paper-3: oklch(0.925 0.01 88);
+  --paper-ink: oklch(0.22 0.01 70);
+  --paper-mute: oklch(0.22 0.01 70 / 62%);
+  --paper-accent: oklch(0.6 0.19 38);
+  --paper-mark: oklch(0.9 0.14 98);
+  --shelf-top: oklch(0.8 0.03 75);
+  --shelf-edge: oklch(0.7 0.04 70);
   /* Charts (validated with the dataviz palette checker against this surface) */
   --viz-emph: #d4552b;
   --viz-muted: #8a857c;
@@ -211,6 +221,12 @@
   --shadow-md: 0 1px 2px oklch(0 0 0 / 30%), 0 8px 20px -8px oklch(0 0 0 / 45%);
   --shadow-lg: 0 2px 6px oklch(0 0 0 / 35%), 0 24px 48px -12px oklch(0 0 0 / 55%);
   --field-line: oklch(0.93 0.006 85 / 5%);
+  --paper: oklch(0.905 0.014 88);
+  --paper-2: oklch(0.82 0.014 88);
+  --paper-3: oklch(0.74 0.014 88);
+  --paper-mark: oklch(0.85 0.14 96);
+  --shelf-top: oklch(0.38 0.02 65);
+  --shelf-edge: oklch(0.27 0.014 65);
   --viz-emph: #e4774b;
   --viz-muted: #77736b;
   --viz-seq-1: #6a5e2c;
@@ -733,3 +749,54 @@ input[type='range'].range::-moz-range-thumb {
 .rise-word { display: inline-block; animation: rise 820ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
 @keyframes rise { from { transform: translateY(112%) rotate(4deg); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rise-word { animation: none; } }
+
+/* ── Paper and ink: the pieces every page is drawn with ── */
+/* A highlighter stroke drawn left to right. */
+.ink-mark {
+  background: linear-gradient(var(--highlight), var(--highlight)) no-repeat 0 60% / 0% 1.25em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  animation: ink-mark 900ms 350ms cubic-bezier(0.5, 0, 0.2, 1) forwards;
+}
+@keyframes ink-mark { to { background-size: 100% 1.25em; } }
+
+.draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-line 700ms var(--ease-out-expo) forwards; }
+@keyframes draw-line { to { stroke-dashoffset: 0; } }
+.pop-in { transform-box: fill-box; transform-origin: center; animation: pop-in 620ms linear(0, 0.35 12%, 0.86 26%, 1.08 40%, 1.02 60%, 1) both; }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.6); } }
+
+.tour-fade { animation: tour-fade 700ms 320ms var(--ease-out-expo) both; }
+@keyframes tour-fade { from { opacity: 0; transform: translateY(10px); } }
+
+.hero-rules {
+  background:
+    repeating-linear-gradient(transparent 0 47px, var(--field-line) 47px 48.5px);
+  mask-image: radial-gradient(90% 90% at 70% 40%, #000 10%, transparent 75%);
+}
+
+.plate { background: radial-gradient(70% 60% at 50% 45%, color-mix(in srgb, var(--brand) 6%, var(--surface)), var(--surface)); border: 1px solid var(--border); }
+
+.flow-dash { stroke-dasharray: 9 91; stroke-dashoffset: 109; animation: flow-dash 4.5s linear infinite; }
+@keyframes flow-dash { to { stroke-dashoffset: 9; } }
+.hub::before, .hub::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1px solid var(--brand); opacity: 0; animation: hub 4.5s ease-out infinite; }
+.hub::after { animation-delay: 2.25s; }
+@keyframes hub { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(1.5); opacity: 0; } }
+
+/* ── blueprint to ink: a dashed outline first, then the real thing ── */
+.blueprint { position: relative; }
+.blueprint::before { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.5px dashed color-mix(in oklch, var(--muted-foreground) 45%, transparent); transition: opacity 600ms 500ms; }
+.blueprint::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow-md); clip-path: inset(0 100% 0 0 round 22px); transition: clip-path 1000ms 180ms cubic-bezier(0.6, 0, 0.1, 1); }
+.blueprint { isolation: isolate; }
+.blueprint > * { opacity: 0; transform: translateY(8px); transition: opacity 600ms 650ms, transform 700ms 650ms var(--ease-out-expo); }
+.blueprint[data-shown]::before { opacity: 0; }
+.blueprint[data-shown]::after { clip-path: inset(0 0 0 0 round 22px); }
+.blueprint[data-shown] > * { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-fade, .pop-in, .flow-dash, .hub::before, .hub::after { animation: none; }
+  .ink-mark { animation: none; background-size: 100% 1.25em; }
+  .draw-line { animation: none; stroke-dashoffset: 0; }
+  .blueprint::before { opacity: 0; }
+  .blueprint::after { clip-path: none; transition: none; }
+  .blueprint > * { opacity: 1; transform: none; transition: none; }
+}

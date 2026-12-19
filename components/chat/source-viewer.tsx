@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, FileText, X } from 'lucide-rea
 import { cn } from '@/lib/utils'
 import { getChunk, getDownloadUrl, getPageText } from '@/lib/api'
 import { matchPassage, type MatchQuality } from '@/lib/pdf-match'
+import { loadPdfJs } from '@/lib/pdf'
 import { useFeature } from '@/lib/features'
 import { useWorkspace } from '@/lib/workspace'
 import type { DocumentItem } from '@/lib/types'
@@ -70,16 +71,7 @@ export function DocumentViewerSheet({ doc, target, onClose }: { doc: DocumentIte
   )
 }
 
-// pdf.js is ~1 MB: load it only when a source is opened, and keep open documents for the session.
-type PdfJs = typeof import('pdfjs-dist')
-let pdfjsPromise: Promise<PdfJs> | null = null
-function loadPdfJs(): Promise<PdfJs> {
-  pdfjsPromise ??= import('pdfjs-dist').then((m) => {
-    m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'
-    return m
-  })
-  return pdfjsPromise
-}
+// open documents are kept for the session
 const pdfCache = new Map<string, Promise<import('pdfjs-dist').PDFDocumentProxy>>()
 
 const QUALITY_NOTE: Record<MatchQuality, string> = {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { ArrowRight, ArrowUp, CheckCircle2, Link2, Loader2, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
@@ -38,10 +39,16 @@ interface QueueItem {
 export function UploadDropzone({
   compact = false,
   autoOpen = false,
+  wholePage = false,
+  onActivity,
   className,
 }: {
   compact?: boolean
   autoOpen?: boolean
+  /** files can be dropped anywhere on the page, not only on the tray */
+  wholePage?: boolean
+  /** something was dropped outside the tray */
+  onActivity?: () => void
   className?: string
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -115,6 +122,45 @@ export function UploadDropzone({
     },
     [refresh],
   )
+
+  // Anywhere on the page: the whole window becomes the tray while a file is over it.
+  const [over, setOver] = useState(false)
+  const activity = useRef(onActivity)
+  useEffect(() => {
+    activity.current = onActivity
+  })
+  useEffect(() => {
+    if (!wholePage) return
+    let depth = 0
+    const files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+    const enter = (e: DragEvent) => {
+      if (!files(e)) return
+      depth++
+      setOver(true)
+    }
+    const leave = (e: DragEvent) => {
+      if (files(e) && --depth <= 0) setOver(false)
+    }
+    const move = (e: DragEvent) => files(e) && e.preventDefault()
+    const drop = (e: DragEvent) => {
+      depth = 0
+      setOver(false)
+      if (!files(e) || e.defaultPrevented) return // already dropped on the tray itself
+      e.preventDefault()
+      activity.current?.()
+      start(Array.from(e.dataTransfer!.files))
+    }
+    window.addEventListener('dragenter', enter)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('dragover', move)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragenter', enter)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('dragover', move)
+      window.removeEventListener('drop', drop)
+    }
+  }, [wholePage, start])
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault()
@@ -221,6 +267,22 @@ export function UploadDropzone({
 
   return (
     <div className={cn('space-y-3', className)}>
+      {over &&
+        createPortal(
+          <div className="drop-veil pointer-events-none fixed inset-0 z-[60] flex flex-col items-center justify-center gap-10 bg-background/85 backdrop-blur-md">
+            <div className="absolute inset-4 rounded-3xl border-2 border-dashed border-brand/60" />
+            <div className="drop-sheet flex h-64 w-48 flex-col gap-3 rounded-md bg-[var(--paper)] p-6 text-[var(--paper-ink)] shadow-float">
+              {[100, 92, 70, 96, 84, 60].map((w, i) => (
+                <span key={i} className={cn('h-2 rounded-full', i === 2 ? 'bg-[var(--paper-mark)]' : 'bg-current opacity-15')} style={{ width: `${w}%` }} />
+              ))}
+            </div>
+            <p className="font-display text-[clamp(2rem,1rem+3vw,3.6rem)]">
+              Let <span className="accent-word">go</span>
+            </p>
+          </div>,
+          document.body,
+        )}
+      <div className={cn(!compact && 'grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]')}>
       <div
         role="button"
         tabIndex={0}
@@ -234,17 +296,17 @@ export function UploadDropzone({
         onDrop={onDrop}
         aria-label="Upload documents"
         className={cn(
-          'group relative flex cursor-pointer items-center overflow-hidden rounded-xl border border-dashed transition-[border-color,background-color] duration-200',
-          compact ? 'gap-4 px-4 py-4' : 'flex-col justify-center gap-5 px-6 py-11 text-center',
-          dragging ? 'border-ink/60 bg-surface-2' : 'border-input bg-card hover:border-ink/35 hover:bg-surface',
+          'group relative flex cursor-pointer items-center overflow-hidden border-dashed transition-[border-color,background-color] duration-300',
+          compact ? 'gap-4 rounded-xl border px-4 py-4' : 'min-h-56 gap-10 rounded-3xl border-[1.5px] px-[clamp(1.5rem,4vw,3.5rem)] py-9',
+          dragging ? 'border-brand bg-brand-soft' : compact ? 'border-input bg-card hover:border-ink/35 hover:bg-surface' : 'border-foreground/25 bg-surface/60 hover:border-brand/70 hover:bg-surface',
         )}
       >
         {/* A page that "receives" the file: lines lift and one gets highlighted on hover/drag. */}
         <div
           className={cn(
-            'relative shrink-0 rounded-md border border-border bg-card shadow-raised transition-transform duration-300 ease-[var(--ease-out-expo)]',
-            compact ? 'h-12 w-10 p-2' : 'h-[72px] w-14 p-2.5',
-            dragging ? '-translate-y-1 rotate-[-4deg]' : 'group-hover:-translate-y-0.5 group-hover:rotate-[-2deg]',
+            'relative shrink-0 rounded-md transition-transform duration-500 ease-[var(--ease-out-expo)]',
+            compact ? 'h-12 w-10 border border-border bg-card p-2 shadow-raised' : 'hidden h-36 w-28 -rotate-6 bg-[var(--paper)] p-4 shadow-float sm:block [&>span:not(:last-child)]:!mt-2.5 [&>span:not(:last-child)]:!h-1.5 [&>span:not(:last-child)]:!bg-[oklch(0.22_0.01_70/16%)] [&>span:nth-child(2)]:!w-full [&>span:nth-child(2)]:!bg-[var(--paper-mark)]',
+            dragging ? '-translate-y-1 rotate-[-4deg]' : 'group-hover:-translate-y-1.5 group-hover:rotate-[2deg]',
           )}
           aria-hidden="true"
         >
@@ -257,19 +319,21 @@ export function UploadDropzone({
           />
           <span className="mt-[5px] block h-[3px] w-11/12 rounded-full bg-border" />
           {!compact && <span className="mt-[5px] block h-[3px] w-3/5 rounded-full bg-border" />}
-          <span className="absolute -bottom-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-ink-foreground shadow-soft">
-            <ArrowUp className="size-3" />
+          <span className={cn('absolute flex items-center justify-center rounded-full bg-brand text-brand-foreground shadow-soft', compact ? '-bottom-1.5 -right-1.5 size-5' : '-bottom-3 -right-3 size-10')}>
+            <ArrowUp className={compact ? 'size-3' : 'size-5'} />
           </span>
         </div>
-        <div className={cn('relative space-y-1', compact && 'min-w-0 text-left')}>
-          <p className={cn('font-medium text-foreground', compact ? 'text-sm' : 'text-base')}>
+        <div className={cn('relative min-w-0 text-left', compact ? 'space-y-1' : 'space-y-2.5')}>
+          <p className={cn('text-foreground', compact ? 'text-sm font-medium' : 'font-display text-[clamp(1.5rem,1.1rem+1.4vw,2.2rem)]')}>
             {dragging ? 'Release to upload' : (
               <>
                 Drop files or <span className="underline decoration-border underline-offset-4 group-hover:decoration-foreground">browse</span>
               </>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">PDF, DOCX, TXT or images (photos, screenshots, receipts) · up to {formatBytes(MAX_BYTES)} each · multiple files welcome · uploads are deleted after 7 days</p>
+          <p className={cn('text-muted-foreground', compact ? 'text-xs' : 'max-w-md text-[14px] leading-relaxed')}>
+            PDF, Word, text or pictures (photos, screenshots, receipts), up to {formatBytes(MAX_BYTES)} each, several at once. Uploads are deleted after 7 days.
+          </p>
         </div>
         <input
           ref={inputRef}
@@ -285,7 +349,8 @@ export function UploadDropzone({
       </div>
 
       {(importOn || driveOn || dropboxOn) && (
-        <div className="space-y-2">
+        <div className={cn(compact ? 'mt-3 space-y-2' : 'flex flex-col justify-center gap-2.5 rounded-3xl border border-border bg-card p-5 sm:p-6')}>
+      {!compact && <p className="pb-1 text-[15px] font-medium">Or bring it from somewhere else</p>}
       {importOn && (
         <form onSubmit={importLink} className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -295,15 +360,15 @@ export function UploadDropzone({
               inputMode="url"
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              placeholder="Or paste a link to a web page or PDF"
+              placeholder={compact ? 'Or paste a link to a web page or PDF' : 'Paste a link to a web page or PDF'}
               aria-label="Import from a link"
-              className="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ink/40"
+              className="h-11 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ink/40"
             />
           </div>
           <button
             type="submit"
             disabled={!link.trim()}
-            className="h-10 shrink-0 rounded-lg border border-border px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            className="h-11 shrink-0 rounded-xl border border-border px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-50"
           >
             Import
           </button>
@@ -316,7 +381,7 @@ export function UploadDropzone({
               type="button"
               onClick={importDrive}
               disabled={picking}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
             >
               {picking ? <Loader2 className="size-4 animate-spin" /> : <GoogleDriveIcon className="size-4" />}
               {dropboxOn ? 'Google Drive' : 'Import from Google Drive'}
@@ -326,7 +391,7 @@ export function UploadDropzone({
             <button
               type="button"
               onClick={importDropbox}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted"
             >
               <DropboxIcon className="size-4" />
               {driveOn ? 'Dropbox' : 'Import from Dropbox'}
@@ -336,6 +401,7 @@ export function UploadDropzone({
       )}
         </div>
       )}
+      </div>
 
       {queue.length > 0 && (
         <ul className="space-y-2" aria-live="polite">

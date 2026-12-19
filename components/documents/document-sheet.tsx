@@ -1,194 +1,192 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { CircleAlert, Copy, Download, ExternalLink, FlaskConical, MessagesSquare, Pencil, ScanText, Trash2 } from 'lucide-react'
+import { ArrowUpRight, CircleAlert, Copy, Download, ExternalLink, FolderOpen, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { FileBadge, StatusPill, btn } from '@/components/shared/brand'
+import { btn } from '@/components/shared/brand'
 import { cn } from '@/lib/utils'
 import { getDownloadUrl, getEvalSummary } from '@/lib/api'
-import { formatBytes, isDriveUrl, isNotionUrl, pct, plural } from '@/lib/format'
-import type { DocumentItem, EvalSummary } from '@/lib/types'
+import { collectionHref } from '@/lib/collection-href'
+import { formatBytes, formatDay, isDriveUrl, isNotionUrl, pct, plural, wholeWords } from '@/lib/format'
+import type { CollectionItem, DocumentItem, EvalSummary } from '@/lib/types'
+import { DocumentMenu, SampleBadge, type DocumentHandlers } from './document-card'
+import { PrivacyBadge } from './privacy-dialog'
+import { Cover, kindOf, titleOf } from './cover'
 
+/** One document, taken off the shelf: the thing itself on the left, everything known about it on the right. */
 export function DocumentSheet({
   doc,
   open,
+  collections,
   onOpenChange,
+  onOpenDetails,
   onRename,
   onDelete,
-}: {
+}: DocumentHandlers & {
   doc: DocumentItem | null
   open: boolean
+  collections: CollectionItem[]
   onOpenChange: (o: boolean) => void
-  onRename: (d: DocumentItem) => void
-  onDelete: (d: DocumentItem) => void
 }) {
   const [evalSummary, setEvalSummary] = useState<EvalSummary | null | undefined>(undefined)
+  const docId = doc?.id
 
   useEffect(() => {
-    if (!open || !doc) return
+    if (!open || !docId) return
     setEvalSummary(undefined)
-    getEvalSummary(doc.id).then(setEvalSummary)
-  }, [open, doc])
+    getEvalSummary(docId).then(setEvalSummary)
+  }, [open, docId])
 
   if (!doc) return null
   const ready = doc.status === 'indexed'
-  const chunksPerPage = doc.pages ? doc.chunks / doc.pages : 0
-
-  const stats = [
-    { label: 'Pages', value: doc.pages || '·' },
-    { label: 'Chunks', value: doc.chunks || '·' },
-    { label: 'Size', value: formatBytes(doc.sizeBytes) },
-    { label: 'Uploaded', value: doc.uploadedAt.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) },
-  ]
+  const failed = doc.status === 'failed' || doc.status === 'error'
+  const inside = collections.filter((c) => c.documentIds.includes(doc.id))
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto scrollbar-thin">
-        <div className="relative shrink-0 overflow-hidden border-b border-border px-6 pb-6 pt-8">
-          
-          <div className="relative flex items-start gap-4">
-            <FileBadge filename={doc.filename} type={doc.fileType} size="lg" />
-            <div className="min-w-0 pr-8">
-              <SheetTitle className="break-words text-lg">{doc.filename}</SheetTitle>
-              <SheetDescription className="mt-1.5 flex items-center gap-2">
-                <StatusPill status={doc.status} />
-                <span className="uppercase tracking-wide text-xs">{doc.fileType}</span>
-              </SheetDescription>
+      <SheetContent className="overflow-y-auto scrollbar-thin sm:max-w-[min(60rem,94vw)]">
+        <div className="grid min-h-full md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)]">
+          <Tilt className="plate relative flex items-center justify-center overflow-hidden !border-0 px-10 py-12 md:sticky md:top-0 md:h-dvh">
+            <Cover doc={doc} className="w-full max-w-[19rem] drop-in cover-on" />
+          </Tilt>
+
+          <div className="flex flex-col px-6 pb-8 pt-10 sm:px-9 md:pt-16">
+            <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+              <span className="uppercase">{kindOf(doc)}</span>
+              {doc.demo && <SampleBadge />}
+              <PrivacyBadge doc={doc} />
+            </p>
+            <SheetTitle className="mt-3 break-words font-display !text-[clamp(1.7rem,1.2rem+1.6vw,2.5rem)] font-semibold">{titleOf(doc.filename)}</SheetTitle>
+            <SheetDescription className="mt-4 text-[15px] leading-relaxed">
+              {ready ? (
+                <>
+                  {plural(doc.pages, 'page')}, cut into {plural(doc.chunks, 'passage')} you can ask about. {formatBytes(doc.sizeBytes)}, added {formatDay(doc.uploadedAt)}.
+                </>
+              ) : failed ? (
+                <span className="flex items-start gap-2 text-destructive">
+                  <CircleAlert className="mt-1 size-4 shrink-0" /> {doc.error ?? 'This document could not be read.'}
+                </span>
+              ) : (
+                <span className="pulse-text">{doc.progress ?? 'Being read. You can ask it in a moment.'}</span>
+              )}
+            </SheetDescription>
+
+            <div className="mt-7 flex flex-wrap items-center gap-2">
+              {ready && (
+                <Link href={`/chat?docId=${doc.id}`} className={cn(btn.accent, '!h-11 rounded-full !px-5')}>
+                  Ask this document <ArrowUpRight />
+                </Link>
+              )}
+              <button onClick={() => window.open(getDownloadUrl(doc, true), '_blank', 'noopener')} className={cn(btn.secondary, '!h-11 rounded-full')}>
+                <ExternalLink /> Open it
+              </button>
+              <DocumentMenu doc={doc} onOpenDetails={onOpenDetails} onRename={onRename} onDelete={onDelete} className="size-11 rounded-full" />
+            </div>
+
+            {doc.summary && (
+              <section className="mt-10">
+                <h3 className="label-mono">It begins</h3>
+                <p className="mt-3 line-clamp-6 border-l-2 border-evidence pl-4 text-[15px] leading-relaxed text-muted-foreground">{wholeWords(doc.summary)}</p>
+              </section>
+            )}
+
+            <dl className="mt-9 divide-y divide-border border-y border-border text-[14px]">
+              {inside.length > 0 && (
+                <Row label="Kept in">
+                  <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+                    {inside.map((c) => (
+                      <Link key={c.id} href={collectionHref(c)} className="inline-flex items-center gap-1.5 hover:text-brand">
+                        <FolderOpen className="size-3.5" /> {c.name}
+                      </Link>
+                    ))}
+                  </span>
+                </Row>
+              )}
+              {(doc.sourceUrl || doc.origin === 'dropbox' || doc.origin === 'telegram') && (
+                <Row label="Came from">
+                  {doc.sourceUrl ? (
+                    <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="inline-flex min-w-0 max-w-full items-center gap-1 hover:text-brand" title={doc.sourceUrl}>
+                      <span className="truncate">{isDriveUrl(doc.sourceUrl) ? 'Google Drive' : isNotionUrl(doc.sourceUrl) ? 'Notion' : doc.sourceUrl.replace(/^https?:\/\//, '')}</span>
+                      <ArrowUpRight className="size-3.5 shrink-0" />
+                    </a>
+                  ) : doc.origin === 'dropbox' ? (
+                    'Dropbox'
+                  ) : (
+                    'Telegram'
+                  )}
+                </Row>
+              )}
+              {ready && doc.pages > 0 && <Row label="Found by">meaning and by word, {(doc.chunks / doc.pages).toFixed(1)} passages a page</Row>}
+              {ready && !!doc.ocrPages && (
+                <Row label="Scanned pages">
+                  {plural(doc.ocrPages, 'page')} read with OCR, text only
+                  {doc.ocrSkippedPages ? `; ${doc.ocrSkippedPages} more went over the limit` : ''}
+                </Row>
+              )}
+              <Row label="Tested">
+                {evalSummary === undefined ? (
+                  <span className="inline-block h-4 w-24 animate-pulse rounded bg-muted align-middle" />
+                ) : evalSummary ? (
+                  <span className="tabular-nums">
+                    right passage in the top five {pct(evalSummary.hit_rate_at_k)} of the time, {pct(evalSummary.faithfulness_score)} faithful (MRR {evalSummary.mrr.toFixed(2)})
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">Not yet</span>
+                )}
+              </Row>
+            </dl>
+
+            <div className="mt-auto flex flex-wrap gap-1 pt-8">
+              <Act icon={Download} label="Download" run={() => window.open(getDownloadUrl(doc), '_blank', 'noopener')} />
+              {!doc.demo && <Act icon={Pencil} label="Rename" run={() => onRename(doc)} />}
+              <Act icon={Copy} label="Copy its ID" run={() => navigator.clipboard.writeText(doc.id).then(() => toast.success('ID copied'))} />
+              {!doc.demo && <Act icon={Trash2} label="Delete" danger run={() => onDelete(doc)} />}
             </div>
           </div>
-          {ready && (
-            <Link
-              href={`/chat?docId=${doc.id}`}
-              className={cn(btn.primary, "relative mt-5 w-full")}
-            >
-              <MessagesSquare className="size-4" /> Ask this document
-            </Link>
-          )}
-          {doc.sourceUrl && (
-            <p className="relative mt-4 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              Imported from
-              <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="inline-flex min-w-0 items-center gap-1 text-foreground hover:underline" title={doc.sourceUrl}>
-                <span className="truncate">{isDriveUrl(doc.sourceUrl) ? 'Google Drive' : isNotionUrl(doc.sourceUrl) ? 'Notion' : doc.sourceUrl.replace(/^https?:\/\//, '')}</span>
-                <ExternalLink className="size-3 shrink-0" />
-              </a>
-            </p>
-          )}
-          {!doc.sourceUrl && doc.origin === 'dropbox' && (
-            <p className="relative mt-4 text-xs text-muted-foreground">Imported from Dropbox</p>
-          )}
-          {doc.status === 'processing' && doc.progress && (
-            <p className="relative mt-4 text-sm text-muted-foreground pulse-text">{doc.progress}</p>
-          )}
-          {(doc.status === 'failed' || doc.status === 'error') && (
-            <p className="relative mt-4 flex items-start gap-2 text-sm text-destructive">
-              <CircleAlert className="mt-0.5 size-4 shrink-0" /> {doc.error ?? 'This document could not be read.'}
-            </p>
-          )}
-          {ready && doc.ocrPages ? (
-            <div className="relative mt-4 flex items-start gap-2 rounded-xl border border-border bg-surface/60 p-3 text-xs leading-relaxed text-muted-foreground">
-              <ScanText className="mt-0.5 size-4 shrink-0" />
-              <p>
-                {plural(doc.ocrPages, 'scanned page')} read with OCR (text only: charts and figures on scanned pages aren’t described yet).
-                {doc.ocrSkippedPages ? ` ${plural(doc.ocrSkippedPages, 'more scanned page')} went over the OCR limit and weren’t read.` : ''}
-              </p>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="space-y-6 px-6 py-6">
-          <section>
-            <h3 className="mb-3 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">What indexing produced</h3>
-            <div className="grid grid-cols-2 gap-2">
-              {stats.map((s) => (
-                <div key={s.label} className="rounded-xl border border-border bg-surface/60 p-3">
-                  <p className="text-xs text-muted-foreground">{s.label}</p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">{s.value}</p>
-                </div>
-              ))}
-            </div>
-            {ready && doc.pages > 0 && (
-              <div className="mt-3 rounded-xl border border-border p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Chunk density</span>
-                  <span className="tabular-nums">{chunksPerPage.toFixed(1)} chunks / page</span>
-                </div>
-                <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                  Every chunk is searchable two ways: by meaning (FAISS vectors) and by keyword (BM25).
-                </p>
-              </div>
-            )}
-          </section>
-
-          {doc.summary && (
-            <section>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Opening text</h3>
-              <blockquote className="border-l-2 border-evidence pl-4 text-sm leading-relaxed text-muted-foreground">
-                {doc.summary}
-              </blockquote>
-            </section>
-          )}
-
-          <section>
-            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-              <FlaskConical className="size-3.5" /> Retrieval quality
-            </h3>
-            {evalSummary === undefined ? (
-              <div className="h-16 animate-pulse rounded-xl bg-muted" />
-            ) : evalSummary ? (
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: 'Hit@5', value: pct(evalSummary.hit_rate_at_k) },
-                  { label: 'MRR', value: evalSummary.mrr.toFixed(2) },
-                  { label: 'Faithful', value: pct(evalSummary.faithfulness_score) },
-                ].map((m) => (
-                  <div key={m.label} className="rounded-xl border border-border bg-surface/60 p-3 text-center">
-                    <p className="font-display text-xl tabular-nums">{m.value}</p>
-                    <p className="text-[11px] text-muted-foreground">{m.label}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-xl border border-dashed border-border px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-                Not evaluated yet. The backend eval pipeline (golden questions + LLM judge) reports Hit@5, MRR and faithfulness per document.
-              </p>
-            )}
-          </section>
-
-          <section className="space-y-1">
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Actions</h3>
-            {[
-              { icon: ExternalLink, label: 'Open original', run: () => window.open(getDownloadUrl(doc, true), '_blank', 'noopener') },
-              { icon: Download, label: 'Download', run: () => window.open(getDownloadUrl(doc), '_blank', 'noopener') },
-              ...(doc.demo ? [] : [{ icon: Pencil, label: 'Rename', run: () => onRename(doc) }]),
-              {
-                icon: Copy,
-                label: 'Copy document ID',
-                run: () => navigator.clipboard.writeText(doc.id).then(() => toast.success('ID copied')),
-              },
-            ].map((a) => (
-              <button
-                key={a.label}
-                onClick={a.run}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-muted"
-              >
-                <a.icon className="size-4 text-muted-foreground" /> {a.label}
-              </button>
-            ))}
-            {!doc.demo && (
-            <button
-              onClick={() => onDelete(doc)}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
-            >
-              <Trash2 className="size-4" /> Delete document
-            </button>
-            )}
-          </section>
-
-          <p className="font-mono text-[10px] text-muted-foreground/70">{doc.id}</p>
         </div>
       </SheetContent>
     </Sheet>
+  )
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-6 py-3">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right">{children}</dd>
+    </div>
+  )
+}
+
+function Act({ icon: Icon, label, run, danger }: { icon: typeof Copy; label: string; run: () => void; danger?: boolean }) {
+  return (
+    <button onClick={run} className={cn(btn.ghost, 'px-2.5 text-[13px]', danger && 'hover:!bg-destructive/10 hover:!text-destructive')}>
+      <Icon className="!size-3.5" /> {label}
+    </button>
+  )
+}
+
+/** Holds a thing that turns a little to face the pointer. */
+export function Tilt({ className, children }: { className?: string; children: React.ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null)
+  return (
+    <div
+      className={className}
+      style={{ perspective: 900 }}
+      onPointerMove={(e) => {
+        if (e.pointerType !== 'mouse' || !inner.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        const r = e.currentTarget.getBoundingClientRect()
+        const x = (e.clientX - r.left) / r.width - 0.5
+        const y = (e.clientY - r.top) / r.height - 0.5
+        inner.current.style.transform = `rotateY(${x * 16}deg) rotateX(${-y * 12}deg)`
+      }}
+      onPointerLeave={() => inner.current && (inner.current.style.transform = '')}
+    >
+      <div ref={inner} className="flex w-full justify-center transition-transform duration-300 ease-out">
+        {children}
+      </div>
+    </div>
   )
 }

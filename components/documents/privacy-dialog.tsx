@@ -27,7 +27,7 @@ export function PrivacyBadge({ doc }: { doc: DocumentItem }) {
           e.stopPropagation()
           setOpen(true)
         }}
-        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border border-amber-500/40 bg-amber-500/10 px-1.5 py-px text-[10.5px] font-medium leading-4 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+        className="relative z-[2] inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap text-evidence underline-offset-4 hover:underline"
         title={`${doc.privacy.total} ${doc.privacy.total === 1 ? 'piece' : 'pieces'} of personal data found: see what, and download a redacted copy`}
       >
         <ShieldAlert className="size-3" /> Personal data

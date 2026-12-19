@@ -72,3 +72,9 @@ export function plural(n: number, word: string, many = `${word}s`): string {
 export function formatDay(date: Date): string {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+/** A cut-off text without the half word at its end. */
+export function wholeWords(text: string): string {
+  const t = text.trim()
+  return /[.!?…"”)]$/.test(t) ? t : `${t.replace(/\s+\S*$/, '').replace(/[,;:\s]+$/, '')}…`
+}
