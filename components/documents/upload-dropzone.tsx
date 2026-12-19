@@ -12,13 +12,11 @@ import { dropboxConfigured, dropboxReady, pickFromDropbox, preloadDropbox } from
 import { DropboxIcon } from '@/components/shared/dropbox-icon'
 import { GoogleDriveIcon } from '@/components/shared/google-drive-icon'
 import { useFeature } from '@/lib/features'
-import { formatBytes, fileExt, plural } from '@/lib/format'
+import { formatBytes, plural } from '@/lib/format'
+import { MAX_BYTES, refusal } from '@/lib/uploads'
+import { useFileDrop } from '@/lib/use-file-drop'
 import { useWorkspace } from '@/lib/workspace'
 import { FileBadge } from '@/components/shared/brand'
-
-// images become searchable one-page PDFs on the server (OCR + an AI description of the picture)
-const ALLOWED = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff']
-const MAX_BYTES = 25 * 1024 * 1024
 
 type Phase = 'fetching' | 'uploading' | 'indexing' | 'ready' | 'failed'
 
@@ -105,13 +103,9 @@ export function UploadDropzone({
     async (files: File[]) => {
       if (files.length) activity.current?.()
       for (const file of files) {
-        const ext = fileExt(file.name)
-        if (!ALLOWED.includes(ext)) {
-          toast.error(`${file.name}: unsupported type`, { description: 'Upload a PDF, DOCX, TXT or an image (JPG, PNG, WebP…).' })
-          continue
-        }
-        if (file.size > MAX_BYTES) {
-          toast.error(`${file.name} is too large`, { description: `The limit is ${formatBytes(MAX_BYTES)} per file.` })
+        const no = refusal(file)
+        if (no) {
+          toast.error(no.title, { description: no.description })
           continue
         }
         const key = `${file.name}-${file.size}-${Date.now()}-${Math.random()}`
@@ -129,38 +123,7 @@ export function UploadDropzone({
   )
 
   // Anywhere on the page: the whole window becomes the tray while a file is over it.
-  const [over, setOver] = useState(false)
-  useEffect(() => {
-    if (!wholePage) return
-    let depth = 0
-    const files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
-    const enter = (e: DragEvent) => {
-      if (!files(e)) return
-      depth++
-      setOver(true)
-    }
-    const leave = (e: DragEvent) => {
-      if (files(e) && --depth <= 0) setOver(false)
-    }
-    const move = (e: DragEvent) => files(e) && e.preventDefault()
-    const drop = (e: DragEvent) => {
-      depth = 0
-      setOver(false)
-      if (!files(e) || e.defaultPrevented) return // already dropped on the tray itself
-      e.preventDefault()
-      start(Array.from(e.dataTransfer!.files))
-    }
-    window.addEventListener('dragenter', enter)
-    window.addEventListener('dragleave', leave)
-    window.addEventListener('dragover', move)
-    window.addEventListener('drop', drop)
-    return () => {
-      window.removeEventListener('dragenter', enter)
-      window.removeEventListener('dragleave', leave)
-      window.removeEventListener('dragover', move)
-      window.removeEventListener('drop', drop)
-    }
-  }, [wholePage, start])
+  const over = useFileDrop(start, { on: wholePage }) > 0
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault()
