@@ -6,7 +6,7 @@ import { startPairing } from '@/lib/api'
 import { useAccount } from '@/lib/account'
 
 /** D4: a short code that connects the browser extension to this browser's library (valid 10 minutes, single use). */
-export function ExtensionPairing() {
+export function ExtensionPairing({ sheet = false }: { sheet?: boolean }) {
   const [code, setCode] = useState<string | null>(null)
   const [expires, setExpires] = useState(0)
   const [now, setNow] = useState(() => Date.now())
@@ -36,6 +36,32 @@ export function ExtensionPairing() {
     } finally {
       setBusy(false)
     }
+  }
+
+  // on the extension's own page: eight blanks on a sheet, and the code lands in them
+  if (sheet) {
+    const letters = code && !expired ? code.replace(/[^A-Z0-9]/gi, '').split('') : null
+    return (
+      <div className="pair-sheet sheet">
+        <p className="pair-slots" role="img" aria-label={letters ? `Pairing code ${letters.join(' ')}` : 'No code yet'}>
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} className="pair-slot">{letters?.[i] && <b key={code} style={{ '--i': i } as React.CSSProperties}>{letters[i]}</b>}</span>
+          ))}
+        </p>
+        <div className="pair-foot">
+          {letters ? (
+            <p className="tabular-nums">Good for {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}, once</p>
+          ) : (
+            <button type="button" onClick={show} disabled={busy} className="pair-go">
+              {busy && <Loader2 className="size-4 animate-spin" />}
+              {expired ? 'Show a new code' : 'Show my code'}
+            </button>
+          )}
+          <p>In the extension, open Settings (the gear) and type it there.{signedIn && ' It then uses your account’s library.'}</p>
+        </div>
+        <p className="pair-error" role="alert">{error}</p>
+      </div>
+    )
   }
 
   return (
