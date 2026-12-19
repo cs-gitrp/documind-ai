@@ -1,0 +1,13 @@
+/* ── The switchboard ── */
+.patch { display: flex; width: 100%; align-items: center; gap: 1rem; padding: 0.95rem 0.2rem; cursor: pointer; transition: opacity 300ms; }
+.patch[data-state='soon'] { opacity: 0.55; }
+.jack { width: 17px; height: 17px; flex: none; border-radius: 50%; background: radial-gradient(circle, oklch(0.1 0 0) 32%, oklch(0.45 0.01 70) 36% 52%, oklch(0.72 0.01 80) 56%); box-shadow: 0 1px 2px oklch(0 0 0 / 0.4); }
+.patch[data-state='soon'] .jack { visibility: hidden; }
+.hub-plate { box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--border); background-image: radial-gradient(circle at 1px 1px, var(--field-line) 1.5px, transparent 0); background-size: 12px 12px; }
+.cord { fill: none; stroke-width: 5.5; stroke-linecap: round; transition: d 620ms var(--ease-out-expo); }
+.cord-thin { stroke-width: 3.5; }
+.cord-shadow { stroke: oklch(0 0 0 / 0.28); stroke-width: 6; translate: 0 5px; filter: blur(3px); }
+.cord-flow { fill: none; stroke: oklch(1 0 0 / 0.75); stroke-width: 2; stroke-linecap: round; }
+.plug { animation: plug 3.6s ease-in-out infinite alternate; }
+@keyframes plug { from { rotate: -5deg; } to { rotate: 5deg; } }
+@media (prefers-reduced-motion: reduce) { .plug { animation: none; } .cord { transition: none; } }
