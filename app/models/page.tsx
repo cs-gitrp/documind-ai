@@ -1,8 +1,12 @@
 'use client'
 
+import '@/components/models/models.css'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
-import { GithubIcon, PageHeader } from '@/components/shared/brand'
+import { GithubIcon, btn } from '@/components/shared/brand'
+import { Blank, Page, PageTitle } from '@/components/shared/page'
+import { Specimen } from '@/components/models/specimen'
+import { useReveal } from '@/lib/motion'
 import { API_BASE } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -31,10 +35,10 @@ interface ModelInfo {
 
 const REPO = 'https://github.com/cs-gitrp/documind-backend/tree/main/training'
 const STATUS = {
-  in_use: { label: 'In use', className: 'border-success/40 text-success' },
-  hybrid: { label: 'In use with an LLM', className: 'border-brand/40 text-brand' },
-  trained: { label: 'Trained, not the default', className: 'border-border text-foreground' },
-  planned: { label: 'Planned', className: 'border-border text-muted-foreground' },
+  in_use: { label: 'In use', className: 'text-success' },
+  hybrid: { label: 'In use, with a bigger model beside it', className: 'text-success' },
+  trained: { label: 'Trained, but not the default', className: 'text-muted-foreground' },
+  planned: { label: 'Planned', className: 'text-muted-foreground' },
 } as const
 
 /** F1 scores read as decimals; agreement and precision as percentages. */
@@ -42,96 +46,98 @@ function fmt(metric: string, v: number) {
   return /F1/.test(metric) ? v.toFixed(3) : `${(v * 100).toFixed(1)}%`
 }
 
-function ModelCard({ m }: { m: ModelInfo }) {
-  const h = m.headline
-  const s = STATUS[m.status] ?? STATUS.planned          // a status this page doesn't know yet: shown quietly, never a crash
+/** The model against what it replaced, as two lanes to the same finish line. */
+function Race({ h }: { h: NonNullable<ModelInfo['headline']> }) {
+  const ref = useReveal<HTMLDivElement>()
+  const lanes = [
+    { name: h.model_name ?? 'This model', v: h.model, best: h.model >= h.baseline },
+    { name: h.baseline_name, v: h.baseline, best: h.baseline > h.model },
+  ]
   return (
-    <article className="flex flex-col rounded-xl border border-border bg-card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="label-mono">{m.id}</p>
-          <h2 className="mt-1 text-lg font-medium">{m.name}</h2>
-        </div>
-        <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-xs', s.className)}>{s.label}</span>
+    <div ref={ref} className="mt-9">
+      <p className="text-[14px] text-muted-foreground">{h.metric}</p>
+      <div className="mt-3 space-y-3">
+        {lanes.map((l, i) => (
+          <div key={l.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-1.5">
+            <span className={cn('text-[15px] first-letter:uppercase', i === 0 ? 'font-medium' : 'text-muted-foreground')}>{l.name}</span>
+            <span className={cn('font-display tabular-nums', i === 0 ? 'text-[2.2rem]' : 'text-[1.4rem] text-muted-foreground')}>{fmt(h.metric, l.v)}</span>
+            <div className="lane col-span-2" style={{ ['--v' as string]: l.v, ['--lane' as string]: i === 0 ? 'var(--viz-emph)' : 'var(--viz-muted)', ...(i > 0 && { height: '1.1rem' }) }}>
+              <span />
+            </div>
+          </div>
+        ))}
       </div>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{m.role}</p>
-
-      {h ? (
-        <div className="mt-4 rounded-lg border border-border bg-surface/60 p-4">
-          <p className="text-xs text-muted-foreground">{h.metric}</p>
-          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
-            <span className="text-3xl font-semibold tracking-[-0.02em] tabular-nums">{fmt(h.metric, h.model)}</span>
-            <span className="text-sm text-muted-foreground">{h.model_name ?? 'model'}</span>
-          </p>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            vs <span className="tabular-nums text-foreground">{fmt(h.metric, h.baseline)}</span> {h.baseline_name}
-            {h.difference_ci && (
-              <span className="ml-1 font-mono text-xs">
-                (difference 95% CI {h.difference_ci[0] >= 0 ? '+' : ''}
-                {h.difference_ci[0].toFixed(2)} to +{h.difference_ci[1].toFixed(2)})
-              </span>
-            )}
-          </p>
-        </div>
-      ) : (
-        <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-          Not trained yet. It ships only if it beats the current model on the retrieval benchmark; both numbers will be
-          published either way.
+      {h.difference_ci && (
+        <p className="mt-3 text-[13px] text-muted-foreground">
+          Better by {h.difference_ci[0].toFixed(2)} to {h.difference_ci[1].toFixed(2)}, with 95% confidence.
         </p>
       )}
+    </div>
+  )
+}
 
-      {m.facts.length > 0 && (
-        <ul className="mt-4 space-y-1.5 text-sm">
-          {m.facts.map((f) => (
-            <li key={f} className="flex gap-2">
-              <span className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground" aria-hidden="true" />
-              <span>{f}</span>
-            </li>
+function ModelSpread({ m, flip }: { m: ModelInfo; flip: boolean }) {
+  const s = STATUS[m.status] ?? STATUS.planned // a status this page doesn't know yet: shown quietly, never a crash
+  const spec: [string, React.ReactNode][] = [
+    ['Grown from', <span key="b" className="[overflow-wrap:anywhere]">{m.base}</span>],
+    ['By', m.method],
+    ['Speaks', m.languages.map((l) => LANGUAGE[l] ?? l).join(', ')],
+    ['Licence', m.license],
+    ...(m.size_mb ? ([['Weighs', `${m.size_mb} MB`]] as [string, React.ReactNode][]) : []),
+    ...(m.hub
+      ? ([
+          [
+            'Get it',
+            <a key="h" href={`https://huggingface.co/${m.hub.repo}/tree/${m.hub.revision}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-brand">
+              {m.hub.repo} <ArrowUpRight className="size-3.5" />
+            </a>,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
+  ]
+  return (
+    <article className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(2.5rem,6vw,7rem)] gap-y-10 border-t border-border py-20 first:border-t-0 first:pt-4 lg:grid-cols-2">
+      <div className={cn('lg:sticky lg:top-10', flip && 'lg:order-2')}>
+        <Specimen id={m.id} planned={m.status === 'planned'} />
+      </div>
+      <div className="min-w-0">
+        <p className={cn('text-[14px]', s.className)}>{s.label}</p>
+        <h2 className="mt-2 font-display text-[clamp(2rem,1.2rem+2.2vw,3.2rem)]">{m.name}</h2>
+        <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-muted-foreground">{m.role}.</p>
+
+        {m.headline ? (
+          <Race h={m.headline} />
+        ) : (
+          <p className="mt-8 max-w-xl text-[15px] leading-relaxed">
+            Not trained yet. It goes in only if it beats what’s there now on the benchmark, and both numbers are published either way.
+          </p>
+        )}
+
+        {m.facts.length > 0 && (
+          <ul className="mt-9 space-y-2.5 text-[16px]">
+            {m.facts.map((f) => (
+              <li key={f} className="flex gap-3.5">
+                <span className="mt-[0.7em] h-px w-4 shrink-0 bg-brand" aria-hidden="true" />
+                {f}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <dl className="mt-10 divide-y divide-border border-y border-border text-[14px]">
+          {spec.map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 py-2.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd>{v}</dd>
+            </div>
           ))}
-        </ul>
-      )}
-
-      <div className="mt-auto pt-5">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-4 text-xs [&>div]:min-w-0">
-        <div className="col-span-2">
-          <dt className="text-muted-foreground">Base and method</dt>
-          <dd className="mt-0.5 truncate" title={`${m.base} · ${m.method}`}>
-            <span className="font-mono">{m.base}</span> · {m.method}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Languages</dt>
-          <dd className="mt-0.5">{m.languages.join(', ')}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Licence · size</dt>
-          <dd className="mt-0.5">
-            {m.license}
-            {m.size_mb ? ` · ${m.size_mb} MB` : ''}
-          </dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-muted-foreground">Model card</dt>
-          <dd className="mt-0.5">
-            {m.hub ? (
-              <a
-                href={`https://huggingface.co/${m.hub.repo}/tree/${m.hub.revision}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono hover:underline"
-              >
-                {m.hub.repo} <ArrowUpRight className="size-3" />
-              </a>
-            ) : (
-              <span className="text-muted-foreground">{m.status === 'planned' ? '·' : 'Not published yet'}</span>
-            )}
-          </dd>
-        </div>
-      </dl>
+        </dl>
       </div>
     </article>
   )
 }
+
+const LANGUAGE: Record<string, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish' }
 
 export default function ModelsPage() {
   const [models, setModels] = useState<ModelInfo[] | null>(null)
@@ -151,37 +157,34 @@ export default function ModelsPage() {
   }, [])
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
-      <PageHeader
-        eyebrow="Learn"
-        title="Models"
-        description="The small models DocuMind trained or adapted, each measured against what it replaces. Numbers come from the evaluation results in the repository, never typed by hand."
+    <Page>
+      <PageTitle
+        title={'Small models,\none *job* each'}
         actions={
-          <a
-            href={REPO}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-muted"
-          >
-            <GithubIcon className="size-4" /> Training code
+          <a href={REPO} target="_blank" rel="noopener noreferrer" className={cn(btn.secondary, '!h-11')}>
+            <GithubIcon className="size-4" /> How they were trained
           </a>
         }
-      />
-      {models ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {models.map((m) => (
-            <ModelCard key={m.id} m={m} />
-          ))}
-        </div>
-      ) : error ? (
-        <p className="rounded-lg border border-border p-6 text-sm text-muted-foreground">{error}</p>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-80 animate-pulse rounded-xl border border-border bg-muted/40" />
-          ))}
-        </div>
-      )}
-    </div>
+      >
+        DocuMind trained or adapted these to run fast and cheaply beside the big one. Each is measured against what it replaced, and where it loses, that’s here too.
+      </PageTitle>
+
+      <div className="mt-20">
+        {models ? (
+          models.map((m, i) => <ModelSpread key={m.id} m={m} flip={i % 2 === 1} />)
+        ) : error ? (
+          <Blank>
+            <p className="font-display text-2xl">The models aren’t available</p>
+            <p className="mt-2 text-[15px] text-muted-foreground">{error}</p>
+          </Blank>
+        ) : (
+          <div className="grid gap-16 lg:grid-cols-2" aria-busy="true">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-96 animate-pulse rounded-lg border-[1.5px] border-dashed border-border" style={{ animationDelay: `${i * 150}ms` }} />
+            ))}
+          </div>
+        )}
+      </div>
+    </Page>
   )
 }
