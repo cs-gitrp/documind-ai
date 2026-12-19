@@ -1,0 +1,124 @@
+/* The colophon: the last page of the book, signed (components/layout/colophon.tsx) */
+.colophon {
+  --sign-ink: oklch(0.31 0.075 262); /* fountain-pen blue-black on paper */
+  padding: 72px clamp(16px, 4vw, 56px) 28px;
+}
+.dark .colophon { --sign-ink: oklch(0.9 0.03 250); }
+
+.colophon-page {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: end;
+  padding: clamp(28px, 4vw, 56px);
+  border-radius: 28px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+/* a second sheet under it, so it reads as the last page of a stack and not a box */
+.colophon-page::before {
+  content: '';
+  position: absolute;
+  inset: 10px -8px -10px 8px;
+  z-index: -1;
+  border-radius: 28px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  rotate: 0.6deg;
+}
+
+.colophon-title {
+  margin-top: 14px;
+  font-size: clamp(2rem, 1.2rem + 2.6vw, 3.4rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.colophon-lede { margin-top: 16px; max-width: 34ch; font-size: 16px; line-height: 1.5; color: var(--muted-foreground); }
+
+/* GitHub, LinkedIn, Email: round stamps that open into their names */
+.colophon-ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.way {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  box-shadow: var(--shadow-sm);
+  transition: color 200ms, border-color 200ms, transform 420ms var(--ease-out-expo);
+}
+.way-icon { width: 17px; height: 17px; flex: none; transition: transform 520ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+.way-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0;
+  transition: max-width 420ms var(--ease-out-expo), opacity 260ms, margin 420ms var(--ease-out-expo);
+}
+.way:is(:hover, :focus-visible) { color: var(--foreground); border-color: color-mix(in oklch, var(--foreground) 28%, transparent); transform: translateY(-2px); }
+.way:is(:hover, :focus-visible) .way-icon { transform: rotate(-10deg) scale(1.08); }
+.way:is(:hover, :focus-visible) .way-label { max-width: 6rem; opacity: 1; margin-left: 8px; }
+.way:active { transform: translateY(0) scale(0.96); }
+/* touch has no hover: the names are always there */
+@media (hover: none) {
+  .way-label { max-width: 6rem; opacity: 1; margin-left: 8px; }
+}
+
+/* the signature block, like the foot of a signed document */
+.colophon-sign { display: flex; flex-direction: column; align-items: stretch; }
+.colophon-thanks {
+  font-family: var(--font-newsreader), Georgia, serif;
+  font-style: italic;
+  font-size: 19px;
+  color: var(--muted-foreground);
+}
+.signature { display: block; width: 100%; max-width: 440px; height: auto; margin-top: 6px; overflow: visible; }
+.signature-name {
+  font-family: var(--font-signature), cursive;
+  font-size: 128px;
+  fill: var(--sign-ink);
+}
+.signature-swash { fill: none; stroke: var(--sign-ink); stroke-width: 2.6; stroke-linecap: round; }
+.signature-dot { fill: var(--brand); transform-box: fill-box; transform-origin: center; scale: 0; transition: scale 560ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+.signature[data-done] .signature-dot { scale: 1; }
+.colophon-signed {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in oklch, var(--foreground) 22%, transparent);
+  max-width: 440px;
+}
+
+.colophon-foot {
+  max-width: 1120px;
+  margin: 40px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.colophon-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.colophon-links a { display: inline-flex; align-items: center; gap: 2px; transition: color 160ms; }
+.colophon-links a:hover { color: var(--foreground); }
+.colophon-links svg { width: 12px; height: 12px; }
+.colophon-type { flex-basis: 100%; font-size: 12px; opacity: 0.75; }
+
+@media (max-width: 820px) {
+  .colophon { padding-top: 64px; }
+  .colophon-page { grid-template-columns: 1fr; gap: 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .way, .way-icon, .way-label, .signature-dot { transition: none; }
+}

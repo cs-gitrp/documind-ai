@@ -203,7 +203,10 @@ The streaming chat response is consumed as a `ReadableStream` — tokens are app
 
 ## License
 
-This project is for educational and portfolio purposes.
+© 2026 Chandan Singh. All rights reserved.
+
+The code is public to be read, not reused: copying, redeploying or presenting any part of DocuMind as
+your own needs written permission. See [LICENSE](LICENSE).
 
 ## Author
 

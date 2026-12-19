@@ -122,7 +122,7 @@ export default function PrivacyPage() {
           title: 'Questions',
           body: (
             <p>
-              DocuMind is run by one person as an open project. The quickest way to ask about your privacy is to <ReportLink>open an issue on GitHub</ReportLink>. Issues are public, so please leave private details out.
+              DocuMind is made and run by one person, Chandan Singh. The quickest way to ask about your privacy is to <ReportLink>open an issue on GitHub</ReportLink>. Issues are public, so please leave private details out.
             </p>
           ),
         },

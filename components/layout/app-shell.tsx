@@ -9,6 +9,7 @@ import { ConfirmProvider } from '@/components/shared/confirm'
 import { Dock, RunningHead } from './running-head'
 import { CommandPalette } from './command-palette'
 import { ServerWakeCard } from './server-status'
+import { COLOPHON_PAGES, Colophon } from './colophon'
 
 /** PRD 2.3: the installable app reads offline (public/sw.js). Production builds only: dev reloads stay untouched. */
 function OfflineSupport() {
@@ -95,6 +96,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         <main id="main" className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-background scrollbar-thin">
           <ServerWakeCard />
           {children}
+          {COLOPHON_PAGES.has(pathname) && <Colophon />}
         </main>
       </ViewTransition>
 

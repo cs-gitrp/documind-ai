@@ -9,7 +9,7 @@ export default function TermsPage() {
   return (
     <Plain
       title={'The *terms*'}
-      updated="11 December 2026"
+      updated="14 December 2026"
       short={[
         'DocuMind is free to use, and comes as it is.',
         'It can be wrong. Check the source before you rely on an answer.',
@@ -34,6 +34,16 @@ export default function TermsPage() {
               <p>What you add stays yours. By adding it, you let DocuMind store it, read it, and send parts of it to the services it needs to answer you, as the <Link href="/privacy">privacy page</Link> describes.</p>
               <p>Add only documents you have the right to use. Please don’t add other people’s private information without their permission.</p>
               <p>DocuMind isn’t storage: documents are deleted after 7 days, so keep your own copies.</p>
+            </>
+          ),
+        },
+        {
+          id: 'whose',
+          title: 'Whose it is',
+          body: (
+            <>
+              <p>DocuMind, its code, design, words and pictures, was made by Chandan Singh, who keeps all rights to it. The source is public so you can read how it works, not so it can be reused.</p>
+              <p>Please don’t copy it, host your own copy, or present any part of it as your own work without written permission.</p>
             </>
           ),
         },
