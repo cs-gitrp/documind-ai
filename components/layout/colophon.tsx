@@ -37,10 +37,10 @@ export function Colophon() {
         <div className="colophon-made">
           <p className="label-mono">Colophon</p>
           <h2 id="colophon-title" className="colophon-title">
-            Made by hand, <span className="accent-word">one page at a time.</span>
+            Nothing here is <span className="accent-word">accidental.</span>
           </h2>
           <p ref={reveal} className="colophon-lede">
-            Designed, written and built <span className="colophon-mark">end to end</span> by one person: <strong>Chandan Singh</strong>.
+            Designed, written, measured and refined, <span className="colophon-mark">end to end</span>, until every part belonged.
           </p>
           <div className="colophon-ways" aria-label="Find Chandan">
             <a className="way" href={GITHUB} target="_blank" rel="noopener noreferrer me" aria-label="GitHub">

@@ -39,10 +39,11 @@
   font-weight: 600;
   text-wrap: balance;
 }
-.colophon-lede { margin-top: 18px; max-width: 30ch; font-size: clamp(17px, 15px + 0.4vw, 20px); line-height: 1.45; letter-spacing: -0.01em; color: var(--muted-foreground); text-wrap: pretty; }
+.colophon-lede { margin-top: 18px; max-width: 32ch; font-size: clamp(17px, 15px + 0.4vw, 20px); line-height: 1.45; letter-spacing: -0.01em; color: var(--muted-foreground); text-wrap: pretty; }
 .colophon-lede strong { font-weight: 600; color: var(--foreground); }
 /* "end to end", underlined with the highlighter as the page comes into view: the claim the whole footer stands on */
 .colophon-mark {
+  white-space: nowrap;
   color: var(--foreground);
   font-weight: 500;
   background: linear-gradient(var(--highlight), var(--highlight)) no-repeat 0 72% / 0% 0.62em;
