@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, FileText, Globe, Hash, Mail, Puzzle, Send, SquareKanban, Triangle } from 'lucide-react'
+import { Asterisk, Bot, CalendarDays, FileText, Globe, Hash, Mail, MessageCircle, Puzzle, Send, SquareKanban, Triangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GithubIcon } from '@/components/shared/brand'
 import { GoogleDriveIcon } from '@/components/shared/google-drive-icon'
@@ -14,7 +14,7 @@ export function NotionMark({ className }: { className?: string }) {
   )
 }
 
-/** Each app's mark and the tint its tile and orbit glow use. */
+/** Each app's mark and the tint of its tile. */
 export const APPS: Record<string, { tint: string; mark: (cls: string) => React.ReactNode }> = {
   notion: { tint: '#9b9a97', mark: (c) => <NotionMark className={c} /> },
   drive: { tint: '#1fa463', mark: (c) => <GoogleDriveIcon className={c} /> },
@@ -22,6 +22,8 @@ export const APPS: Record<string, { tint: string; mark: (cls: string) => React.R
   web: { tint: '#5b8def', mark: (c) => <Globe className={cn(c, 'text-[#3f6fd8]')} strokeWidth={1.8} /> },
   extension: { tint: '#e2552b', mark: (c) => <Puzzle className={cn(c, 'text-[#d9461c]')} strokeWidth={1.8} /> },
   assistants: { tint: '#c06a3a', mark: (c) => <Bot className={cn(c, 'text-[#b4582a]')} strokeWidth={1.8} /> },
+  claude: { tint: '#c96442', mark: (c) => <Asterisk className={cn(c, 'text-[#c15f3c]')} strokeWidth={2.2} /> },
+  chatgpt: { tint: '#10a37f', mark: (c) => <MessageCircle className={cn(c, 'text-[#0e8f70]')} strokeWidth={1.9} /> },
   calendar: { tint: '#4285f4', mark: (c) => <CalendarDays className={cn(c, 'text-[#3b76d9]')} strokeWidth={1.8} /> },
   linear: { tint: '#5e6ad2', mark: (c) => <SquareKanban className={cn(c, 'text-[#5e6ad2]')} strokeWidth={1.8} /> },
   atlassian: { tint: '#2684ff', mark: (c) => <Triangle className={cn(c, 'text-[#2a6fd6]')} strokeWidth={1.8} /> },

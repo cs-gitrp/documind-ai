@@ -1,5 +1,6 @@
 'use client'
 
+import { useKeptUntil } from '@/lib/features'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -208,6 +209,7 @@ export function CoverCard({ doc, picked, picking, onPick, ...handlers }: Documen
 }
 
 export function DocumentRow({ doc, picked, onPick, ...handlers }: DocumentHandlers & { doc: DocumentItem; picked: boolean; onPick: () => void }) {
+  const kept = useKeptUntil(doc.demo ? undefined : doc.uploadedAt)
   return (
     <div className={cn('group relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-5 py-3 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_6rem_7rem_auto]', picked && 'bg-brand-soft')}>
       <button className="absolute inset-0 cursor-pointer" onClick={() => handlers.onOpenDetails(doc)} aria-label={`Open ${doc.filename}`} />
@@ -222,7 +224,7 @@ export function DocumentRow({ doc, picked, onPick, ...handlers }: DocumentHandle
         </p>
       </div>
       <span className="pointer-events-none hidden text-right text-[13px] tabular-nums text-muted-foreground sm:block">{formatBytes(doc.sizeBytes)}</span>
-      <span className="pointer-events-none hidden text-right text-[13px] text-muted-foreground sm:block">{timeAgo(doc.uploadedAt)}</span>
+      <span className="pointer-events-none hidden text-right text-[13px] text-muted-foreground sm:block">{kept && kept.left <= 2 ? <span className="text-warning">{kept.left <= 1 ? 'Goes tomorrow' : `Goes ${kept.day}`}</span> : timeAgo(doc.uploadedAt)}</span>
       <div className="relative flex items-center gap-1">
         {doc.status === 'indexed' && (
           <Link href={`/chat?docId=${doc.id}`} className="hidden h-8 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground sm:inline-flex">

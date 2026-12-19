@@ -11,6 +11,7 @@ import { getDownloadUrl, getEvalSummary } from '@/lib/api'
 import { collectionHref } from '@/lib/collection-href'
 import { formatBytes, formatDay, isDriveUrl, isNotionUrl, pct, plural, wholeWords } from '@/lib/format'
 import type { CollectionItem, DocumentItem, EvalSummary } from '@/lib/types'
+import { useKeptUntil } from '@/lib/features'
 import { DocumentMenu, SampleBadge, type DocumentHandlers } from './document-card'
 import { PrivacyBadge } from './privacy-dialog'
 import { Cover, kindOf, titleOf } from './cover'
@@ -32,6 +33,7 @@ export function DocumentSheet({
 }) {
   const [evalSummary, setEvalSummary] = useState<EvalSummary | null | undefined>(undefined)
   const docId = doc?.id
+  const kept = useKeptUntil(doc && !doc.demo ? doc.uploadedAt : undefined)
 
   useEffect(() => {
     if (!open || !docId) return
@@ -62,7 +64,13 @@ export function DocumentSheet({
             <SheetDescription className="mt-4 text-[15px] leading-relaxed">
               {ready ? (
                 <>
-                  {plural(doc.pages, 'page')}, cut into {plural(doc.chunks, 'passage')} you can ask about. {formatBytes(doc.sizeBytes)}, added {formatDay(doc.uploadedAt)}.
+                  {plural(doc.pages, 'page')}, cut into {plural(doc.chunks, 'passage')} you can ask about. {formatBytes(doc.sizeBytes)}, added {formatDay(doc.uploadedAt)}
+                  {kept ? (
+                    <>
+                      , <span className={cn(kept.left <= 2 && 'font-medium text-warning')}>kept until {kept.day}</span>
+                    </>
+                  ) : null}
+                  .
                 </>
               ) : failed ? (
                 <span className="flex items-start gap-2 text-destructive">

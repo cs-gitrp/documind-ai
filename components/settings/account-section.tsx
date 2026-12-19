@@ -65,7 +65,7 @@ export function AccountSection() {
     return (
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft">
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Sign in to keep your documents, chats and share links on every device. Everything you’ve added in this browser
+          Sign in to see the same documents, chats and share links on every device. Everything you’ve added in this browser
           moves into your account. You don’t need an account: DocuMind works the same without one.
         </p>
         <div className="flex flex-wrap gap-2">

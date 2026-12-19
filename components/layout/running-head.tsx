@@ -12,6 +12,7 @@ import { useFeatures } from '@/lib/features'
 import { useAccount } from '@/lib/account'
 import { GithubIcon, Kbd, LogoMark, Wordmark, btn } from '@/components/shared/brand'
 import { MarkerRow } from '@/components/shared/marker'
+import { ReportLink, useNews } from './news'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { NAV_ITEMS, isActive, turnTo, type NavItem } from './nav'
 
@@ -55,6 +56,7 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
   const here = more.find((n) => isActive(pathname, n.href))
   const [menu, setMenu] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const news = useNews()
 
   return (
     <header className="running-head relative z-30 flex h-[var(--bar)] shrink-0 items-center gap-2 border-b border-hairline bg-background px-3 sm:px-5 lg:px-7">
@@ -87,6 +89,7 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
             )}
           >
             {here?.name ?? 'More'}
+            {news && <span className="size-1.5 rounded-full bg-brand" title="There’s something new" />}
             <ChevronDown className="size-3.5 transition-transform duration-300 group-data-popup-open:rotate-180" />
           </Popover.Trigger>
           <Popover.Portal>
@@ -142,6 +145,7 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
 function MoreBody({ items, pathname, onGo }: { items: NavItem[]; pathname: string; onGo: () => void }) {
   const { storage, serverState } = useWorkspace()
   const { theme, setTheme } = useTheme()
+  const news = useNews()
   const used = storage ? Math.min(100, (storage.total_mb / (storage.max_mb || 100)) * 100) : 0
   return (
     <>
@@ -202,6 +206,20 @@ function MoreBody({ items, pathname, onGo }: { items: NavItem[]; pathname: strin
             </a>
           ))}
         </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 pb-1.5 pt-3 text-[13px] text-muted-foreground">
+        <Link href="/whats-new" onClick={onGo} className={cn('inline-flex items-center gap-2 hover:text-foreground', news && 'font-medium text-foreground')}>
+          What’s new {news && <span className="size-1.5 rounded-full bg-brand" />}
+        </Link>
+        <Link href="/privacy" onClick={onGo} className="hover:text-foreground">
+          Privacy
+        </Link>
+        <Link href="/terms" onClick={onGo} className="hover:text-foreground">
+          Terms
+        </Link>
+        <ReportLink onClick={onGo} className="ml-auto inline-flex items-center gap-0.5 hover:text-foreground">
+          Report a problem <ArrowUpRight className="size-3" />
+        </ReportLink>
       </div>
     </>
   )

@@ -15,7 +15,7 @@ type Kind = ConnectorTool['kind']
 /** What each app does with DocuMind, where the app itself doesn't list its tools here. */
 const DOES: Record<string, Kind[]> = {
   drive: ['import'], dropbox: ['import'], web: ['import'], extension: ['read', 'import'], assistants: ['read'], telegram: ['read', 'import'],
-  linear: ['read', 'act'], atlassian: ['read', 'act'], slack: ['act'], gmail: ['read', 'import'], docs: ['read', 'import'],
+  linear: ['read', 'act'], atlassian: ['read', 'act'], slack: ['act'], claude: ['read'], chatgpt: ['read'], gmail: ['read', 'import'], docs: ['read', 'import'],
 }
 const KIND: Record<Kind, { word: string; icon: typeof Eye; hint: string }> = {
   read: { word: 'Reads', icon: Eye, hint: 'DocuMind can look in it to answer you' },

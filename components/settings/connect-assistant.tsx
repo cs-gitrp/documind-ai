@@ -1,5 +1,6 @@
 'use client'
 
+import { useFeature } from '@/lib/features'
 import { useEffect, useState } from 'react'
 import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, LogIn, Unplug } from 'lucide-react'
 import { toast } from 'sonner'
@@ -164,6 +165,7 @@ export function ConnectAssistant() {
   const [creating, setCreating] = useState(false)
   // A1: signed in, the assistant gets its own revocable key for the account (shown once); anonymous, the browser's id.
   const signedIn = useAccount().status === 'signed_in'
+  const inside = useFeature('assistant_sign_in') // adding DocuMind from inside Claude or ChatGPT: until it's set up, on its way
   useEffect(() => setKey(signedIn ? '' : getClientId()), [signedIn])
 
   const createKey = async () => {
@@ -190,12 +192,14 @@ export function ConnectAssistant() {
         <div className="flex gap-3 px-4 py-3.5">
           <LogIn className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1 text-sm">
-            <p className="font-medium">Claude.ai, ChatGPT and other apps that sign in</p>
+            <p className="font-medium">Inside Claude and ChatGPT{!inside && <span className="ml-2 font-normal text-muted-foreground">Coming soon</span>}</p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
-              Add a custom connector with the server URL below. The app opens DocuMind to ask your OK, so there’s no key to copy.
+              {inside
+                ? 'Add a custom connector with the server URL below. The app opens DocuMind to ask your OK, so there’s no key to copy.'
+                : 'You’ll add DocuMind from inside the app and approve it here, with no key to copy. Until then, use a key below.'}
             </p>
           </div>
-          <CopyButton text={`${API_BASE.replace(/\/$/, '')}/mcp`} label="Copy server URL for sign-in" />
+          {inside && <CopyButton text={`${API_BASE.replace(/\/$/, '')}/mcp`} label="Copy server URL for sign-in" />}
         </div>
         <SignedInAssistants />
       </div>

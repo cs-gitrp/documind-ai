@@ -227,6 +227,8 @@ export interface FeatureInfo {
   features: Record<string, boolean>
   quota: Record<string, { used: number; budget: number | null; left_pct: number | null }>
   gpu: { zerogpu: boolean; enabled: boolean }
+  /** days a document is kept; null or missing where nothing is deleted */
+  retention_days?: number | null
 }
 
 export interface SessionItem {

@@ -558,7 +558,7 @@ export function ConnectorSheet({
         {c.status === 'planned' && (
           <Section title="Coming next" icon={PenLine}>
             <dl className="grid gap-3 text-sm">
-              <div><dt className="text-xs text-muted-foreground">Planned step</dt><dd>{c.phase}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">When</dt><dd>{c.phase === 'Next' ? 'It’s next: being set up now.' : 'Planned, after what’s next.'}</dd></div>
               <div><dt className="text-xs text-muted-foreground">How it will connect</dt><dd>{c.how}</dd></div>
               <div><dt className="text-xs text-muted-foreground">What DocuMind will see</dt><dd>{c.sees}</dd></div>
             </dl>

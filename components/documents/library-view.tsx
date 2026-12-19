@@ -6,7 +6,7 @@ import { ArrowUpDown, CornerDownLeft, FolderPlus, Loader2, MessagesSquare, Plus,
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { addToCollection, deleteDocument, listCollections, searchPassages } from '@/lib/api'
-import { useFeature } from '@/lib/features'
+import { useFeature, useFeatures } from '@/lib/features'
 import { formatBytes, plural } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
 import type { CollectionItem, DocumentItem, PassageHit } from '@/lib/types'
@@ -37,6 +37,7 @@ const isFailed = (d: DocumentItem) => d.status === 'failed' || d.status === 'err
 
 /** The library: search it like a sentence, see it as a shelf, covers or a list, and put things in from anywhere. */
 export function LibraryView({ documents, loading, autoUpload = false }: { documents: DocumentItem[]; loading: boolean; autoUpload?: boolean }) {
+  const keptDays = useFeatures()?.retention_days
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('recent')
@@ -162,6 +163,7 @@ export function LibraryView({ documents, loading, autoUpload = false }: { docume
             ) : (
               <>
                 {plural(documents.length, 'document')}, {plural(pages, 'page')}, {formatBytes(bytes)}. Search names, or the words inside.
+                {keptDays ? <span className="block">Documents are kept for {keptDays} days, then deleted. Keep your own copies.</span> : null}
               </>
             )}
           </p>

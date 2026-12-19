@@ -12,17 +12,23 @@ const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin']
 // the book italic: one accent word in a headline
 const newsreader = Newsreader({ variable: '--font-newsreader', subsets: ['latin'], style: ['italic'], weight: ['400'] })
 
+// the public address, for link previews: Vercel says it, or NEXT_PUBLIC_SITE_URL does
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3100')
+const ABOUT = 'Ask your documents anything. Every answer shows you the exact line it came from.'
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   applicationName: 'DocuMind', // the browser extension knows DocuMind's own pages by it
   title: {
     default: 'DocuMind: answers grounded in your documents',
     template: '%s · DocuMind',
   },
-  description:
-    'Upload PDFs, Word files and text. Ask questions in plain language and get answers with the exact passages they came from.',
+  description: ABOUT,
+  openGraph: { type: 'website', siteName: 'DocuMind', title: 'Ask your documents anything', description: ABOUT, images: [{ url: '/og.png', width: 1200, height: 630, alt: 'DocuMind: ask your documents anything' }] },
+  twitter: { card: 'summary_large_image', title: 'Ask your documents anything', description: ABOUT, images: ['/og.png'] },
   icons: {
     icon: '/icon.svg',
-    apple: '/apple-icon.png?v=1',
+    apple: '/apple-icon.png?v=2',
   },
 }
 

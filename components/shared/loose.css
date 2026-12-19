@@ -1,0 +1,12 @@
+/* ── A cord that has come out of its socket ── */
+.loose-cord { position: absolute; right: clamp(0.5rem, 14vw, 18rem); top: 0; width: clamp(170px, 22vw, 290px); overflow: visible; pointer-events: none; }
+.loose-swing { transform-origin: 120px -20px; animation: loose-swing 4.6s ease-in-out infinite alternate; }
+@keyframes loose-swing { from { rotate: -4.5deg; } to { rotate: 4.5deg; } }
+.loose-cord path { fill: none; stroke-linecap: round; }
+.loose-line { stroke: oklch(0.62 0.17 38); stroke-width: 9; }
+.loose-shade { stroke: oklch(0 0 0 / 0.22); stroke-width: 11; transform: translate(6px, 9px); }
+.loose-shine { stroke: oklch(1 0 0 / 0.28); stroke-width: 2; transform: translate(-2.5px, -1px); }
+.loose-plug { fill: oklch(0.62 0.17 38); }
+.loose-mark { position: absolute; right: -0.04em; bottom: -0.24em; font: italic 400 clamp(12rem, 34vw, 30rem) / 1 var(--font-newsreader), Georgia, serif; letter-spacing: -0.06em; color: color-mix(in oklch, var(--foreground) 5%, transparent); pointer-events: none; user-select: none; }
+@media (max-width: 48rem) { .loose-cord { right: -1.5rem; opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .loose-swing { animation: none; } }

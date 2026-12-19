@@ -4,7 +4,7 @@
 
 DocuMind answers questions from your own documents. You give it PDFs, Word files, scans, web pages or videos, then ask in plain words. Every answer is written from the documents you gave it and points to the exact place it came from, so you can check it yourself. If your documents don't contain the answer, DocuMind says so instead of guessing.
 
-It works in the browser, with no installation. There is also a browser extension, a Telegram bot, and a connection for AI assistants such as Claude, Cursor and VS Code, all reading the same library.
+It works in the browser, with no installation. There is also a browser extension, a Telegram bot, and a connection for AI coding assistants such as Claude Code, Cursor and VS Code, all reading the same library.
 
 ## Getting started
 
@@ -85,9 +85,9 @@ To share one library between the extension and the website, open Connectors, cho
 
 Open Connectors and choose Telegram to link DocuMind's Telegram bot to your library. Then you can ask questions from your phone by message or voice note, and send the bot a file to add it.
 
-## Using DocuMind from Claude, Cursor or VS Code
+## Using DocuMind from Claude Code, Cursor or VS Code
 
-Open Connectors and choose Claude, Cursor, VS Code. DocuMind gives you the settings to paste into your assistant. The assistant can then search your library, quote it with citations and fact-check its own answers against it. It can read your library but not change it.
+Open Connectors and choose Claude Code, Cursor, VS Code. DocuMind gives you the settings to paste into your assistant. The assistant can then search your library, quote it with citations and fact-check its own answers against it. It can read your library but not change it. Adding DocuMind from inside the Claude and ChatGPT apps is coming soon.
 
 ## Privacy
 
@@ -95,7 +95,7 @@ You don't need an account. Without one, your library belongs to the browser you 
 
 To write an answer, the question and the passages it needs are sent to AI model providers. Private mode, in Settings, runs a smaller model inside your own browser instead, so no outside AI service sees your question or the answer. It needs a recent browser and graphics card, and downloads the model once.
 
-DocuMind warns you when a document contains personal data such as names or phone numbers. Text inside documents is never followed as an instruction. In Settings you can delete all your documents at any time.
+DocuMind warns you when a document contains personal data such as names or phone numbers. Text inside documents is never followed as an instruction. In Settings you can delete all your documents at any time. The Privacy page, under More, says exactly what is kept, for how long, and who else sees it.
 
 ## Benchmarks and models
 
@@ -104,6 +104,10 @@ The Benchmarks page shows how well DocuMind finds the right passage and how ofte
 ## Handy shortcuts
 
 Ctrl and K finds any document, chat or page. Ctrl and the backslash key shows or hides your conversations in Ask. Alt, Shift and D opens the browser extension.
+
+## What's new, and reporting a problem
+
+What's new, under More, lists what has changed and what is coming next. Report a problem, beside it, opens a form on GitHub that anyone can read, so leave private details out.
 
 ## Who made it
 

@@ -425,7 +425,7 @@ export default function SettingsPage() {
           </Group>
           <Group id="you" title="You and your apps">
       {hasAccount && (
-        <Section title="Account" description="Optional. Keeps your library on every device you sign in on.">
+        <Section title="Account" description="Optional. The same library on every device you sign in on.">
           <div id="account" className="scroll-mt-24">
             <AccountSection />
           </div>
@@ -442,7 +442,7 @@ export default function SettingsPage() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">Open Connectors</span>
-              <span className="block text-xs text-muted-foreground">Connect Notion, pair the extension, or create a key for Claude, Cursor or VS Code.</span>
+              <span className="block text-xs text-muted-foreground">Connect Notion, pair the extension, or create a key for Claude Code, Cursor or VS Code.</span>
             </span>
             <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
           </Link>
@@ -495,7 +495,7 @@ export default function SettingsPage() {
             help="Words shared by neighbours, so a sentence on the edge is never lost."
           />
           <ChunkPreview size={draft.chunk_size} overlap={draft.chunk_overlap} />
-          <p className="text-xs text-muted-foreground">These settings are shared by everyone using this DocuMind server.</p>
+          <p className="text-xs text-muted-foreground">These are yours: they change nothing for anyone else.</p>
         </div>
         <SaveRow show={chunkDirty} saving={saving} onSave={save} onDiscard={discard} />
       </Section>
