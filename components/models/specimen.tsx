@@ -92,11 +92,11 @@ function Entities() {
 const SHOWS: Record<string, () => React.ReactNode> = { M1: Intent, M2: Verifier, M4: Entities }
 
 /** A small model, doing its one job, on a sheet of paper. */
-export function Specimen({ id, planned }: { id: string; planned: boolean }) {
+export function Specimen({ id, n, planned }: { id: string; n: number; planned: boolean }) {
   const Show = SHOWS[id]
   return planned || !Show ? (
     <div className="flex min-h-72 items-end rounded-[4px] border-[1.5px] border-dashed border-foreground/20 p-8 lg:min-h-[24rem]">
-      <span className="specimen-id text-foreground/15">{id}</span>
+      <span className="specimen-id text-foreground/15">{planned ? 'next' : n}</span>
     </div>
   ) : (
     <div className="sheet specimen relative flex min-h-72 flex-col p-8 sm:p-10 lg:min-h-[24rem]">
@@ -105,7 +105,7 @@ export function Specimen({ id, planned }: { id: string; planned: boolean }) {
       </div>
       <p className="mt-8 flex items-end justify-between gap-4 text-[13px] text-muted-foreground">
         An example of what it does
-        <span className="specimen-id text-foreground/10">{id}</span>
+        <span className="specimen-id text-foreground/10">{n}</span>
       </p>
     </div>
   )

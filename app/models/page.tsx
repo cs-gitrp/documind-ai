@@ -76,7 +76,7 @@ function Race({ h }: { h: NonNullable<ModelInfo['headline']> }) {
   )
 }
 
-function ModelSpread({ m, flip }: { m: ModelInfo; flip: boolean }) {
+function ModelSpread({ m, n, flip }: { m: ModelInfo; n: number; flip: boolean }) {
   const s = STATUS[m.status] ?? STATUS.planned // a status this page doesn't know yet: shown quietly, never a crash
   const spec: [string, React.ReactNode][] = [
     ['Grown from', <span key="b" className="[overflow-wrap:anywhere]">{m.base}</span>],
@@ -98,7 +98,7 @@ function ModelSpread({ m, flip }: { m: ModelInfo; flip: boolean }) {
   return (
     <article className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(2.5rem,6vw,7rem)] gap-y-10 border-t border-border py-20 first:border-t-0 first:pt-4 lg:grid-cols-2">
       <div className={cn('lg:sticky lg:top-10', flip && 'lg:order-2')}>
-        <Specimen id={m.id} planned={m.status === 'planned'} />
+        <Specimen id={m.id} n={n} planned={m.status === 'planned'} />
       </div>
       <div className="min-w-0">
         <p className={cn('text-[14px]', s.className)}>{s.label}</p>
@@ -171,7 +171,9 @@ export default function ModelsPage() {
 
       <div className="mt-20">
         {models ? (
-          models.map((m, i) => <ModelSpread key={m.id} m={m} flip={i % 2 === 1} />)
+          [...models]
+            .sort((a, b) => Number(a.status === 'planned') - Number(b.status === 'planned')) // what works now, then what's next
+            .map((m, i) => <ModelSpread key={m.id} m={m} n={i + 1} flip={i % 2 === 1} />)
         ) : error ? (
           <Blank>
             <p className="font-display text-2xl">The models aren’t available</p>
