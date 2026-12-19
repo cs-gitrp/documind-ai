@@ -3,13 +3,26 @@
 import './feature-proofs.css'
 import { useEffect, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { ChartCard, DataTable } from './chart-card'
 import { getFeatureEvals, type FeatureEvalReport, type FeatureEvalRow } from '@/lib/benchmark'
 
 const REPORT = 'https://github.com/cs-gitrp/documind-backend/blob/eval-queue-state/REPORT.md'
 
-/** Product order */
-const ORDER = ['Action list', 'Templates', 'Contradiction finder', 'Diagrams', 'Generated pages', 'Concept maps', 'Study mode', 'Notebook report', 'Compare']
+/** Product order, and what each feature does in a line. */
+const FEATURES: [string, string][] = [
+  ['Action list', 'Every task, owner and due date in a document'],
+  ['Templates', 'A template filled from the document, or left empty'],
+  ['Contradiction finder', 'Where a document disagrees with itself'],
+  ['Diagrams', 'An answer drawn as boxes and arrows'],
+  ['Generated pages', 'Explainers and reports, every fact checked'],
+  ['Concept maps', 'A document’s ideas and how they connect'],
+  ['Study mode', 'Quizzes and flashcards from the document'],
+  ['Notebook report', 'A report written from the passages you pinned'],
+  ['Compare', 'Two documents lined up, quoting both'],
+]
+const WHAT = new Map(FEATURES)
+const ORDER = FEATURES.map(([f]) => f)
 
 type Scored = FeatureEvalRow & { k: number; n: number; lo: number; hi: number }
 const scored = (r: FeatureEvalRow): r is Scored => r.k != null && r.n != null && r.lo != null && r.hi != null
@@ -20,100 +33,103 @@ const day = (iso: string) => {
   const d = new Date(`${iso}T00:00:00Z`)
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
-const byProduct = (a: FeatureEvalRow, b: FeatureEvalRow) => {
-  const r = (f: string) => (ORDER.includes(f) ? ORDER.indexOf(f) : ORDER.length)
-  return r(a.feature) - r(b.feature)
-}
-/** stroke lengths that read like words on a line */
-const STROKE = [0.92, 0.66, 0.8, 0.55, 0.88, 0.72, 0.6, 0.95, 0.7, 0.84]
 
-/**
- * One measure as a line of words: n checked items, the first k highlighted where they held up, the 95% interval
- * shaded behind on the same 0-100 scale. A bar you can count.
- */
-function WordBar({ r, label, hint, note }: { r: Scored; label: string; hint: string; note?: string }) {
-  const seed = [...(r.feature + r.measure)].reduce((a, c) => a + c.charCodeAt(0), 0)
+/** One measure: its words, a thin bar with the 95% interval shaded behind it, the share and the count. */
+function Bar({ r, label }: { r: Scored; label: string }) {
   return (
-    <div
-      className="grid grid-cols-1 gap-x-5 gap-y-1.5 sm:grid-cols-[minmax(170px,230px)_1fr_5.5rem] sm:items-center"
-      title={`${r.feature}${r.variant ? ` (${r.variant})` : ''}: ${r.measure}, ${r.k} of ${r.n}; 95% interval ${pct(r.lo)} to ${pct(r.hi)}; checked ${day(r.date)}, code ${r.code}`}
-    >
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium">{label}</p>
-        <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p>
+    <div title={`${r.measure}: ${r.k} of ${r.n}; 95% interval ${pct(r.lo)} to ${pct(r.hi)}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 text-[12.5px] leading-snug">{label}</p>
+        <p className="shrink-0 font-mono text-[12px] tabular-nums">
+          {pct(rate(r))}
+          <span className="ml-1.5 text-[10px] text-muted-foreground">
+            {r.k}/{r.n}
+          </span>
+        </p>
       </div>
       <div
-        className="wordbar"
+        className="relative mt-1.5 h-1.5 rounded-full bg-border/70"
         role="meter"
-        aria-label={`${label}: ${hint}`}
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={r.n}
         aria-valuenow={r.k}
         aria-valuetext={`${r.k} of ${r.n}, ${pct(rate(r))}`}
       >
-        <span className="wordbar-range" style={{ left: pct(r.lo), width: `${(r.hi - r.lo) * 100}%` }} aria-hidden="true" />
-        <span className={r.n > 60 ? 'wordbar-words dense' : 'wordbar-words'} aria-hidden="true">
-          {Array.from({ length: r.n }, (_, j) => (
-            <i
-              key={j}
-              data-on={j < r.k ? '' : undefined}
-              style={{ ['--s' as string]: STROKE[(j * 3 + seed) % STROKE.length], ['--d' as string]: `${Math.round((j / r.n) * 700)}ms` }}
-            />
-          ))}
-        </span>
+        <span
+          className="absolute inset-y-[-3px] rounded-full bg-[var(--viz-emph)]/15"
+          style={{ left: pct(r.lo), width: `${Math.max(0.5, (r.hi - r.lo) * 100)}%` }}
+          aria-hidden="true"
+        />
+        <span className="fe-fill absolute inset-y-0 left-0 rounded-full bg-[var(--viz-emph)]" style={{ width: `${Math.max(1, rate(r) * 100)}%` }} />
       </div>
-      <p className="text-right font-mono text-sm tabular-nums">
-        {pct(rate(r))}
-        <span className="block text-[10px] text-muted-foreground">
-          {r.k} of {r.n}
-          {note ? ` · ${note}` : ''}
-        </span>
-      </p>
     </div>
   )
 }
 
-function Legend({ report, rows }: { report: FeatureEvalReport; rows: FeatureEvalRow[] }) {
-  const dates = [...new Set(rows.map((r) => r.date))].sort()
-  const span = dates.length > 1 ? `${day(dates[0])} to ${day(dates[dates.length - 1])}` : day(dates[0])
-  return (
-    <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
-      Each mark is one checked item; highlighted, it held up. Shaded: 95% interval. Statements judged by {report.judge}, a model
-      that wrote none of the outputs (“partly backed” counts as backed). Eval queue runs of {span},{' '}
-      {report.source === 'live' ? (
-        <>
-          read live from its{' '}
-          <a href={REPORT} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
-            report
-          </a>
-        </>
-      ) : (
-        <>from the copy saved with this release (the queue couldn’t be reached)</>
-      )}
-      .
-    </p>
+/** One feature, as the page's tiles are: its name, the number that matters most, then each measure as a bar. */
+function FeatureCard({ name, rows, wide }: { name: string; rows: FeatureEvalRow[]; wide?: boolean }) {
+  const bars = rows.filter(scored)
+  const counts = rows.filter((r) => !scored(r))
+  const variants = [...new Set(bars.map((r) => r.variant))]
+  // the headline: what the outputs got right overall (backed statements; for Compare, rows that are real differences)
+  const lead = bars.filter((r) => /backed|real differences/.test(r.measure))
+  const pool = lead.length ? lead : bars
+  const k = pool.reduce((a, r) => a + r.k, 0)
+  const n = pool.reduce((a, r) => a + r.n, 0)
+  const leadLabel = lead.length ? (/real differences/.test(lead[0].measure) ? 'rows that are real differences' : lead.length > 1 ? 'of what it wrote, backed by the document' : lead[0].measure) : pool[0]?.measure
+  const latest = rows.reduce((a, r) => (r.date > a.date ? r : a), rows[0])
+  const block = (v: string | null) => (
+    <div key={v ?? 'plain'} className="space-y-3">
+      {v && <p className="label-mono !text-[10px]">{v}</p>}
+      {bars
+        .filter((r) => r.variant === v)
+        .map((r) => (
+          <Bar key={r.measure + r.variant} r={r} label={sentence(r.measure)} />
+        ))}
+    </div>
   )
-}
-
-function Table({ rows }: { rows: FeatureEvalRow[] }) {
   return (
-    <DataTable
-      head={['Feature', 'Measured', 'Result', '95% interval', 'Checked', 'Code']}
-      rows={rows.map((r) => [
-        r.variant ? `${r.feature} (${r.variant})` : r.feature,
-        sentence(r.measure),
-        scored(r) ? `${r.k} of ${r.n} (${pct(rate(r))})` : `${r.count} in ${r.of} ${r.unit}`,
-        scored(r) ? `${pct(r.lo)} to ${pct(r.hi)}` : '–',
-        day(r.date),
-        r.code,
-      ])}
-    />
+    <article className={cn('fe-card rounded-xl border border-border bg-card p-5', wide && 'fe-wide')} aria-label={`${name}: measured results`}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="label-mono">{name}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{WHAT.get(name) ?? 'Measured on the eval queue'}</p>
+        </div>
+        {n > 0 && (
+          <div className="shrink-0 text-right">
+            <p className="text-2xl font-semibold tracking-[-0.02em] tabular-nums">{pct(k / n)}</p>
+            <p className="text-[11px] text-muted-foreground">
+              {k} of {n}
+            </p>
+          </div>
+        )}
+      </div>
+      {n > 0 && <p className="mt-0.5 text-right text-[11px] text-muted-foreground">{leadLabel}</p>}
+      <div className={cn('mt-5', wide ? 'grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-5')}>{variants.map(block)}</div>
+      {counts.length > 0 && (
+        <p className="mt-4 border-t border-border pt-3 text-[11.5px] leading-relaxed text-muted-foreground">
+          {sentence(counts[0].measure)}:{' '}
+          {counts.map((r, i) => (
+            <span key={r.variant ?? 'plain'}>
+              {i > 0 && '; '}
+              {r.count} in {r.of} {r.unit}
+              {r.variant ? ` (${r.variant})` : ''}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+      <p className="fe-stamp font-mono text-[10px] uppercase tracking-[0.04em] text-muted-foreground">
+        Checked {day(latest.date)} · {latest.code}
+      </p>
+    </article>
   )
 }
 
 /**
- * Everything DocuMind makes, from the eval queue's latest run (read live): three figures, each a question, in the
- * page's own grammar. Statements backed; things found; differences between two documents.
+ * Everything DocuMind makes, from the eval queue's latest run, read live: one card per feature, each measure a bar
+ * with its 95% interval, and every number a press away as a table.
  */
 export function FeatureProofs() {
   const [report, setReport] = useState<FeatureEvalReport | null>(null)
@@ -144,150 +160,85 @@ export function FeatureProofs() {
   }
   if (!report) return <div className="h-[28rem]" aria-busy="true" aria-label="Loading the feature results" />
 
-  const all = [...report.rows].sort(byProduct)
-  const compare = all.filter((r) => r.feature === 'Compare')
-  const rest = all.filter((r) => r.feature !== 'Compare')
-  const backed = rest.filter((r): r is Scored => scored(r) && /backed/.test(r.measure))
-  const found = rest.filter((r): r is Scored => scored(r) && !/backed/.test(r.measure))
-  const unplanted = rest.filter((r) => !scored(r))
+  const rank = (f: string) => (ORDER.includes(f) ? ORDER.indexOf(f) : ORDER.length)
+  const rows = [...report.rows].sort((a, b) => rank(a.feature) - rank(b.feature))
+  const byFeature = new Map<string, FeatureEvalRow[]>()
+  for (const r of rows) byFeature.set(r.feature, [...(byFeature.get(r.feature) ?? []), r])
+  const names = [...byFeature.keys()]
+  const wide = names.filter((f) => new Set(byFeature.get(f)!.map((r) => r.variant)).size > 2)
+  const narrow = names.filter((f) => !wide.includes(f))
 
-  // the takeaways are written from the numbers, so they can't drift from them
+  // the takeaway is written from the numbers, so it can't drift from them
+  const all = rows.filter(scored)
+  const backed = all.filter((r) => /backed/.test(r.measure))
+  const real = all.filter((r) => /real differences/.test(r.measure))
   const sum = (rs: Scored[], f: (r: Scored) => number) => rs.reduce((a, r) => a + f(r), 0)
-  const backedK = sum(backed, (r) => r.k)
-  const backedN = sum(backed, (r) => r.n)
-  const weakestBacked = [...backed].sort((a, b) => rate(a) - rate(b))[0]
-  // "built" is how often one is made at all (a diagram whose boxes can't all be backed is dropped, not drawn): not a finding rate
-  const seeking = found.filter((r) => r.measure !== 'built')
-  const built = found.filter((r) => r.measure === 'built' && rate(r) < 1)
-  const weakestFound = [...seeking].sort((a, b) => rate(a) - rate(b))[0]
-  const strongFound = seeking.filter((r) => rate(r) >= 0.9).length
-  const cmpFound = compare.filter((r): r is Scored => scored(r) && /found/.test(r.measure))
-  const cmpReal = compare.filter((r): r is Scored => scored(r) && /real differences/.test(r.measure))
-  const invented = sum(cmpReal, (r) => r.n - r.k)
-  const weakestCmp = [...cmpFound].sort((a, b) => rate(a) - rate(b))[0]
-  const hintOf = (r: FeatureEvalRow) => sentence(r.measure) + (r.variant ? ` · ${r.variant}` : '')
+  const seeking = all.filter((r) => !/backed|real differences|^built$/.test(r.measure))
+  const weakest = [...seeking].sort((a, b) => rate(a) - rate(b))[0]
+  const dates = [...new Set(rows.map((r) => r.date))].sort()
+
+  const table = (
+    <DataTable
+      head={['Feature', 'Measured', 'Result', '95% interval', 'Checked', 'Code']}
+      rows={rows.map((r) => [
+        r.variant ? `${r.feature} (${r.variant})` : r.feature,
+        sentence(r.measure),
+        scored(r) ? `${r.k} of ${r.n} (${pct(rate(r))})` : `${r.count} in ${r.of} ${r.unit}`,
+        scored(r) ? `${pct(r.lo)} to ${pct(r.hi)}` : '–',
+        day(r.date),
+        r.code,
+      ])}
+    />
+  )
 
   return (
-    <div className="mt-2">
-      {backed.length > 0 && (
-        <ChartCard
-          eyebrow="Statements backed"
-          title="Is what it makes backed by the document?"
-          takeaway={
+    <ChartCard
+      eyebrow="Feature evals"
+      title="Is what it makes backed by the document?"
+      takeaway={
+        <>
+          Across {names.length} features, <strong className="text-foreground">{pct(sum(backed, (r) => r.k) / sum(backed, (r) => r.n))}</strong> of{' '}
+          {sum(backed, (r) => r.n)} statements were backed by the passage they cite
+          {real.length > 0 && <>, and comparing documents invented {sum(real, (r) => r.n - r.k) === 0 ? 'no' : sum(real, (r) => r.n - r.k)} differences in {sum(real, (r) => r.n)} rows</>}
+          .
+          {weakest && rate(weakest) < 0.9 && (
             <>
-              Of <strong className="text-foreground">{backedN}</strong> statements across everything it writes, {backedK} were backed by the passage they cite (
-              {pct(backedK / backedN)}).
-              {weakestBacked && rate(weakestBacked) < 1 && (
-                <>
-                  {' '}
-                  The lowest is {weakestBacked.feature.toLowerCase()}, at {pct(rate(weakestBacked))}: {weakestBacked.n - weakestBacked.k} of {weakestBacked.n} went
-                  further than the document.
-                </>
-              )}
+              {' '}
+              The weak spot is the {weakest.feature.toLowerCase()}: {weakest.measure}, {pct(rate(weakest))}{weakest.variant ? ` on ${weakest.variant}` : ''}.
             </>
-          }
-          chart={
-            <div className="space-y-4">
-              {backed.map((r) => (
-                <WordBar key={r.feature + r.measure + r.variant} r={r} label={r.feature} hint={hintOf(r)} />
-              ))}
-              <Legend report={report} rows={backed} />
+          )}
+        </>
+      }
+      chart={
+        <div>
+          <div className="fe-grid">
+            {narrow.map((f) => (
+              <FeatureCard key={f} name={f} rows={byFeature.get(f)!} />
+            ))}
+          </div>
+          {wide.map((f) => (
+            <div key={f} className="mt-4">
+              <FeatureCard name={f} rows={byFeature.get(f)!} wide />
             </div>
-          }
-          table={<Table rows={backed} />}
-        />
-      )}
-
-      {found.length > 0 && (
-        <ChartCard
-          eyebrow="Things found"
-          title="Does it find what’s there?"
-          takeaway={
-            <>
-              {strongFound} of {seeking.length} find 90% or more of what was planted or expected.
-              {weakestFound && rate(weakestFound) < 0.9 && (
-                <>
-                  {' '}
-                  The weak spot is the {weakestFound.feature.toLowerCase()}, at {pct(rate(weakestFound))}
-                  {weakestFound.variant ? ` on ${weakestFound.variant}` : ''}.
-                </>
-              )}
-              {built.map((r) => (
-                <span key={r.feature}>
-                  {' '}
-                  {r.feature} were made for {r.k} of {r.n} requests: one that can’t be backed in full is dropped, not shown.
-                </span>
-              ))}
-            </>
-          }
-          chart={
-            <div className="space-y-4">
-              {found.map((r) => (
-                <WordBar key={r.feature + r.measure + r.variant} r={r} label={r.feature} hint={hintOf(r)} />
-              ))}
-              {unplanted.length > 0 && (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Contradictions it reported that nobody planted (false alarms, or real ones in the source):{' '}
-                  {unplanted.map((r, i) => (
-                    <span key={r.variant ?? 'plain'}>
-                      {i > 0 && ', '}
-                      {r.count} in {r.of} {r.unit}
-                      {r.variant ? ` (${r.variant})` : ''}
-                    </span>
-                  ))}
-                  .
-                </p>
-              )}
-              <Legend report={report} rows={found} />
-            </div>
-          }
-          table={<Table rows={[...found, ...unplanted]} />}
-        />
-      )}
-
-      {cmpFound.length > 0 && (
-        <ChartCard
-          eyebrow="Two documents"
-          title="Does comparing two documents find every difference?"
-          takeaway={
-            <>
-              {invented === 0 ? (
-                <>
-                  It never invented a difference: <strong className="text-foreground">0</strong> of {sum(cmpReal, (r) => r.n)} rows, in every set.
-                </>
-              ) : (
-                <>
-                  {invented} of {sum(cmpReal, (r) => r.n)} rows were not real differences.
-                </>
-              )}
-              {weakestCmp && rate(weakestCmp) < 1 && (
-                <>
-                  {' '}
-                  Long files are where it misses some: {weakestCmp.k} of {weakestCmp.n} on {weakestCmp.variant}.
-                </>
-              )}
-            </>
-          }
-          chart={
-            <div className="space-y-4">
-              {cmpFound.map((r) => {
-                const real = cmpReal.find((x) => x.variant === r.variant)
-                return (
-                  <WordBar
-                    key={r.variant ?? 'plain'}
-                    r={r}
-                    label={sentence(r.variant ?? 'Compare')}
-                    hint="Differences found"
-                    note={real ? `${real.n - real.k} invented` : undefined}
-                  />
-                )
-              })}
-              <Legend report={report} rows={compare} />
-            </div>
-          }
-          table={<Table rows={compare} />}
-        />
-      )}
-    </div>
+          ))}
+          <p className="pt-5 text-xs leading-relaxed text-muted-foreground">
+            Bar: the share that held up. Shaded band: 95% interval. Statements judged by {report.judge}, a model that wrote none of the
+            outputs (“partly backed” counts as backed). Eval queue runs of {day(dates[0])} to {day(dates[dates.length - 1])},{' '}
+            {report.source === 'live' ? (
+              <>
+                read live from its{' '}
+                <a href={REPORT} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                  report
+                </a>
+              </>
+            ) : (
+              'from the copy saved with this release (the queue couldn’t be reached)'
+            )}
+            .
+          </p>
+        </div>
+      }
+      table={table}
+    />
   )
 }

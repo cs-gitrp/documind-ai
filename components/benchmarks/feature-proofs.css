@@ -1,20 +1,19 @@
-/* ── A bar you can count: n checked items set like words on a line, highlighted where they held up ── */
-.wordbar { position: relative; height: 14px; --hl: var(--field-hit); }
-.dark .wordbar { --hl: oklch(0.84 0.14 95 / 0.8); }
-/* the 95% interval, on the same 0-100 scale as the line of words */
-.wordbar-range { position: absolute; inset-block: -5px; border-radius: 4px; background: color-mix(in oklch, var(--foreground) 7%, transparent); }
-.wordbar-words { position: absolute; inset: 0; display: flex; gap: 3px; }
-.wordbar-words.dense { gap: 2px; }
-.wordbar-words i { position: relative; flex: 1 1 0; min-width: 0; }
-/* the stroke: a word, shorter or longer */
-.wordbar-words i::after { content: ''; position: absolute; left: 0; top: 50%; width: calc(var(--s) * 100%); height: 2px; margin-top: -1px; border-radius: 2px; background: var(--foreground); opacity: 0.28; }
-/* a highlighted word is ink on the highlighter, as on the little pages above */
-.wordbar-words i[data-on]::after { z-index: 1; background: oklch(0.22 0.01 70); opacity: 0.7; }
-/* the highlighter: the field's yellow, the same mark as the little pages above */
-.wordbar-words i[data-on]::before { content: ''; position: absolute; inset: 1px -1.5px; border-radius: 2px; background: var(--hl); transform: scaleX(0); transform-origin: left;
-  transition: transform 360ms var(--ease-out-expo); transition-delay: calc(var(--d) + 200ms); }
-.figure[data-shown] .wordbar-words i[data-on]::before { transform: scaleX(1); }
+/* ── Feature evals: the page's tiles and bars, one card per feature ── */
+/* cards flow in two columns by their own height, so no column is left with a gap */
+/* two columns in reading order; cards in a row share a height, their stamps at the foot */
+.fe-grid { display: grid; gap: 1rem; }
+@media (min-width: 768px) { .fe-grid { grid-template-columns: 1fr 1fr; } }
+.fe-card { display: flex; flex-direction: column; }
+.fe-card > .fe-stamp { margin-top: auto; padding-top: 1rem; }
+.fe-card { transition: border-color 300ms, transform 400ms var(--ease-out-expo); }
+.fe-card:hover { border-color: color-mix(in oklch, var(--foreground) 22%, transparent); transform: translateY(-2px); }
+
+/* a bar grows in when its figure comes into view, as the page's other charts do */
+.fe-fill { transform: scaleX(0); transform-origin: left; transition: transform 800ms var(--ease-out-expo); transition-delay: 150ms; }
+.figure[data-shown] .fe-fill { transform: scaleX(1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .wordbar-words i[data-on]::before { transform: none; transition: none; }
+  .fe-card, .fe-fill { transition: none; }
+  .fe-card:hover { transform: none; }
+  .fe-fill { transform: none; }
 }
