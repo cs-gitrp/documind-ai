@@ -446,7 +446,7 @@ export function AssistantMessage({
                   <RotateCcw className="size-3.5" />
                 </button>
               )}
-              <span className="ml-1.5 font-mono text-[11px]">{formatTime(message.timestamp)}</span>
+              <span className="ml-1.5 whitespace-nowrap font-mono text-[11px]">{formatTime(message.timestamp)}</span>
               {message.voice?.firstAudioMs !== undefined && (
                 <span className="ml-2 hidden font-mono text-[11px] text-muted-foreground/80 md:inline" title="From the end of your question to the first spoken word">
                   · voice: heard in {secs(message.voice.heardMs ?? 0)} · first audio {secs(message.voice.firstAudioMs)}
@@ -454,7 +454,7 @@ export function AssistantMessage({
               )}
               {message.perf && (
                 <span
-                  className="ml-2 hidden font-mono text-[11px] text-muted-foreground/80 md:inline"
+                  className="ml-2 hidden min-w-0 truncate font-mono text-[11px] text-muted-foreground/80 md:inline"
                   title={`${message.perf.models.join(', ')}${message.perf.traced ? ' · traced in Langfuse' : ''}`}
                 >
                   · {secs(message.perf.total_ms)} total · retrieval {secs(message.perf.retrieval_ms)} · LLM {secs(message.perf.llm_ms)} ·{' '}
