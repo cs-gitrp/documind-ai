@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeftRight, ChevronDown, ChevronLeft, Columns2, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronLeft, Columns2, RotateCcw, ScanSearch, Search, X } from 'lucide-react'
 import { useArtifact } from '@/lib/use-artifact'
 import { plural, stripExt } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
@@ -44,6 +44,7 @@ export function CompareView() {
   const a = ready.find((d) => d.id === aId)
   const b = ready.find((d) => d.id === bId)
   const [draft, setDraft] = useState(topic)
+  const topicInput = useRef<HTMLInputElement>(null)
   const [only, setOnly] = useState<Kind | null>(null)
   const [open, setOpen] = useState<Open>(null)
   useEffect(() => setDraft(topic), [topic])
@@ -119,6 +120,7 @@ export function CompareView() {
       >
         <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
+          ref={topicInput}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={200}
@@ -172,6 +174,7 @@ export function CompareView() {
           {!!data.stats.batches_failed && host && (
             <UnreadNote docId={host.id} kind="compare" params={artifactParams} what="comparison" missed={data.stats.batches_failed} of={data.stats.batches ?? data.stats.batches_failed} onStarted={retry} className="mt-6" />
           )}
+          <PartlyReadNote stats={data.stats} topic={topic} onTopic={() => topicInput.current?.focus()} />
           {data.stats.mode === 'near_copy' && (
             <p className="mt-6 rounded-xl border border-border bg-surface/60 px-4 py-3 text-sm text-muted-foreground">
               These read as two versions of one text ({Math.round((data.stats.shared_sentences ?? 0) * 100)}% of sentences are the same), so
@@ -346,6 +349,27 @@ function SideCell({
             </button>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+/** Long documents are compared within the free models' budget: say what wasn't read, and how to check a subject fully. */
+function PartlyReadNote({ stats, topic, onTopic }: { stats: CompareData['stats']; topic: string; onTopic: () => void }) {
+  const pairs = Number(stats.pairs_left_out ?? 0)
+  const passages = Number(stats.passages_left_out ?? 0)
+  if (!pairs && !passages) return null
+  const text = pairs && !topic
+    ? `These are long documents, so the ${Number(stats.pairs ?? 0)} closest-matching pairs of passages were compared and ${pairs} more ${pairs === 1 ? 'wasn’t' : 'weren’t'}. Differences elsewhere may be missing.`
+    : `These documents are very long, so ${plural(passages, 'passage')} between the ones read weren’t looked at. Differences there may be missing.`
+  return (
+    <div role="note" className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-border bg-surface/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted-foreground">
+      <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 basis-52">{text} To check one subject fully, compare on that topic.</span>
+      {!topic && (
+        <button onClick={onTopic} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted">
+          <Search className="size-3.5" aria-hidden="true" /> Pick a topic
+        </button>
       )}
     </div>
   )

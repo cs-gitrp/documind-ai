@@ -634,7 +634,9 @@ export interface CompareData {
   b: { id: string; filename: string; file_type: string; pages: number | null }
   rows: CompareRow[]
   topic: string | null
-  stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean; batches?: number; /** parts the busy models couldn't compare */ batches_failed?: number }
+  stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean; batches?: number; /** parts the busy models couldn't compare */ batches_failed?: number
+    /** long documents: pairs of passages past the free models' budget, never compared */ pairs_left_out?: number
+    /** very long documents: passages never read (the rest is read at even intervals) */ passages_left_out?: number }
 }
 
 /** 2.1 notebook: an answer or a passage kept for later (the text is a copy). */
