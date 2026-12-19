@@ -90,7 +90,7 @@ export function DocumentSheet({
               <button onClick={() => window.open(getDownloadUrl(doc, true), '_blank', 'noopener')} className={cn(btn.secondary, '!h-11 rounded-full')}>
                 <ExternalLink /> Open it
               </button>
-              <DocumentMenu doc={doc} onOpenDetails={onOpenDetails} onRename={onRename} onDelete={onDelete} className="size-11 rounded-full" />
+              <DocumentMenu doc={doc} onOpenDetails={onOpenDetails} onRename={onRename} onDelete={onDelete} inSheet className="size-11 rounded-full" />
             </div>
 
             {doc.summary && (

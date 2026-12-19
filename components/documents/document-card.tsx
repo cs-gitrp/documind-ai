@@ -4,7 +4,7 @@ import { useKeptUntil } from '@/lib/features'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUpRight, Check, Columns2, Download, ExternalLink, GitCompareArrows, History, Info, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Check, Columns2, Download, ExternalLink, GitCompareArrows, History, MessageSquareText, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { formatBytes, isDriveUrl, isNotionUrl, plural, timeAgo } from '@/lib/format'
@@ -43,7 +43,9 @@ export interface DocumentHandlers {
   onDelete: (d: DocumentItem) => void
 }
 
-export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className }: DocumentHandlers & { doc: DocumentItem; className?: string }) {
+/** A document's actions. Its details need no item: the card opens them. In the open details (`inSheet`) the big Ask
+ *  button is right there, so the menu leaves it out. */
+export function DocumentMenu({ doc, onRename, onDelete, className, inSheet = false }: DocumentHandlers & { doc: DocumentItem; className?: string; inSheet?: boolean }) {
   const { refresh } = useWorkspace()
   const router = useRouter()
   const versionsOn = useFeature('versions')
@@ -76,9 +78,11 @@ export function DocumentMenu({ doc, onOpenDetails, onRename, onDelete, className
         <MoreHorizontal className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => onOpenDetails(doc)}>
-          <Info className="size-4" /> Details
-        </DropdownMenuItem>
+        {!inSheet && doc.status === 'indexed' && (
+          <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push(`/chat?docId=${doc.id}`)}>
+            <MessageSquareText className="size-4" /> Ask this document
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => window.open(getDownloadUrl(doc, true), '_blank', 'noopener')}>
           <ExternalLink className="size-4" /> Open original
         </DropdownMenuItem>

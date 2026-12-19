@@ -327,7 +327,14 @@ function SideCell({
       <span className="mb-1 block font-mono text-[10px] font-semibold text-muted-foreground md:hidden">{label}</span>
       {side ? (
         <>
-          <p className="text-[13.5px] leading-relaxed text-foreground/90">{side.text}</p>
+          {side.quoted === false ? (
+            <p className="text-[13.5px] leading-relaxed text-foreground/90">
+              {side.text}
+              <span className="ml-1.5 whitespace-nowrap text-[11px] text-muted-foreground">described, not quoted</span>
+            </p>
+          ) : (
+            <p className="text-[13.5px] leading-relaxed text-foreground/90">{side.quoted ? <>&ldquo;{side.text}&rdquo;</> : side.text}</p>
+          )}
           <span className="mt-2 flex flex-wrap gap-1">
             {side.cites.map((c) => (
               <button

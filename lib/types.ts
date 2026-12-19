@@ -616,6 +616,8 @@ export interface CompareSide {
   text: string
   support: 'yes' | 'partial' | null
   cites: CompareCite[]
+  /** true: the document's own words; false: the model's description of them (no sentence matched); absent: older results */
+  quoted?: boolean
 }
 
 export interface CompareRow {
