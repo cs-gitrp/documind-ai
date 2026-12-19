@@ -247,7 +247,7 @@
   --field-hit: oklch(0.82 0.13 92 / 55%);
 }
 
-/* .sheet: paper in both themes; in the dark it's a little dimmer, as paper is */
+/* .sheet:  paper in both themes; in the dark it's a little dimmer, as paper is */
 .dark .sheet {
   --paper: oklch(0.905 0.014 88);
   --background: oklch(0.905 0.014 88);
@@ -830,3 +830,6 @@ input[type='range'].range::-moz-range-thumb {
 .sheet-in[data-open] { animation: sheet-in 560ms linear(0, 0.42 14%, 0.9 30%, 1.03 44%, 1.005 64%, 1) both; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(34px) rotate(-0.8deg) scale(0.97); } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet-in[data-open] { animation: none; } }
+
+/* the chapter bar on a long page */
+.spy-row { position: sticky; top: 0; z-index: 12; background: color-mix(in oklch, var(--background) 90%, transparent); backdrop-filter: blur(10px); }

@@ -44,7 +44,7 @@ export function ExtensionPairing() {
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <Puzzle className="size-4 text-muted-foreground" /> Connect the DocuMind extension
         </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-[13.5px] leading-relaxed text-muted-foreground">
           The extension adds the page, PDF or YouTube video you’re on and answers in a side panel. In the extension, open
           Settings (the gear) and type this code:{' '}
           {signedIn
@@ -52,14 +52,14 @@ export function ExtensionPairing() {
             : 'it then uses this browser’s library, so documents appear in both.'}{' '}
           The code works once, for 10 minutes.
         </p>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && <p className="text-[13.5px] text-destructive">{error}</p>}
       </div>
       {code && !expired ? (
         <div className="shrink-0 text-center">
           <p className="font-mono text-2xl font-semibold tracking-[0.18em]" aria-label={`Pairing code ${code.split('').join(' ')}`}>
             {code}
           </p>
-          <p className="text-xs tabular-nums text-muted-foreground">
+          <p className="text-[13.5px] tabular-nums text-muted-foreground">
             expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
           </p>
         </div>

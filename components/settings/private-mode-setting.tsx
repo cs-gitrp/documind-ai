@@ -66,13 +66,13 @@ export function PrivateModeSetting() {
           <p className="flex items-center gap-1.5 text-sm font-medium">
             <Lock className="size-4 text-muted-foreground" /> Answer on this device
           </p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className="text-[13.5px] leading-relaxed text-muted-foreground">
             The answer is written by a model running in your browser, on your GPU. No outside AI service sees your question
             or the answer. DocuMind’s server still searches your documents for the passages (it saves nothing from these
             chats), and the first answer downloads the model once. Answers are slower and simpler than DocuMind’s usual
             models; diagrams, the agent and web lookups aren’t available.
           </p>
-          {gpu && !gpu.ok && <p className="text-xs text-amber-600 dark:text-amber-400">{gpu.reason}</p>}
+          {gpu && !gpu.ok && <p className="text-[13.5px] text-amber-600 dark:text-amber-400">{gpu.reason}</p>}
         </div>
         <button
           role="switch"
@@ -91,7 +91,7 @@ export function PrivateModeSetting() {
 
       {on && (
         <div className="rounded-lg border border-border p-4">
-          <p className="mb-2 text-xs font-medium text-muted-foreground">Model</p>
+          <p className="mb-2 text-[13.5px] font-medium text-muted-foreground">Model</p>
           <div className="grid gap-2 sm:grid-cols-3">
             {PRIVATE_MODELS.map((m) => (
               <button
@@ -105,13 +105,13 @@ export function PrivateModeSetting() {
                 <span className="flex items-center justify-between text-sm font-medium">
                   {m.label} {model === m.id && <Check className="size-4" />}
                 </span>
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-[13.5px] text-muted-foreground">
                   {m.size} · {m.note}
                 </span>
               </button>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[13.5px] text-muted-foreground">
             {loading !== null ? (
               <span className="inline-flex items-center gap-2">
                 <Loader2 className="size-3.5 animate-spin" /> Downloading and loading · {Math.round(loading * 100)}%

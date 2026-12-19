@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, FileText, FlaskConical } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GithubIcon, btn } from '@/components/shared/brand'
-import { MarkerRow } from '@/components/shared/marker'
+import { Spy } from '@/components/shared/spy'
 import { Blank, Page } from '@/components/shared/page'
 import { Rise } from '@/components/shared/rise'
 import { Field } from '@/components/benchmarks/field'
@@ -33,35 +33,6 @@ const CHAPTERS = [
   ['questions', 'Every question'],
   ['method', 'How it’s measured'],
 ] as const
-
-/** Where you are in the study, and a way to anywhere else in it. */
-function Spy() {
-  const [at, setAt] = useState<string>('field')
-  useEffect(() => {
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setAt(e.target.id)), { rootMargin: '-25% 0px -70% 0px' })
-    CHAPTERS.forEach(([id]) => {
-      const el = document.getElementById(id)
-      if (el) io.observe(el)
-    })
-    return () => io.disconnect()
-  }, [])
-  return (
-    <div className="spy-row -mx-5 overflow-x-auto px-5 py-3 scrollbar-none sm:-mx-10 sm:px-10">
-      <MarkerRow as="nav" aria-label="Chapters" className="-mx-3 flex w-max">
-        {CHAPTERS.map(([id, label]) => (
-          <button
-            key={id}
-            data-marked={at === id ? 'true' : undefined}
-            onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className={cn('whitespace-nowrap rounded-md px-3 py-1 text-[14px] transition-colors', at === id ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}
-          >
-            {label}
-          </button>
-        ))}
-      </MarkerRow>
-    </div>
-  )
-}
 
 function Chapter({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
@@ -139,7 +110,9 @@ export default function BenchmarksPage() {
             <Field data={data} onQuestion={(id) => setShow({ id, nonce: Date.now() })} />
           </div>
           <div className="h-16" />
-          <Spy />
+          <div className="spy-row -mx-5 overflow-x-auto px-5 py-3 scrollbar-none sm:-mx-10 sm:px-10">
+            <Spy items={CHAPTERS} label="Chapters" />
+          </div>
 
           <Chapter id="finding" title={'Finding\nthe right *line*'}>
             <ol className="mt-10 grid gap-x-16 gap-y-12 md:grid-cols-2">

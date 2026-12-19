@@ -9,7 +9,10 @@ import { useTheme, type Theme } from '@/lib/theme'
 import { useWorkspace } from '@/lib/workspace'
 import { clearStorage, getSettings, updateSettings } from '@/lib/api'
 import type { RagSettings } from '@/lib/types'
-import { PageHeader } from '@/components/shared/brand'
+import { MarkerRow } from '@/components/shared/marker'
+import { Page, PageTitle } from '@/components/shared/page'
+import { Rise } from '@/components/shared/rise'
+import { Spy } from '@/components/shared/spy'
 import { useConfirm } from '@/components/shared/confirm'
 import { ConnectAssistant } from '@/components/settings/connect-assistant'
 import { VoiceSetting } from '@/components/settings/voice-setting'
@@ -24,6 +27,14 @@ import { useFeature } from '@/lib/features'
 
 const DEFAULTS: RagSettings = { temperature: 0.3, chunk_size: 1024, chunk_overlap: 128, response_mode: 'balanced' }
 
+const GROUPS = [
+  ['answers', 'Answers'],
+  ['look', 'Look'],
+  ['voice', 'Voice and privacy'],
+  ['you', 'You and your apps'],
+  ['machine', 'Under the hood'],
+] as const
+
 const MODES: { id: RagSettings['response_mode']; label: string; sample: string }[] = [
   { id: 'concise', label: 'Concise', sample: 'Two or three sentences. The answer, nothing more.' },
   { id: 'balanced', label: 'Balanced', sample: 'A clear answer with the key supporting points.' },
@@ -32,13 +43,57 @@ const MODES: { id: RagSettings['response_mode']; label: string; sample: string }
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-4 border-t border-border py-8 first:border-t-0 first:pt-0 md:grid-cols-[240px_1fr] md:gap-10">
-      <div>
-        <h2 className="text-sm font-medium">{title}</h2>
-        {description && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>}
-      </div>
-      <div className="min-w-0">{children}</div>
+    <section className="border-t border-border py-9 [h2+&]:border-t-0 [h2+&]:pt-0">
+      <h3 className="text-[19px] font-medium tracking-[-0.015em]">{title}</h3>
+      {description && <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-muted-foreground">{description}</p>}
+      <div className="mt-6 min-w-0">{children}</div>
     </section>
+  )
+}
+
+/** A group of settings, under its own heading. */
+function Group({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <div id={id} className="scroll-mt-10 pb-16">
+      <h2 className="mb-7 font-display text-[clamp(1.8rem,1.2rem+1.6vw,2.7rem)]">
+        <Rise text={title} />
+      </h2>
+      {children}
+    </div>
+  )
+}
+
+const ASKED = 'Can we leave the lease early?'
+const ANSWERS: Record<RagSettings['response_mode'], React.ReactNode[]> = {
+  concise: [<>Yes, with 45 days of written notice <b>1</b>.</>],
+  balanced: [
+    <>Yes. Either side can end the lease by giving 45 days of written notice <b>1</b>.</>,
+    <>You’d get the deposit back within 21 days, less any damage beyond fair wear <b>1</b>.</>,
+  ],
+  detailed: [
+    <>Yes. Either side can end the lease early by giving 45 days of written notice <b>1</b>. That is longer than the 30 days in last year’s lease <b>2</b>.</>,
+    <>The deposit, equal to two months of rent, comes back within 21 days of leaving, less the cost of damage beyond fair wear <b>1</b>.</>,
+    <>Rent stays due until the notice runs out, on the first working day of each month, with a 5 percent fee after ten days <b>1</b>.</>,
+  ],
+}
+
+/** What the choices beside it do to an answer. */
+function Sample({ mode, temperature }: { mode: RagSettings['response_mode']; temperature: number }) {
+  return (
+    <div className="sheet rounded-[4px] p-7 shadow-float sm:p-9" aria-live="polite">
+      <p className="text-[13px] text-muted-foreground">A sample answer</p>
+      <p className="mt-3 font-display text-[1.6rem]">{ASKED}</p>
+      <div key={mode} className="mt-5 space-y-3 text-[15.5px] leading-[1.65] [&_b]:mx-0.5 [&_b]:inline-flex [&_b]:h-[18px] [&_b]:min-w-[18px] [&_b]:items-center [&_b]:justify-center [&_b]:rounded-[4px] [&_b]:bg-highlight [&_b]:font-mono [&_b]:text-[10.5px] [&_b]:font-semibold">
+        {ANSWERS[mode].map((t, i) => (
+          <p key={i} className="stagger-in" style={{ ['--i' as string]: i * 3 }}>
+            {t}
+          </p>
+        ))}
+      </div>
+      <p className="mt-6 border-t border-border pt-4 text-[14px] text-muted-foreground">
+        {temperature <= 0.3 ? 'It keeps close to the words on the page.' : temperature <= 0.8 ? 'It puts things in its own words.' : 'It writes freely, and may wander from the page.'}
+      </p>
+    </div>
   )
 }
 
@@ -67,7 +122,7 @@ function Slider({
   return (
     <div>
       <div className="mb-3 flex items-baseline justify-between">
-        <label className="text-sm font-medium">{label}</label>
+        <label className="text-[15px] font-medium">{label}</label>
         <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-foreground">{format(value)}</span>
       </div>
       <input
@@ -93,7 +148,7 @@ function Slider({
   )
 }
 
-/** Shows how chunk size and overlap carve up text. */
+/** Shows how the length and overlap carve up text. */
 function ChunkPreview({ size, overlap }: { size: number; overlap: number }) {
   const total = 4096
   const stride = Math.max(1, size - overlap)
@@ -102,8 +157,8 @@ function ChunkPreview({ size, overlap }: { size: number; overlap: number }) {
   return (
     <div className="rounded-xl border border-border bg-surface/60 p-4">
       <div className="mb-3 flex items-center justify-between text-[11px] text-muted-foreground">
-        <span>How a 4,096-character passage is split</span>
-        <span className="tabular-nums">{chunks.length}{chunks.length === 12 ? '+' : ''} chunks</span>
+        <span>How 4,096 characters are cut</span>
+        <span className="tabular-nums">{chunks.length}{chunks.length === 12 ? '+' : ''} passages</span>
       </div>
       <div className="relative space-y-1">
         {chunks.map((c, i) => (
@@ -123,10 +178,10 @@ function ChunkPreview({ size, overlap }: { size: number; overlap: number }) {
       </div>
       <div className="mt-3 flex gap-4 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-ink/55" /> chunk
+          <span className="size-2 rounded-full bg-ink/55" /> passage
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-highlight" /> shared with previous chunk
+          <span className="size-2 rounded-full bg-highlight" /> shared with the one before
         </span>
       </div>
     </div>
@@ -196,6 +251,12 @@ export default function SettingsPage() {
       .catch(() => toast.error('Could not load settings'))
   }, [])
 
+  // "Sign in" elsewhere links to #account, which only exists once the server has said accounts are on
+  const hasAccount = accountsOn && account.status !== 'off'
+  useEffect(() => {
+    if (hasAccount && window.location.hash === '#account') document.getElementById('account')?.scrollIntoView({ block: 'center' })
+  }, [hasAccount])
+
   const styleDirty = !!saved && (saved.temperature !== draft.temperature || saved.response_mode !== draft.response_mode)
   const chunkDirty = !!saved && (saved.chunk_size !== draft.chunk_size || saved.chunk_overlap !== draft.chunk_overlap)
   const discard = () => saved && setDraft(saved)
@@ -252,32 +313,84 @@ export default function SettingsPage() {
   const tempLabel = draft.temperature <= 0.3 ? 'Precise' : draft.temperature <= 0.8 ? 'Balanced' : 'Creative'
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 pb-16 sm:px-6 lg:px-10">
-      <PageHeader eyebrow="Settings" title="Make it *yours*" description="Tune how DocuMind retrieves and writes, and how it looks." className="mb-10" />
-
-      {accountsOn && account.status !== 'off' && (
-        <Section title="Account" description="Optional. Keeps your library on every device you sign in on.">
-          <div id="account" className="scroll-mt-24">
-            <AccountSection />
+    <Page>
+      <PageTitle title={'Make it *yours*'}>How DocuMind answers, what it may see, and how it looks.</PageTitle>
+      <div className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-x-20 lg:grid-cols-[11rem_minmax(0,1fr)]">
+        <div className="spy-row -mx-5 mb-8 overflow-x-auto px-5 py-3 scrollbar-none lg:hidden">
+          <Spy items={GROUPS} label="Settings" />
+        </div>
+        <div className="hidden lg:block">
+          <div className="sticky top-10">
+            <Spy items={GROUPS} vertical label="Settings" />
           </div>
+        </div>
+        <div className="min-w-0 max-w-4xl xl:max-w-none">
+          <Group id="answers" title="Answers">
+      <div className="grid items-start gap-x-12 gap-y-8 pb-9 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <div>
+          <h3 className="text-[19px] font-medium tracking-[-0.015em]">How much it writes</h3>
+          <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-muted-foreground">It looks in the same places either way.</p>
+          <MarkerRow role="radiogroup" aria-label="How much it writes" className="-mx-3 mt-5 flex">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                role="radio"
+                aria-checked={draft.response_mode === m.id}
+                onClick={() => set('response_mode', m.id)}
+                className={cn('rounded-md px-3 py-1 text-[17px] transition-colors', draft.response_mode === m.id ? 'font-medium' : 'text-muted-foreground hover:text-foreground')}
+              >
+                {m.label}
+              </button>
+            ))}
+          </MarkerRow>
+          <p className="mt-2 text-[14px] text-muted-foreground">{MODES.find((m) => m.id === draft.response_mode)?.sample}</p>
+          <div className="mt-9">
+            <Slider
+              label={`Freedom: ${tempLabel.toLowerCase()}`}
+              value={draft.temperature}
+              min={0}
+              max={1.5}
+              step={0.05}
+              onChange={(v) => set('temperature', v)}
+              format={(v) => v.toFixed(2)}
+              marks={['Precise', 'Balanced', 'Creative']}
+              help="Lower keeps answers tied to the page. For asking about documents, 0.2 to 0.4 works best."
+            />
+          </div>
+          <SaveRow show={styleDirty} saving={saving} onSave={save} onDiscard={discard} />
+        </div>
+        <Sample mode={draft.response_mode} temperature={draft.temperature} />
+      </div>
+      {readingLevelOn && (
+        <Section
+          title="Reading level"
+          description="How answers are written. The facts and citations are the same at every level. Saved in this browser."
+        >
+          <ReadingLevelSetting />
         </Section>
       )}
-
-      <Section title="Appearance" description="Follows your system by default.">
+      {webLookupOn && (
+        <Section title="Beyond your document" description="What happens when a question goes past what the document says. Saved in this browser.">
+          <WebLookupSetting />
+        </Section>
+      )}
+          </Group>
+          <Group id="look" title="Look">
+      <Section title="Paper or ink" description="Follows your system unless you choose.">
         <div className="grid grid-cols-3 gap-3">
           {THEMES.map((t) => (
             <button
               key={t.id}
-              onClick={() => setTheme(t.id)}
+              onClick={(e) => setTheme(t.id, { x: e.clientX, y: e.clientY })}
               aria-pressed={theme === t.id}
               className={cn(
-                'group overflow-hidden rounded-xl border bg-card text-left shadow-soft transition-all',
-                theme === t.id ? 'border-ink/60 ring-3 ring-ink/8' : 'border-border hover:border-ink/25',
+                'group overflow-hidden rounded-2xl border bg-card text-left transition-[transform,border-color,box-shadow] duration-300 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:shadow-raised',
+                theme === t.id ? 'border-brand ring-2 ring-brand/25' : 'border-border',
               )}
             >
               <div
                 className={cn(
-                  'flex h-20 gap-1.5 p-2.5',
+                  'flex h-32 gap-2 p-4 sm:h-40',
                   t.id === 'light' && 'bg-[#f5f2ec]',
                   t.id === 'dark' && 'bg-[#1d1c1a]',
                   t.id === 'system' && 'bg-linear-to-r from-[#f5f2ec] from-50% to-[#1d1c1a] to-50%',
@@ -290,7 +403,7 @@ export default function SettingsPage() {
                   <div className={cn('mt-auto h-4 rounded-md', t.id === 'dark' ? 'bg-white/10' : 'bg-white shadow-sm')} />
                 </div>
               </div>
-              <div className="flex items-center gap-2 px-3 py-2.5 text-sm">
+              <div className="flex items-center gap-2.5 px-4 py-3.5 text-[15px]">
                 <t.icon className="size-4 text-muted-foreground" />
                 {t.label}
                 {theme === t.id && <Check className="ml-auto size-4" />}
@@ -299,58 +412,25 @@ export default function SettingsPage() {
           ))}
         </div>
       </Section>
-
-      <Section title="Answer style" description="How much the model writes. Retrieval is the same in every mode.">
-        <div className="grid gap-2 sm:grid-cols-3">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              onClick={() => set('response_mode', m.id)}
-              aria-pressed={draft.response_mode === m.id}
-              className={cn(
-                'rounded-xl border bg-card p-4 text-left shadow-soft transition-all',
-                draft.response_mode === m.id ? 'border-ink/60 ring-3 ring-ink/8' : 'border-border hover:border-ink/25',
-              )}
-            >
-              <span className="flex h-5 items-center justify-between text-sm font-medium">
-                {m.label}
-                {draft.response_mode === m.id && <Check className="size-4" />}
-              </span>
-              <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">{m.sample}</span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-6">
-          <Slider
-            label={`Temperature · ${tempLabel}`}
-            value={draft.temperature}
-            min={0}
-            max={1.5}
-            step={0.05}
-            onChange={(v) => set('temperature', v)}
-            format={(v) => v.toFixed(2)}
-            marks={['Precise', 'Balanced', 'Creative']}
-            help="Lower keeps answers tightly tied to the passages. For document Q&A, 0.2 to 0.4 works best."
-          />
-        </div>
-        <SaveRow show={styleDirty} saving={saving} onSave={save} onDiscard={discard} />
+          </Group>
+          <Group id="voice" title="Voice and privacy">
+      <Section title="Voice" description="How answers to spoken questions are read aloud. Saved in this browser.">
+        <VoiceSetting />
       </Section>
-
-      {readingLevelOn && (
-        <Section
-          title="Reading level"
-          description="How answers are written. The facts and citations are the same at every level. Saved in this browser."
-        >
-          <ReadingLevelSetting />
+      {privateOn && (
+        <Section title="Private mode" description="Keep questions and answers away from every outside AI service.">
+          <PrivateModeSetting />
         </Section>
       )}
-
-      {webLookupOn && (
-        <Section title="Beyond your document" description="What happens when a question goes past what the document says. Saved in this browser.">
-          <WebLookupSetting />
+          </Group>
+          <Group id="you" title="You and your apps">
+      {hasAccount && (
+        <Section title="Account" description="Optional. Keeps your library on every device you sign in on.">
+          <div id="account" className="scroll-mt-24">
+            <AccountSection />
+          </div>
         </Section>
       )}
-
       {connectorsOn ? (
         <Section title="Apps and assistants" description="Notion, the browser extension and AI assistants now live together.">
           <Link
@@ -374,30 +454,28 @@ export default function SettingsPage() {
           </Section>
         )
       )}
-
-      {privateOn && (
-        <Section title="Private mode" description="Keep questions and answers away from every outside AI service.">
-          <PrivateModeSetting />
-        </Section>
-      )}
-
       {telegram.status?.enabled && (
         <Section title="Telegram" description="Your library in your pocket: ask by message or voice note.">
           <TelegramLink status={telegram.status} refresh={telegram.refresh} />
         </Section>
       )}
-
-      <Section title="Voice" description="How answers to spoken questions are read aloud. Saved in this browser.">
-        <VoiceSetting />
-      </Section>
-
+      {!connectorsOn && (
+        <Section
+          title="Connect an AI assistant"
+          description="Use your library from Claude, Cursor or VS Code over the Model Context Protocol. Your assistant searches, cites and fact-checks against these documents."
+        >
+          <ConnectAssistant />
+        </Section>
+      )}
+          </Group>
+          <Group id="machine" title="Under the hood">
       <Section
-        title="Chunking"
-        description="How documents are split before embedding. Applies to documents uploaded after you save."
+        title="How documents are cut up"
+        description="Each one is cut into passages so the right one can be found. This applies to documents you add after saving."
       >
         <div className="space-y-6">
           <Slider
-            label="Chunk size"
+            label="Length of a passage"
             value={draft.chunk_size}
             min={256}
             max={2048}
@@ -414,23 +492,13 @@ export default function SettingsPage() {
             step={32}
             onChange={(v) => set('chunk_overlap', Math.min(v, draft.chunk_size - 128))}
             format={(v) => `${v} chars`}
-            help="Shared text between neighbouring chunks, so a sentence that straddles a boundary is never lost."
+            help="Words shared by neighbours, so a sentence on the edge is never lost."
           />
           <ChunkPreview size={draft.chunk_size} overlap={draft.chunk_overlap} />
           <p className="text-xs text-muted-foreground">These settings are shared by everyone using this DocuMind server.</p>
         </div>
         <SaveRow show={chunkDirty} saving={saving} onSave={save} onDiscard={discard} />
       </Section>
-
-      {!connectorsOn && (
-        <Section
-          title="Connect an AI assistant"
-          description="Use your library from Claude, Cursor or VS Code over the Model Context Protocol. Your assistant searches, cites and fact-checks against these documents."
-        >
-          <ConnectAssistant />
-        </Section>
-      )}
-
       <Section title="Storage" description="Space used by your uploaded files and their indexes.">
         <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
           <div className="flex items-baseline justify-between">
@@ -453,8 +521,7 @@ export default function SettingsPage() {
           </div>
         </div>
       </Section>
-
-      <Section title="Danger zone">
+      <Section title="Start over">
         <div className="flex flex-col gap-4 rounded-xl border border-destructive/25 bg-destructive/[0.03] p-5 sm:flex-row sm:items-center">
           <AlertTriangle className="size-5 shrink-0 text-destructive" />
           <div className="flex-1">
@@ -470,7 +537,9 @@ export default function SettingsPage() {
           </button>
         </div>
       </Section>
-
-    </div>
+          </Group>
+        </div>
+      </div>
+    </Page>
   )
 }

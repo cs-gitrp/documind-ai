@@ -24,6 +24,5 @@
 
 /* a chapter of the study */
 .figure + .figure { border-top: 1px solid var(--border); }
-.spy-row { position: sticky; top: 0; z-index: 12; background: color-mix(in oklch, var(--background) 90%, transparent); backdrop-filter: blur(10px); }
 
 @media (prefers-reduced-motion: reduce) { .field-page { animation: none; } }

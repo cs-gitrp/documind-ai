@@ -58,12 +58,12 @@ export function AccountSection() {
   }, [account.status, loadLinks])
 
   if (account.status === 'loading') {
-    return <div className="h-24 animate-pulse rounded-xl border border-border bg-card" aria-label="Loading account" />
+    return <div className="h-24 animate-pulse rounded-2xl border border-border bg-card" aria-label="Loading account" />
   }
 
   if (account.status === 'anonymous') {
     return (
-      <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-soft">
+      <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft">
         <p className="text-sm leading-relaxed text-muted-foreground">
           Sign in to keep your documents, chats and share links on every device. Everything you’ve added in this browser
           moves into your account. You don’t need an account: DocuMind works the same without one.
@@ -84,7 +84,7 @@ export function AccountSection() {
             </button>
           ))}
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-[13.5px] leading-relaxed text-muted-foreground">
           DocuMind keeps only a fingerprint of your email (a one-way hash), never the address itself, and no access to
           your Google or GitHub account.
         </p>
@@ -141,7 +141,7 @@ export function AccountSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-soft">
+      <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-soft">
         {user.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={user.image} alt="" className="size-11 shrink-0 rounded-full border border-border" referrerPolicy="no-referrer" />
@@ -152,7 +152,7 @@ export function AccountSection() {
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{user.name || user.email || 'Signed in'}</p>
-          <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">
             {user.provider === 'github' ? <GithubIcon className="size-3" /> : <GoogleIcon className="size-3" />}
             {user.email ? `${user.email} · ` : ''}via {PROVIDER_LABEL[user.provider ?? ''] ?? 'sign-in'}
           </p>
@@ -167,12 +167,12 @@ export function AccountSection() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-border bg-card shadow-soft">
-        <p className="border-b border-border px-4 py-3 text-xs font-medium text-muted-foreground">Linked extensions and assistants</p>
+      <div className="rounded-2xl border border-border bg-card shadow-soft">
+        <p className="border-b border-border px-4 py-3 text-[13.5px] font-medium text-muted-foreground">Linked extensions and assistants</p>
         {links === null ? (
-          <p className="px-4 py-3 text-xs text-muted-foreground">Loading…</p>
+          <p className="px-4 py-3 text-[13.5px] text-muted-foreground">Loading…</p>
         ) : links.length === 0 ? (
-          <p className="px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+          <p className="px-4 py-3 text-[13.5px] leading-relaxed text-muted-foreground">
             None yet. Pairing the browser extension or creating an assistant key below links it to your account.
           </p>
         ) : (
@@ -182,14 +182,14 @@ export function AccountSection() {
                 {link.label === 'extension' ? <Puzzle className="size-4 text-muted-foreground" /> : <Bot className="size-4 text-muted-foreground" />}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">{link.label === 'extension' ? 'Browser extension' : 'AI assistant key'}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[13.5px] text-muted-foreground">
                     Linked {when(link.created_at)} · last used {when(link.last_used_at)}
                   </p>
                 </div>
                 <button
                   onClick={() => unlink(link)}
                   disabled={busy !== null}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13.5px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                 >
                   {busy === link.id && <Loader2 className="size-3.5 animate-spin" />}
                   Unlink
@@ -200,15 +200,15 @@ export function AccountSection() {
         )}
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-destructive/25 bg-destructive/[0.03] p-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive/[0.03] p-4 sm:flex-row sm:items-center">
         <div className="flex-1">
           <p className="text-sm font-medium">Delete account</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">Removes everything in your account, on every device.</p>
+          <p className="mt-0.5 text-[13.5px] text-muted-foreground">Removes everything in your account, on every device.</p>
         </div>
         <button
           onClick={remove}
           disabled={busy !== null}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-destructive/30 px-4 text-sm font-medium text-destructive transition hover:bg-destructive hover:text-white disabled:opacity-50"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-2xl border border-destructive/30 px-4 text-sm font-medium text-destructive transition hover:bg-destructive hover:text-white disabled:opacity-50"
         >
           {busy === 'delete' ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
           Delete account
