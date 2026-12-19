@@ -5,21 +5,21 @@ export interface NavItem {
   href: string
   icon: typeof Home
   description: string
-  /** main: the running head, in the order work flows (gather, ask, keep). more: how DocuMind is set up and measured. */
-  group: 'home' | 'main' | 'more'
+  /** main: your own work (ask, gather, keep). show: what DocuMind reaches and how well, after a divider. more: the quieter pages. */
+  group: 'home' | 'main' | 'show' | 'more'
   /** shown only when the backend reports that feature on (an older backend hides the page) */
   feature?: string
 }
 
 export const NAV_ITEMS: NavItem[] = [
   { name: 'Home', href: '/', icon: Home, description: 'Overview and how it works', group: 'home' },
+  { name: 'Ask', href: '/chat', icon: MessagesSquare, description: 'Chat with your documents', group: 'main' },
   { name: 'Library', href: '/documents', icon: Library, description: 'Upload and manage documents', group: 'main' },
   { name: 'Collections', href: '/collections', icon: FolderOpen, description: 'Group documents and ask across them', group: 'main', feature: 'collections' },
-  { name: 'Ask', href: '/chat', icon: MessagesSquare, description: 'Chat with your documents', group: 'main' },
   { name: 'Notebook', href: '/notebook', icon: NotebookPen, description: 'Pinned answers and passages, and reports from them', group: 'main', feature: 'notebook' },
-  { name: 'History', href: '/history', icon: History, description: 'Past conversations', group: 'main' },
-  { name: 'Connectors', href: '/connectors', icon: Blocks, description: 'Notion, Drive, GitHub and other apps', group: 'more', feature: 'connectors' },
-  { name: 'Benchmarks', href: '/benchmarks', icon: Gauge, description: 'How well it finds the right line, measured', group: 'more' },
+  { name: 'Connectors', href: '/connectors', icon: Blocks, description: 'Notion, Drive, GitHub and other apps', group: 'show', feature: 'connectors' },
+  { name: 'Benchmarks', href: '/benchmarks', icon: Gauge, description: 'How well it finds the right line, measured', group: 'show' },
+  { name: 'History', href: '/history', icon: History, description: 'Every past conversation', group: 'more' },
   { name: 'Models', href: '/models', icon: Boxes, description: 'The small models DocuMind trained', group: 'more', feature: 'models_page' },
   { name: 'Settings', href: '/settings', icon: SlidersHorizontal, description: 'Answers, privacy, voice and appearance', group: 'more' },
 ]

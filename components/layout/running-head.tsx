@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Popover } from '@base-ui/react/popover'
@@ -10,6 +10,7 @@ import { useWorkspace, type ServerState } from '@/lib/workspace'
 import { useTheme, type Theme } from '@/lib/theme'
 import { useFeatures } from '@/lib/features'
 import { useAccount } from '@/lib/account'
+import { getConnectors } from '@/lib/api'
 import { GithubIcon, Kbd, LogoMark, Wordmark, btn } from '@/components/shared/brand'
 import { MarkerRow } from '@/components/shared/marker'
 import { ReportLink, useNews } from './news'
@@ -37,7 +38,40 @@ const REPOS = [
 function useNav() {
   const features = useFeatures()?.features
   const on = (n: NavItem) => !n.feature || features?.[n.feature]
-  return { main: NAV_ITEMS.filter((n) => n.group === 'main' && on(n)), more: NAV_ITEMS.filter((n) => n.group === 'more' && on(n)) }
+  const of = (g: NavItem['group']) => NAV_ITEMS.filter((n) => n.group === g && on(n))
+  return { main: of('main'), show: of('show'), more: of('more') }
+}
+
+/** How many apps are plugged in, for the little cord beside Connectors. Asked once the server is up, and again on leaving the page. */
+function useConnected(pathname: string) {
+  const on = useFeatures()?.features?.connectors
+  const { serverState } = useWorkspace()
+  const onPage = isActive(pathname, '/connectors')
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    if (!on || serverState !== 'ready' || onPage) return
+    let live = true
+    getConnectors().then((d) => live && setCount(d?.connectors.filter((c) => c.connected && !c.expired).length ?? 0))
+    return () => {
+      live = false
+    }
+  }, [on, serverState, onPage])
+  return count
+}
+
+/** A plugged-in cord from the patch board, with how many apps hang on it. Only there when something is connected. */
+function CordMark({ count }: { count: number }) {
+  return (
+    <span className="cord-mark" title={`${count} app${count === 1 ? '' : 's'} connected`}>
+      <svg viewBox="0 0 14 10" aria-hidden="true">
+        <path d="M1 8.5C4 8.5 4.5 3 8 3" />
+        <rect x="8" y="1" width="4" height="4" rx="1" />
+        <path d="M12 2.2h1.4M12 3.8h1.4" />
+      </svg>
+      <span className="tabular-nums">{count}</span>
+      <span className="sr-only"> connected</span>
+    </span>
+  )
 }
 
 export function useNewChat() {
@@ -53,7 +87,8 @@ export function useNewChat() {
 /** The bar every page hangs from, like the running head of a book: where you are, and where you can go. */
 export function RunningHead({ onSearch }: { onSearch: () => void }) {
   const pathname = usePathname()
-  const { main, more } = useNav()
+  const { main, show, more } = useNav()
+  const connected = useConnected(pathname)
   const newChat = useNewChat()
   const here = more.find((n) => isActive(pathname, n.href))
   const [menu, setMenu] = useState(false)
@@ -68,18 +103,21 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
       </Link>
 
       <MarkerRow as="nav" aria-label="Primary" className="ml-2 hidden items-center lg:flex xl:ml-6">
-        {main.map((n) => {
+        {[...main, ...show].map((n) => {
           const on = isActive(pathname, n.href)
           return (
-            <Link
-              key={n.href}
-              href={n.href}
-              transitionTypes={turnTo(pathname, n.href)}
-              aria-current={on ? 'page' : undefined}
-              className={cn('head-link rounded-md px-3 py-1.5 text-[14px] transition-colors', on ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}
-            >
-              {n.name}
-            </Link>
+            <span key={n.href} className="contents">
+              {n === show[0] && <span className="head-divider" aria-hidden="true" />}
+              <Link
+                href={n.href}
+                transitionTypes={turnTo(pathname, n.href)}
+                aria-current={on ? 'page' : undefined}
+                className={cn('head-link inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[14px] transition-colors xl:px-3', on ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}
+              >
+                {n.name}
+                {n.href === '/connectors' && connected > 0 && <CordMark count={connected} />}
+              </Link>
+            </span>
           )
         })}
         <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
@@ -107,11 +145,11 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         <button
           onClick={onSearch}
-          className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card pl-3 pr-2 text-[13px] text-muted-foreground transition hover:border-foreground/25 hover:text-foreground md:flex"
+          className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card pl-3 pr-2 text-[13px] text-muted-foreground transition hover:border-foreground/25 hover:text-foreground md:max-lg:flex xl:flex"
         >
           <Search className="size-3.5" /> <span className="pr-4 xl:pr-10">Find anything</span> <Kbd className="border-0 bg-transparent shadow-none">Ctrl K</Kbd>
         </button>
-        <button onClick={onSearch} className={cn(btn.icon, 'md:hidden')} aria-label="Search">
+        <button onClick={onSearch} className={cn(btn.icon, 'md:max-lg:hidden xl:hidden')} aria-label="Search">
           <Search />
         </button>
         <ThemeFlip />
@@ -129,7 +167,7 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
           <SheetTitle className="px-3 pb-2 pt-3">Menu</SheetTitle>
           <div onClick={(e) => (e.target as HTMLElement).closest('a') && setMenu(false)}>
             <div className="mb-2 grid grid-cols-2 gap-1 sm:grid-cols-3">
-              {main.map((n) => (
+              {[...main, ...show].map((n) => (
                 <Link key={n.href} href={n.href} transitionTypes={turnTo(pathname, n.href)} className={cn('flex h-12 items-center gap-3 rounded-xl px-3 text-[15px]', isActive(pathname, n.href) ? 'bg-accent font-medium' : 'text-muted-foreground')}>
                   <n.icon className="size-4.5" /> {n.name}
                 </Link>
@@ -151,7 +189,7 @@ function MoreBody({ items, pathname, onGo }: { items: NavItem[]; pathname: strin
   const used = storage ? Math.min(100, (storage.total_mb / (storage.max_mb || 100)) * 100) : 0
   return (
     <>
-      <ul className="grid gap-1 sm:grid-cols-2">
+      <ul className={cn('grid gap-1 sm:grid-cols-2', items.length === 3 && 'sm:grid-cols-3')}>
         {items.map((n, i) => (
           <li key={n.href} className="stagger-in" style={{ ['--i' as string]: i }}>
             <Link
@@ -267,13 +305,13 @@ function Account() {
   )
 }
 
-/** Small screens: the same five places, under your thumb. */
+/** Small screens: your four places and the first of the rest, under your thumb. */
 export function Dock() {
   const pathname = usePathname()
-  const { main } = useNav()
+  const { main, show } = useNav()
   return (
     <nav aria-label="Pages" className="dock z-30 flex shrink-0 items-stretch border-t border-hairline bg-background lg:hidden">
-      {main.map((n) => {
+      {[...main, ...show].slice(0, 5).map((n) => {
         const on = isActive(pathname, n.href)
         return (
           <Link
