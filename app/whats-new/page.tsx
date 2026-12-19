@@ -32,8 +32,8 @@ export default function WhatsNewPage() {
                   {n.points.map((p) => {
                     const row = (
                       <>
-                        <span className="w-44 shrink-0 text-[16px] font-medium">{p.what}</span>
-                        <span className="min-w-0 flex-1 text-[15px] leading-relaxed text-muted-foreground">{p.text}</span>
+                        <span className="flex-1 text-[16px] font-medium sm:w-44 sm:flex-none">{p.what}</span>
+                        <span className="order-last min-w-0 basis-full text-[15px] leading-relaxed text-muted-foreground sm:order-none sm:flex-1 sm:basis-0">{p.text}</span>
                         {p.href && <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-brand" aria-hidden="true" />}
                       </>
                     )
