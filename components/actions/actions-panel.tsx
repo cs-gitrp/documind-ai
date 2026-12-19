@@ -18,7 +18,7 @@ import { AppIcon } from '@/components/connectors/app-icon'
 const KIND = { obligation: 'Obligation', deadline: 'Deadline', todo: 'To-do' } as const
 
 const fmtDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Ticks are this browser's own notes about a document, kept per document. */
 function useDone(docId: string) {

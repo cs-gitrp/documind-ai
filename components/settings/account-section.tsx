@@ -29,7 +29,7 @@ const SIGN_IN_ERRORS: Record<string, string> = {
 
 function when(iso: string | null) {
   if (!iso) return 'never'
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /** A1: optional sign-in. Anonymous use is unchanged; signing in keeps the library on every device. */

@@ -134,7 +134,7 @@ function SignedInAssistants() {
           <span className="min-w-0 flex-1 truncate">
             {c.name}
             <span className="ml-2 text-[13.5px] text-muted-foreground">
-              {c.last_used_at ? `used ${new Date(c.last_used_at).toLocaleDateString()}` : `connected ${new Date(c.connected_at).toLocaleDateString()}`}
+              {c.last_used_at ? `used ${new Date(c.last_used_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : `connected ${new Date(c.connected_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
             </span>
           </span>
           <button

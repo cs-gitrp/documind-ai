@@ -340,7 +340,7 @@ export function AssistantMessage({
           title={`Earlier question: “${message.cached.question}”. Same numbers, names and settings; ${Math.round(message.cached.similarity * 100)}% similar in meaning.`}
         >
           <Zap className="size-3.5" /> Answered instantly from an earlier identical question
-          {message.cached.created_at ? ` (${new Date(message.cached.created_at).toLocaleDateString()})` : ''}
+          {message.cached.created_at ? ` (${new Date(message.cached.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})` : ''}
         </p>
       )}
 

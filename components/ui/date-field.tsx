@@ -67,14 +67,14 @@ export function DateField({ value, onChange, label, className }: { value: string
       }}
     >
       <Popover.Trigger
-        aria-label={`${label}: ${value ? day(value).toLocaleDateString(undefined, { dateStyle: 'full' }) : 'none chosen'}`}
+        aria-label={`${label}: ${value ? day(value).toLocaleDateString('en-GB', { dateStyle: 'full' }) : 'none chosen'}`}
         className={cn(
           'flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-base outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-popup-open:border-ink/40 sm:text-sm',
           className,
         )}
       >
         <span className={cn('min-w-0 flex-1 truncate tabular-nums', value ? 'text-foreground' : 'text-muted-foreground')}>
-          {value ? day(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Choose a day'}
+          {value ? day(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Choose a day'}
         </span>
         <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
       </Popover.Trigger>
@@ -84,7 +84,7 @@ export function DateField({ value, onChange, label, className }: { value: string
             <div className="p-2">
               <div className="flex items-center justify-between pb-2 pl-1.5">
                 <p className="text-[15px] font-medium" aria-live="polite">
-                  {first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+                  {first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
                 </p>
                 <span className="flex">
                   <button type="button" onClick={() => setAt(addMonths(at, -1))} className="day-turn" aria-label="Month before">
@@ -98,7 +98,7 @@ export function DateField({ value, onChange, label, className }: { value: string
               <div className="grid grid-cols-7 pb-1 text-center text-[11px] text-muted-foreground" aria-hidden="true">
                 {Array.from({ length: 7 }, (_, i) => (
                   // 1 January 2024 was a Monday
-                  <span key={i}>{day(addDays('2024-01-01', i)).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2)}</span>
+                  <span key={i}>{day(addDays('2024-01-01', i)).toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2)}</span>
                 ))}
               </div>
               <div
@@ -124,7 +124,7 @@ export function DateField({ value, onChange, label, className }: { value: string
                       data-today={s === today || undefined}
                       data-on={s === value || undefined}
                       aria-pressed={s === value}
-                      aria-label={day(s).toLocaleDateString(undefined, { dateStyle: 'full' })}
+                      aria-label={day(s).toLocaleDateString('en-GB', { dateStyle: 'full' })}
                       tabIndex={s === at ? 0 : -1}
                       onClick={() => pick(s)}
                       className="day"

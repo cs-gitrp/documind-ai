@@ -365,7 +365,7 @@ export function EvidenceList({
       ) : null}
 
       <div className="flex items-center justify-between">
-        <span className="text-[13px] text-muted-foreground" title="Hybrid search (BM25 + vectors, fused with RRF), then a cross-encoder rerank">{grouped && usedIdx.length ? `${usedIdx.length} used in the answer` : `${sources.length} passages searched`}</span>
+        <span className="text-[13px] text-muted-foreground" title="Hybrid search (BM25 + vectors, fused with RRF), then a cross-encoder rerank">{grouped && usedIdx.length ? `${usedIdx.length} used in the answer` : `${sources.length} passage${sources.length === 1 ? "" : "s"} searched`}</span>
       </div>
 
       {grouped ? (

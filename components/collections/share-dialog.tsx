@@ -253,7 +253,7 @@ export function ShareDialog({
                 {team.invites.map((i) => (
                   <li key={i.id} className="flex h-8 items-center gap-2 text-xs text-muted-foreground">
                     <span className="flex-1">
-                      {ROLES[i.role].label} · {i.uses ? `used ${plural(i.uses, 'time')}` : 'not used yet'} · until {i.expiresAt.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                      {ROLES[i.role].label} · {i.uses ? `used ${plural(i.uses, 'time')}` : 'not used yet'} · until {i.expiresAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                     </span>
                     <button
                       disabled={busy}

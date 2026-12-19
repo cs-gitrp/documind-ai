@@ -21,7 +21,7 @@ export function timeAgo(date: Date): string {
   if (s < 3600) return `${Math.round(s / 60)}m ago`
   if (s < 86400) return `${Math.round(s / 3600)}h ago`
   if (s < 7 * 86400) return `${Math.round(s / 86400)}d ago`
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function formatTime(date: Date): string {
@@ -37,7 +37,7 @@ export function dayBucket(date: Date): string {
   if (t >= start.getTime()) return 'Today'
   if (t >= start.getTime() - day) return 'Yesterday'
   if (t >= start.getTime() - 6 * day) return 'Earlier this week'
-  return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 }
 
 export function fileExt(filename: string, fallback = ''): string {
