@@ -99,7 +99,7 @@ DocuMind warns you when a document contains personal data such as names or phone
 
 ## Benchmarks and models
 
-The Benchmarks page shows how well DocuMind finds the right passage and how often its answers are correct, with the questions behind each score. The Models page shows the small models DocuMind trained or adapted, how each compares with what it replaced, and where it loses.
+The Benchmarks page shows how well DocuMind finds the right passage and how often its answers are correct, with the questions behind each score. The Models page shows the small models DocuMind trained or adapted, how each compares with what it replaced, and where it loses. The Inside page takes DocuMind apart like a workshop manual: how a question is searched, reranked and checked, the research agent, the model router, connectors, injection defense and the job queue, each with a figure you can try and the measured numbers behind it.
 
 ## Handy shortcuts
 

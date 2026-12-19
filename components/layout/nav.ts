@@ -1,4 +1,4 @@
-import { Blocks, Boxes, FolderOpen, Gauge, Home, Library, MessagesSquare, History, NotebookPen, SlidersHorizontal } from 'lucide-react'
+import { Blocks, Boxes, Wrench, FolderOpen, Gauge, Home, Library, MessagesSquare, History, NotebookPen, SlidersHorizontal } from 'lucide-react'
 
 export interface NavItem {
   name: string
@@ -19,6 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Notebook', href: '/notebook', icon: NotebookPen, description: 'Pinned answers and passages, and reports from them', group: 'main', feature: 'notebook' },
   { name: 'Connectors', href: '/connectors', icon: Blocks, description: 'Notion, Drive, GitHub and other apps', group: 'show', feature: 'connectors' },
   { name: 'Benchmarks', href: '/benchmarks', icon: Gauge, description: 'How well it finds the right line, measured', group: 'show' },
+  { name: 'Inside', href: '/inside', icon: Wrench, description: 'How it works, taken apart and measured', group: 'show' },
   { name: 'History', href: '/history', icon: History, description: 'Every past conversation', group: 'more' },
   { name: 'Models', href: '/models', icon: Boxes, description: 'The small models DocuMind trained', group: 'more', feature: 'models_page' },
   { name: 'Settings', href: '/settings', icon: SlidersHorizontal, description: 'Answers, privacy, voice and appearance', group: 'more' },

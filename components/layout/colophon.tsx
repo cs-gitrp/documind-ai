@@ -10,7 +10,7 @@ import { usePrefersReducedMotion, useReveal } from '@/lib/motion'
 import { ReportLink } from './news'
 
 /** The pages that end with the colophon: the ones you read, not the ones you work in. */
-export const COLOPHON_PAGES = new Set(['/', '/connectors', '/benchmarks', '/models', '/whats-new', '/privacy', '/terms'])
+export const COLOPHON_PAGES = new Set(['/', '/connectors', '/benchmarks', '/inside', '/models', '/whats-new', '/privacy', '/terms'])
 
 const GITHUB = 'https://github.com/cs-gitrp'
 const LINKEDIN = 'https://www.linkedin.com/in/chandan-singh-a23563304/'
