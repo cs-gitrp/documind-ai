@@ -5,12 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { getConnectorActivity, getConnectors, type ConnectorActivity, type ConnectorInfo } from '@/lib/api'
-import { timeAgo } from '@/lib/format'
+import { disconnectConnector, getConnectors, unlinkTelegram, type ConnectorInfo } from '@/lib/api'
 import { MarkerRow } from '@/components/shared/marker'
 import { Blank, Page, PageTitle } from '@/components/shared/page'
-import { AppIcon } from '@/components/connectors/app-icon'
+import { useConfirm } from '@/components/shared/confirm'
 import { PatchBoard } from '@/components/connectors/patch-board'
+import { Tags, cordOf } from '@/components/connectors/tags'
+import { Lately } from '@/components/connectors/lately'
 import { ConnectorSheet } from '@/components/connectors/connector-sheet'
 
 const CATEGORIES = [
@@ -54,6 +55,30 @@ export default function ConnectorsPage() {
   const open = all.find((c) => c.id === openId) ?? null
   const matches = new Set(shown.map((c) => c.id))
 
+  const confirm = useConfirm()
+  const disconnect = async (c: ConnectorInfo) => {
+    const sure = await confirm({
+      title: `Disconnect ${c.name}?`,
+      description:
+        c.id === 'telegram'
+          ? 'Your Telegram chat can’t reach this library any more. Your documents stay.'
+          : `DocuMind deletes its ${c.name} sign-in and stops using it in answers. Anything you imported stays in your library.`,
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    })
+    if (!sure) return false
+    try {
+      if (c.id === 'telegram') await unlinkTelegram()
+      else await disconnectConnector(c.id)
+    } catch (err) {
+      toast.error(`Couldn’t disconnect ${c.name}`, { description: err instanceof Error ? err.message : undefined })
+      return false
+    }
+    toast.success(`${c.name} disconnected`)
+    await load()
+    return true
+  }
+
   return (
     <Page>
       <PageTitle title={'Plug in your *apps*'}>
@@ -70,7 +95,16 @@ export default function ConnectorsPage() {
         <Blank className="mt-14 text-[15px] text-muted-foreground">This server doesn’t offer connectors yet. Everything else in DocuMind works as usual.</Blank>
       ) : (
         <>
-          <div className="mb-10 mt-9 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+          {!data.available && (
+            <p className="mb-8 mt-8 rounded-2xl border border-warning/30 bg-warning/8 px-5 py-4 text-[15px]">Connecting apps isn’t switched on for this server yet. The sources already in DocuMind still work.</p>
+          )}
+
+          <PatchBoard connectors={all} lit={(c) => matches.has(c.id)} onSelect={setOpenId} onDisconnect={disconnect} />
+          <p className="mt-6 hidden text-center text-[13.5px] text-muted-foreground lg:block [@media(pointer:coarse)]:!hidden">
+            Pull an app and its cord stretches. Pull hard to unplug it, or drop a loose one on DocuMind to connect it.
+          </p>
+
+          <div className="mb-14 mt-20 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
             <MarkerRow className="-mx-3 flex flex-wrap" role="group" aria-label="Filter by kind">
               {CATEGORIES.filter(([k]) => k === 'all' || all.some((c) => c.category === k)).map(([k, l]) => (
                 <button
@@ -90,52 +124,12 @@ export default function ConnectorsPage() {
             </label>
           </div>
 
-          {!data.available && (
-            <p className="mb-8 rounded-2xl border border-warning/30 bg-warning/8 px-5 py-4 text-[15px]">Connecting apps isn’t switched on for this server yet. The sources already in DocuMind still work.</p>
-          )}
-
-          <PatchBoard connectors={all} lit={(c) => matches.has(c.id)} onSelect={setOpenId} />
-          {shown.length === 0 && <p className="mt-6 text-center text-[15px] text-muted-foreground">No app is called that.</p>}
+          {shown.length ? <Tags connectors={shown} colour={cordOf(all)} onSelect={setOpenId} /> : <p className="py-10 text-center text-[15px] text-muted-foreground">No app is called that.</p>}
           <Lately apps={all.filter((c) => c.connected)} />
         </>
       )}
 
       <ConnectorSheet connector={open} open={!!open} onOpenChange={(o) => !o && setOpenId(null)} onChanged={load} />
     </Page>
-  )
-}
-
-type Done = ConnectorActivity & { app: ConnectorInfo }
-
-/** What was read, brought in or sent, across every connected app. */
-function Lately({ apps }: { apps: ConnectorInfo[] }) {
-  const [done, setDone] = useState<Done[] | null>(null)
-  const ids = apps.map((a) => a.id).join()
-  useEffect(() => {
-    if (!ids) return setDone(null)
-    let live = true
-    Promise.all(apps.map((app) => getConnectorActivity(app.id).then((r) => r.activity.map((a) => ({ ...a, app }))).catch(() => [] as Done[]))).then(
-      (all) => live && setDone(all.flat().sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 8)),
-    )
-    return () => {
-      live = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids])
-  if (!done?.length) return null
-  return (
-    <section className="mt-24">
-      <h2 className="font-display text-[clamp(1.5rem,1.1rem+1.2vw,2.1rem)]">What it did lately</h2>
-      <ol className="mt-4 max-w-4xl">
-        {done.map((d, i) => (
-          <li key={i} className="stagger-in flex items-center gap-4 border-t border-border py-3.5 first:border-t-0" style={{ ['--i' as string]: i }}>
-            <AppIcon id={d.app.id} size="sm" />
-            <span className={cn('min-w-0 flex-1 text-[15px]', d.status === 'failed' && 'text-destructive')}>{d.summary}</span>
-            <span className="hidden shrink-0 text-[13px] text-muted-foreground sm:inline">{d.actor === 'assistant' ? 'DocuMind, while answering' : 'You'}</span>
-            <span className="w-20 shrink-0 text-right text-[13px] text-muted-foreground">{timeAgo(new Date(d.at))}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
   )
 }
