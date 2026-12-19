@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { PassageSheet } from './passage-sheet'
 import type { CompareCite, CompareData, CompareRow, CompareSide, DocumentItem } from '@/lib/types'
 
+import { UnreadNote } from '@/components/shared/unread-note'
 export { compareHref } from './href'
 
 type Kind = CompareRow['kind']
@@ -168,6 +169,9 @@ export function CompareView() {
         </div>
       ) : (
         <>
+          {!!data.stats.batches_failed && host && (
+            <UnreadNote docId={host.id} kind="compare" params={artifactParams} what="comparison" missed={data.stats.batches_failed} of={data.stats.batches ?? data.stats.batches_failed} onStarted={retry} className="mt-6" />
+          )}
           {data.stats.mode === 'near_copy' && (
             <p className="mt-6 rounded-xl border border-border bg-surface/60 px-4 py-3 text-sm text-muted-foreground">
               These read as two versions of one text ({Math.round((data.stats.shared_sentences ?? 0) * 100)}% of sentences are the same), so
@@ -210,7 +214,7 @@ export function CompareView() {
                 </>
               ) : (
                 <>
-                  <p className="font-display text-xl">{topic ? `No differences on “${topic}”` : 'No differences found'}</p>
+                  <p className="font-display text-xl">{data.stats.batches_failed ? 'No differences in the parts that could be read' : topic ? `No differences on “${topic}”` : 'No differences found'}</p>
                   <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
                     Every point checked says the same in both, or couldn’t be cited in both documents.
                   </p>
