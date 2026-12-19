@@ -7,7 +7,7 @@
 .clipping:is(:hover, :focus-within) { rotate: 0deg !important; translate: 0 -3px; box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 12%), var(--shadow-lg); z-index: 3; }
 /* a passage was torn out of its page */
 .clipping-passage { padding-bottom: 1.1rem; background: transparent; box-shadow: none !important; isolation: isolate; filter: drop-shadow(0 0 0.5px oklch(0.2 0.01 70 / 45%)) drop-shadow(0 5px 9px oklch(0.2 0.01 70 / 16%)); }
-.clipping-passage::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in oklch, var(--paper) 55%, var(--paper-2)); border-radius: 3px 3px 0 0; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 9px 100%; }
+.clipping-passage::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--paper) 55%, var(--paper-2)); border-radius: 3px 3px 0 0; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 9px 100%; }
 .clipping-out { opacity: 0.45; filter: saturate(0.4); translate: 0 10px; }
 .clipping-out:is(:hover, :focus-within) { opacity: 0.8; translate: 0 6px; }
 .clipping-lit { box-shadow: 0 0 0 3px var(--brand), var(--shadow-lg); }
