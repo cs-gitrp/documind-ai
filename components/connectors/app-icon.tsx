@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, FileText, Globe, Hash, Mail, Puzzle, SquareKanban, Triangle } from 'lucide-react'
+import { Bot, CalendarDays, FileText, Globe, Hash, Mail, Puzzle, Send, SquareKanban, Triangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GithubIcon } from '@/components/shared/brand'
 import { GoogleDriveIcon } from '@/components/shared/google-drive-icon'
@@ -26,6 +26,7 @@ export const APPS: Record<string, { tint: string; mark: (cls: string) => React.R
   linear: { tint: '#5e6ad2', mark: (c) => <SquareKanban className={cn(c, 'text-[#5e6ad2]')} strokeWidth={1.8} /> },
   atlassian: { tint: '#2684ff', mark: (c) => <Triangle className={cn(c, 'text-[#2a6fd6]')} strokeWidth={1.8} /> },
   github: { tint: '#6e7681', mark: (c) => <GithubIcon className={cn(c, 'text-foreground')} /> },
+  telegram: { tint: '#2aabee', mark: (c) => <Send className={cn(c, 'text-[#2592cf]')} strokeWidth={1.8} /> },
   slack: { tint: '#a259c6', mark: (c) => <Hash className={cn(c, 'text-[#8f4bb1]')} strokeWidth={2} /> },
   gmail: { tint: '#ea4335', mark: (c) => <Mail className={cn(c, 'text-[#d93b2e]')} strokeWidth={1.8} /> },
   docs: { tint: '#4285f4', mark: (c) => <FileText className={cn(c, 'text-[#3b76d9]')} strokeWidth={1.8} /> },

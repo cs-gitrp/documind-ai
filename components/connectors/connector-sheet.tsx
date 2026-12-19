@@ -48,7 +48,20 @@ import { useConfirm } from '@/components/shared/confirm'
 import { btn } from '@/components/shared/brand'
 import { ConnectAssistant } from '@/components/settings/connect-assistant'
 import { ExtensionPairing } from '@/components/settings/extension-pairing'
+import { TelegramLink, useTelegram } from '@/components/settings/telegram-link'
 import { AppIcon } from './app-icon'
+
+/** Telegram connects with its own one-time link (the same card as in Settings). */
+function TelegramConnect({ onChanged }: { onChanged: () => void }) {
+  const { status, refresh } = useTelegram()
+  const linked = status?.linked
+  const was = useRef(linked)
+  useEffect(() => {
+    if (was.current !== undefined && linked !== was.current) onChanged()
+    was.current = linked
+  }, [linked, onChanged])
+  return status?.enabled ? <TelegramLink status={status} refresh={refresh} /> : null
+}
 
 export const KIND_LABEL: Record<ConnectorTool['kind'], string> = { read: 'Read', import: 'Import', act: 'Acts' }
 const MODE_LABEL = { on: 'Allowed', ask: 'Ask first', off: 'Off' } as const
@@ -533,6 +546,7 @@ export function ConnectorSheet({
             )}
             {(c.id === 'extension' || c.id === 'gmail' || c.id === 'docs') && <ExtensionPairing />}
             {c.id === 'assistants' && <ConnectAssistant />}
+            {c.id === 'telegram' && <TelegramConnect onChanged={onChanged} />}
             {c.open_in && (
               <Link href={c.open_in} className={cn(btn.primary, 'h-10 w-full')}>
                 Open the library <ArrowUpRight />
