@@ -1,0 +1,77 @@
+/* ── Every feature, as a proof sheet: each mark is one checked item, highlighted where it held up ── */
+.proofs-col { columns: 1; column-gap: clamp(18px, 2.2vw, 30px); }
+@media (min-width: 820px) { .proofs-col { columns: 2; } }
+@media (min-width: 1280px) { .proofs-col { columns: 3; } }
+.proofs-col > * { break-inside: avoid; margin-bottom: clamp(18px, 2.2vw, 30px); }
+
+.proof { position: relative; display: block; padding: 22px 22px 18px; border-radius: 3px 5px 5px 3px; background: var(--paper); color: var(--paper-ink);
+  box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 16%), var(--shadow-sm); transform: rotate(var(--tilt, 0deg));
+  transition: transform 520ms var(--ease-out-expo), box-shadow 520ms var(--ease-out-expo); }
+.proof:is(:hover, :focus-visible) { transform: translateY(-6px) rotate(0deg); box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 18%), var(--shadow-md); z-index: 1; }
+@media (max-width: 819px) { .proof { transform: none; } }
+/* a sheet arrives like paper put down on the desk */
+[data-proof] { opacity: 0; translate: 0 22px; transition: opacity 600ms var(--ease-out-expo), translate 800ms var(--ease-out-expo), transform 520ms var(--ease-out-expo), box-shadow 520ms var(--ease-out-expo);
+  transition-delay: calc(var(--i) * 60ms), calc(var(--i) * 60ms), 0s, 0s; }
+[data-proof][data-shown] { opacity: 1; translate: 0 0; }
+
+.proof h3 { font-weight: 600; letter-spacing: -0.03em; line-height: 1.08; font-size: clamp(1.3rem, 1.15rem + 0.5vw, 1.6rem); }
+.proof .proof-what { margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: var(--paper-mute); }
+.proof .proof-variant { margin-top: 18px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--paper-mute); }
+.proof .proof-measure { margin-top: 16px; }
+.proof .proof-variant + .proof-measure { margin-top: 8px; }
+.proof .proof-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.proof .proof-name { font-size: 13.5px; line-height: 1.35; }
+.proof .proof-score { flex: none; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--paper-mute); }
+.proof .proof-score b { margin-right: 6px; font-family: var(--font-sans); font-size: 1.55rem; font-weight: 600; letter-spacing: -0.03em; color: var(--paper-ink); }
+
+/* the checked items, set like words on a line; the highlighter goes over the ones that held up */
+.proof-words { margin-top: 9px; line-height: 0; }
+.proof-words i { position: relative; display: inline-block; width: var(--w); height: 11px; margin: 0 5px 7px 0; }
+.proof-words.dense i { height: 9px; margin: 0 4px 5px 0; }
+.proof-words i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--paper-ink); opacity: 0.5; }
+.proof-words i:not([data-on])::after { opacity: 0.32; }
+.proof-words i[data-on]::before { content: ''; position: absolute; inset: 0 -3px; border-radius: 2px; background: var(--paper-mark); transform: scaleX(0); transform-origin: left;
+  transition: transform 340ms var(--ease-out-expo); transition-delay: calc(var(--d) + 260ms + var(--i, 0) * 70ms); }
+[data-proof][data-shown] .proof-words i[data-on]::before { transform: scaleX(1); }
+
+/* the 95% range, an editor's bracket on a 0-100 rule */
+.proof-range { position: relative; height: 14px; margin-top: 2px; }
+.proof-range::before { content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 1px; background: color-mix(in oklch, var(--paper-ink) 18%, transparent); }
+.proof-range s { position: absolute; top: 3px; height: 9px; border: 1.5px solid var(--paper-ink); border-bottom: 0; border-radius: 1px; opacity: 0.75; text-decoration: none;
+  transform: scaleX(0); transform-origin: var(--p) 0; transition: transform 700ms var(--ease-out-expo); transition-delay: calc(900ms + var(--i, 0) * 70ms); }
+[data-proof][data-shown] .proof-range s { transform: scaleX(1); }
+.proof-range u { position: absolute; top: 4px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 99px; background: var(--paper-ink); box-shadow: 0 0 0 2px var(--paper); }
+.proof .proof-range-label { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: var(--paper-mute); }
+
+.proof .proof-note { margin-top: 14px; padding-left: 10px; border-left: 2px solid var(--paper-mark); font-size: 12.5px; line-height: 1.5; color: var(--paper-mute); }
+
+/* the stamp: when it was checked, on which code */
+.proof-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 12px; border-top: 1px dashed color-mix(in oklch, var(--paper-ink) 22%, transparent); }
+.proof-foot p { font-size: 11.5px; line-height: 1.45; color: var(--paper-mute); }
+.proof-stamp { flex: none; padding: 4px 8px 3px; border: 1.5px solid color-mix(in oklch, var(--paper-ink) 62%, transparent); border-radius: 4px; transform: rotate(-5deg);
+  font-family: var(--font-mono); font-size: 9.5px; line-height: 1.35; letter-spacing: 0.06em; text-align: center; text-transform: uppercase; color: color-mix(in oklch, var(--paper-ink) 72%, transparent); }
+.proof-stamp b { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
+
+/* the wide sheet: its variants side by side */
+.proof-wide-grid { display: grid; gap: 0 34px; }
+@media (min-width: 820px) { .proof-wide-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1280px) { .proof-wide-grid { grid-template-columns: 1fr 1fr 1fr; } }
+
+/* the index card: how to read a sheet */
+.proof-key { background: var(--paper-2); }
+.proof-key dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; margin-top: 14px; align-items: center; font-size: 13px; line-height: 1.45; }
+.proof-key dt { line-height: 0; }
+
+.proofs-across { display: grid; gap: clamp(18px, 2.2vw, 30px); align-items: start; }
+.proofs-side { display: grid; gap: clamp(18px, 2.2vw, 30px); align-items: start; }
+@media (min-width: 820px) { .proofs-side { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1280px) { .proofs-side { grid-template-columns: 2fr 1fr; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .proof, [data-proof], .proof-words i[data-on]::before, .proof-range s { transition: none; }
+  [data-proof] { opacity: 1; translate: none; }
+  .proof-words i[data-on]::before, .proof-range s { transform: none; }
+}
+/* the index card is drawn already: nothing to reveal */
+.proof-key .proof-words i[data-on]::before, .proof-key .proof-range s { transform: none; transition: none; }
+.proof:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }

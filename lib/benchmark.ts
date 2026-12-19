@@ -161,3 +161,34 @@ export const fmt2 = (n: number) => n.toFixed(2)
 export const fmtMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
 
 export const signed = (n: number, digits = 2) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}`
+
+/** One measure from the eval queue's latest run (backend services/feature_evals.py, from evals/report.py). */
+export interface FeatureEvalRow {
+  feature: string
+  variant: string | null
+  measure: string
+  /** k of n, with its 95% Wilson interval; absent for a plain count (`count` in `of` `unit`) */
+  k?: number
+  n?: number
+  lo?: number
+  hi?: number
+  count?: number
+  of?: number
+  unit?: string
+  models: string[]
+  date: string
+  code: string
+  job: string
+}
+export interface FeatureEvalReport {
+  judge: string
+  rows: FeatureEvalRow[]
+  /** live: read from the eval queue just now; snapshot: the copy saved with this release */
+  source: 'live' | 'snapshot'
+}
+
+export async function getFeatureEvals(): Promise<FeatureEvalReport> {
+  const res = await fetch(`${API_BASE}/api/eval/features`, { cache: 'no-store' })
+  if (!res.ok) throw new Error(`feature evals: ${res.status}`)
+  return res.json()
+}

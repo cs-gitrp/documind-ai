@@ -101,10 +101,7 @@ export function FeatureEvals({ data }: { data: Benchmark & { features?: FeatureE
   if (v) tiles.push({ label: 'Speech to text', value: pct(1 - v.wer.clean.all), note: `words right, clean speech · ${pct(1 - v.wer.noisy.all)} with background noise` })
   if (h) tiles.push({ label: 'Answer language', value: pct((h.hi.answer_language_match + h.hinglish.answer_language_match) / 2), note: `Hindi ${pct(h.hi.answer_language_match)} · Hinglish ${pct(h.hinglish.answer_language_match)} answered in the asker’s language` })
   if (f.followups) tiles.push({ label: 'Follow-ups', value: `${f.followups.summary.answerable}/${f.followups.summary.suggestions}`, note: 'suggested questions the document really answers' })
-  const vd = f.visuals?.diagrams?.summary
-  const vp = f.visuals?.pages?.summary
-  if (vd?.supported != null) tiles.push({ label: 'Diagrams', value: pct(vd.supported), note: `of ${vd.judged} boxes and arrows supported by their passage (independent judge) · ${vd.built}/${vd.asked} drawn` })
-  if (vp?.supported != null) tiles.push({ label: 'Generated pages', value: pct(vp.supported), note: `of ${vp.judged} page facts supported · ${vp.built}/${vp.asked} made · lockdown ${vp.lockdown_passed}` })
+  // diagrams and generated pages have their own proof sheets under 'Everything it makes' (feature-proofs.tsx)
   tiles.push({ label: 'Source highlights', value: `${highlight.summary.exact + highlight.summary.anchors}/${highlight.summary.passages}`, note: 'cited passages found on their PDF page' })
 
   const parityRows = (name: string, p: Parity) =>

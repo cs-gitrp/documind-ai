@@ -19,6 +19,7 @@ import { AgentVsRag } from '@/components/benchmarks/agent-vs-rag'
 import { UserFeedback } from '@/components/benchmarks/user-feedback'
 import { LiveEval } from '@/components/benchmarks/live-eval'
 import { FeatureEvals } from '@/components/benchmarks/feature-evals'
+import { FeatureProofs } from '@/components/benchmarks/feature-proofs'
 import { fmt2, fmtMs, getBenchmark, signed, type Benchmark } from '@/lib/benchmark'
 import { useReveal } from '@/lib/motion'
 
@@ -28,6 +29,7 @@ const CHAPTERS = [
   ['field', 'The result'],
   ['finding', 'Finding the line'],
   ['answering', 'Writing the answer'],
+  ['making', 'Everything it makes'],
   ['speaking', 'Voice and Hindi'],
   ['life', 'In real use'],
   ['questions', 'Every question'],
@@ -164,6 +166,10 @@ export default function BenchmarksPage() {
           <Chapter id="answering" title={'Writing\nthe *answer*'}>
             <AnswerQuality data={data} />
             <AgentVsRag data={data} />
+          </Chapter>
+
+          <Chapter id="making" title={'Everything it makes,\n*checked*'}>
+            <FeatureProofs />
           </Chapter>
 
           <Chapter id="speaking" title={'Out loud,\nand in *Hindi*'}>
