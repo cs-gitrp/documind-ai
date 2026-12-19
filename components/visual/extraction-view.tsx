@@ -6,11 +6,11 @@
  * passage. A cell the document doesn't state says so instead of guessing. Exports CSV and Markdown.
  */
 
-import Link from 'next/link'
 import { Check, Copy, Download, FileText, TableProperties } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ExtractionVisual } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { useOpenSource } from '@/components/chat/source-viewer'
 
 type Row = ExtractionVisual['rows'][number]
 type CellData = Row['cells'][string]
@@ -33,7 +33,7 @@ function toMarkdown(v: ExtractionVisual): string {
   ].join('\n')
 }
 
-function Cell({ c }: { c: CellData }) {
+function Cell({ c, onOpen }: { c: CellData; onOpen?: (x: NonNullable<CellData>['cites'][number]) => void }) {
   if (!c) return <span className="text-[12.5px] italic text-muted-foreground/70">not stated</span>
   const pages = [...new Set(c.cites.map((x) => x.page))]
   return (
@@ -42,9 +42,14 @@ function Cell({ c }: { c: CellData }) {
         {c.value}
       </span>
       {pages.length > 0 && (
-        <span tabIndex={0} className="cursor-help rounded-[4px] bg-highlight px-1 font-mono text-[10px] font-semibold text-foreground outline-none">
+        <button
+          type="button"
+          onClick={() => onOpen?.(c.cites[0])}
+          title={onOpen ? 'See it on the page' : undefined}
+          className={cn('rounded-[4px] bg-highlight px-1 font-mono text-[10px] font-semibold text-foreground outline-none', onOpen ? 'hover:bg-ink hover:text-ink-foreground' : 'cursor-help')}
+        >
           p.{pages.join(',')}
-        </span>
+        </button>
       )}
       {c.cites[0] && (
         <span
@@ -63,6 +68,7 @@ function Cell({ c }: { c: CellData }) {
 }
 
 export function ExtractionView({ v }: { v: ExtractionVisual }) {
+  const viewer = useOpenSource()
   const reading = v.done < v.total
   const stated = v.rows.reduce((n, r) => n + v.fields.filter((f) => r.cells[f]).length, 0)
   const download = () => {
@@ -105,15 +111,24 @@ export function ExtractionView({ v }: { v: ExtractionVisual }) {
               {v.rows.map((r) => (
                 <tr key={r.doc_id} className="border-t border-border animate-in fade-in-0 slide-in-from-top-1 duration-300">
                   <td className="sticky left-0 z-10 bg-card px-3.5 py-2.5 align-top">
-                    <Link href={`/chat?docId=${r.doc_id}`} className="inline-flex max-w-[8.5rem] items-center gap-1.5 text-[13px] font-medium hover:underline sm:max-w-[14rem]" title="Open this document">
+                    <button
+                      type="button"
+                      disabled={!viewer?.canOpen(r.doc_id)}
+                      onClick={() => viewer?.open({ docId: r.doc_id, page: 1 })}
+                      className="inline-flex max-w-[8.5rem] items-center gap-1.5 text-left text-[13px] font-medium enabled:hover:underline sm:max-w-[14rem]"
+                      title={viewer?.canOpen(r.doc_id) ? 'Open this document' : r.filename}
+                    >
                       <FileText className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="truncate">{r.filename}</span>
-                    </Link>
+                    </button>
                     {r.error && <span className="mt-0.5 block text-[11px] text-muted-foreground">{r.error}</span>}
                   </td>
                   {v.fields.map((f) => (
                     <td key={f} className="px-3.5 py-2.5 align-top">
-                      <Cell c={r.cells[f]} />
+                      <Cell
+                        c={r.cells[f]}
+                        onOpen={viewer?.canOpen(r.doc_id) ? (x) => viewer.open({ docId: r.doc_id, page: x.page, chunkId: x.chunk_id }) : undefined}
+                      />
                     </td>
                   ))}
                 </tr>

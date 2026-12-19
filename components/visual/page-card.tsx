@@ -128,7 +128,7 @@ export function PageCard({ v, share }: { v: PageVisual; share?: string }) {
           {!share && <span className="ml-auto pr-1 text-muted-foreground">Ask to change it: “make it shorter”, “add a section on …”</span>}
         </div>
       )}
-      {page && <PagePanel id={v.artifact_id} share={share} page={page} open={open} onOpenChange={setOpen} onDownload={download} />}
+      {page && <PagePanel id={v.artifact_id} docId={art?.doc_id} share={share} page={page} open={open} onOpenChange={setOpen} onDownload={download} />}
     </div>
   )
 }
@@ -218,6 +218,7 @@ export function ImageCard({ v, share }: { v: ImageVisual; share?: string }) {
 
 function PagePanel({
   id,
+  docId,
   share,
   page,
   open,
@@ -225,6 +226,8 @@ function PagePanel({
   onDownload,
 }: {
   id: string
+  /** the document it was made from */
+  docId?: string
   share?: string
   page: PagePayload
   open: boolean
@@ -321,11 +324,11 @@ function PagePanel({
               <p className="line-clamp-3 border-l-2 border-evidence pl-2 text-[13px] leading-relaxed text-muted-foreground">{p.text}</p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
-              {viewer && (
+              {viewer?.canOpen(docId) && (
                 <button
                   onClick={() => {
                     onOpenChange(false)
-                    viewer.open({ page: p.page, chunkId: p.chunk_id })
+                    viewer.open({ docId, page: p.page, chunkId: p.chunk_id })
                   }}
                   className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground')}
                 >

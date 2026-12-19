@@ -348,7 +348,7 @@ export interface ResearchVisual {
   summary: { text: string; cites: number[]; support?: string | null }[]
   sections: { heading: string; findings: { text: string; cites: number[]; support?: string | null }[] }[]
   conflicts: { text: string; cites: number[] }[]
-  sources: { n: number; origin: 'doc' | 'web' | 'app'; title: string; page?: number; doc_id?: string; url?: string; site?: string; provider?: string; text: string }[]
+  sources: { n: number; origin: 'doc' | 'web' | 'app'; title: string; page?: number; doc_id?: string; chunk_id?: number | null; url?: string; site?: string; provider?: string; text: string }[]
 }
 
 /** A table across documents: one row per document, each cell cited; it fills in live (pending → rows). */
