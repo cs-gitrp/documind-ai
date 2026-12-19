@@ -73,8 +73,9 @@ export function formatDay(date: Date): string {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-/** A cut-off text without the half word at its end. */
+/** A cut-off text without the half word at its end. The server keeps a document's first 200 characters; anything shorter is all there is. */
 export function wholeWords(text: string): string {
   const t = text.trim()
+  if (t.length < 180) return t
   return /[.!?…"”)]$/.test(t) ? t : `${t.replace(/\s+\S*$/, '').replace(/[,;:\s]+$/, '')}…`
 }

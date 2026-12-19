@@ -65,13 +65,13 @@
 .book-bands { width: 100%; height: 9px; border-block: 1.5px solid currentColor; opacity: 0.32; flex: none; }
 .book-title { writing-mode: vertical-rl; flex: 1; min-height: 0; padding: 14px 0; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.16; text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .book-title-thin { -webkit-line-clamp: 1; font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; display: block; }
-.book-kind { flex: none; font: 500 8.5px/1 var(--font-mono); text-transform: uppercase; opacity: 0.6; }
+.book-kind { flex: none; font: 500 8.5px/1 var(--font-mono); text-transform: uppercase; opacity: 0.86; }
 .spine-paper { background: oklch(0.93 0.018 88); color: oklch(0.26 0.01 70); }
 .spine-linen { background: oklch(0.82 0.025 80); color: oklch(0.24 0.01 70); }
 .spine-ink { background: oklch(0.36 0.045 48); color: oklch(0.94 0.02 85); }
-.spine-clay { background: oklch(0.58 0.17 38); color: oklch(0.98 0.01 85); }
+.spine-clay { background: oklch(0.53 0.16 38); color: oklch(0.985 0.01 85); }
 .spine-ochre { background: oklch(0.79 0.13 88); color: oklch(0.26 0.03 80); }
-.spine-slate { background: oklch(0.42 0.06 255); color: oklch(0.95 0.01 250); }
+.spine-slate { background: oklch(0.4 0.06 255); color: oklch(0.95 0.01 250); }
 .dark .spine-paper { background: oklch(0.86 0.018 88); }
 @media (hover: hover) {
   .book:hover, .book:focus-visible { width: calc(var(--t) * 0.62 + var(--face) * 0.84); z-index: 5; }

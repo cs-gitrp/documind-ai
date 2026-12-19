@@ -4,7 +4,7 @@ import './notebook.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowUpRight, Check, Copy, Download, FolderInput, MoreHorizontal, Printer, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, Check, Copy, Download, FolderInput, MoreHorizontal, Printer, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { deletePin, listCollections, updatePin, writeNotebookReport } from '@/lib/api'
 import { plural, timeAgo } from '@/lib/format'
@@ -122,6 +122,9 @@ export function NotebookView() {
         <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
           <div className="min-w-0">
             {shown.length > REPORT_MAX && <p className="mb-4 text-[13px] text-muted-foreground">A report uses up to {REPORT_MAX} clippings: the newest {REPORT_MAX} that are pinned.</p>}
+            <a href="#report" className={cn(btn.accent, 'mb-6 !h-11 !px-5 lg:hidden')}>
+              {report ? 'See the report' : `Write up ${plural(chosen.length, 'clipping')}`} <ArrowDown />
+            </a>
             <ul className="clippings" aria-label="Clippings">
               {shown.map((p, i) => (
                 <li
@@ -153,7 +156,7 @@ export function NotebookView() {
             </ul>
           </div>
 
-          <div className="lg:sticky lg:top-8">
+          <div id="report" className="scroll-mt-20 lg:sticky lg:top-8">
             <div className="sheet manuscript">
               {report ? (
                 <ReportPanel report={report} onCite={jump} onTrace={trace} onClose={() => setReport(null)} />

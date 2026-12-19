@@ -100,12 +100,12 @@ export function Field({ data, onQuestion }: { data: Benchmark; onQuestion: (id: 
           {Math.round(c['hit@5'] * 100)}% in the first five. {fmtMs(c.latency_ms_p50)} a search.
         </p>
 
-        <ol className="mt-9" role="radiogroup" aria-label="Way of searching">
+        <div className="mt-9" role="radiogroup" aria-label="Way of searching">
           {stages.map((k) => {
             const on = k === stage
             const v = data.configs[k]['hit@1']
             return (
-              <li key={k}>
+              <div key={k}>
                 <button
                   role="radio"
                   aria-checked={on}
@@ -127,10 +127,10 @@ export function Field({ data, onQuestion }: { data: Benchmark; onQuestion: (id: 
                   </span>
                   <span className={cn('font-mono text-[13px] tabular-nums', on ? 'text-foreground' : 'text-muted-foreground')}>{Math.round(v * 100)}%</span>
                 </button>
-              </li>
+              </div>
             )
           })}
-        </ol>
+        </div>
         <button
           onClick={() => {
             setStage(stages[0])

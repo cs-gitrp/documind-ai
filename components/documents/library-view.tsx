@@ -36,16 +36,23 @@ const SORTS: Record<Sort, string> = { recent: 'Newest first', name: 'By name', s
 const isFailed = (d: DocumentItem) => d.status === 'failed' || d.status === 'error'
 
 /** The library: search it like a sentence, see it as a shelf, covers or a list, and put things in from anywhere. */
-export function LibraryView({ documents, loading, autoUpload = false }: { documents: DocumentItem[]; loading: boolean; autoUpload?: boolean }) {
+export function LibraryView({ documents, loading, autoUpload = false, openTray = false, onOpened }: { documents: DocumentItem[]; loading: boolean; autoUpload?: boolean; openTray?: boolean; onOpened?: () => void }) {
   const keptDays = useFeatures()?.retention_days
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('recent')
   const [view, setViewState] = useState<View>('covers')
-  const [tray, setTray] = useState(autoUpload)
+  const [tray, setTray] = useState(autoUpload || openTray)
+  // asked for from another page, or again from Ctrl K while already here
+  useEffect(() => {
+    if (!autoUpload && !openTray) return
+    setTray(true)
+    onOpened?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoUpload, openTray])
   const [picked, setPicked] = useState<string[]>([])
   /** documents with a passage that matches the search */
-  const [found, setFound] = useState<string[]>([])
+  const [found, setFound] = useState<{ q: string; ids: string[] }>({ q: '', ids: [] })
   const [detailId, setDetailId] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<DocumentItem | null>(null)
   const [collections, setCollections] = useState<CollectionItem[]>([])
@@ -88,7 +95,7 @@ export function LibraryView({ documents, loading, autoUpload = false }: { docume
   )
   const shownFilter = filter !== 'all' && counts[filter] === 0 ? 'all' : filter
   const term = q.trim().toLowerCase()
-  const matches = (d: DocumentItem) => d.filename.toLowerCase().includes(term) || d.summary.toLowerCase().includes(term) || (term.length > 2 && found.includes(d.id))
+  const matches = (d: DocumentItem) => d.filename.toLowerCase().includes(term) || d.summary.toLowerCase().includes(term) || (term.length > 2 && found.q === q.trim() && found.ids.includes(d.id))
 
   // Your own documents always come before the shared samples; the chosen sort applies within each group.
   const sorted = useMemo(
@@ -311,9 +318,11 @@ export function Marked({ text, q }: { text: string; q: string }) {
 }
 
 /** The passages inside the documents that match, a moment after you stop typing. */
-function Inside({ q, documents, onFound }: { q: string; documents: DocumentItem[]; onFound: (docIds: string[]) => void }) {
+function Inside({ q, documents, onFound }: { q: string; documents: DocumentItem[]; onFound: (found: { q: string; ids: string[] }) => void }) {
   const [hits, setHits] = useState<PassageHit[] | null>(null)
   const [busy, setBusy] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [again, setAgain] = useState(0)
   const [open, setOpen] = useState<{ doc: DocumentItem; target: SourceTarget } | null>(null)
 
   useEffect(() => {
@@ -324,16 +333,21 @@ function Inside({ q, documents, onFound }: { q: string; documents: DocumentItem[
         .then((r) => {
           if (!live) return
           setHits(r.results)
-          onFound(r.results.slice(0, 5).map((h) => h.docId))
+          setFailed(false)
+          onFound({ q, ids: r.results.slice(0, 5).map((h) => h.docId) })
         })
-        .catch(() => live && setHits([]))
+        .catch(() => {
+          if (!live) return
+          setHits(null)
+          setFailed(true)
+        })
         .finally(() => live && setBusy(false))
     }, 450)
     return () => {
       live = false
       clearTimeout(t)
     }
-  }, [q, onFound])
+  }, [q, onFound, again])
 
   return (
     <section className="mb-14" aria-live="polite" aria-label="Inside your documents">
@@ -341,6 +355,14 @@ function Inside({ q, documents, onFound }: { q: string; documents: DocumentItem[
         Inside your documents {busy && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
       </h2>
       {hits && hits.length === 0 && !busy && <p className="mt-3 text-[15px] text-muted-foreground">No page says that.</p>}
+      {failed && !busy && (
+        <p className="mt-3 text-[15px] text-muted-foreground">
+          The search didn’t get through.{' '}
+          <button onClick={() => setAgain((n) => n + 1)} className="text-foreground underline underline-offset-4">
+            Try again
+          </button>
+        </p>
+      )}
       <ol className={cn('mt-4 transition-opacity', busy && 'opacity-50')}>
         {hits?.map((h, i) => {
           const doc = documents.find((d) => d.id === h.docId)

@@ -567,8 +567,8 @@ export interface SearchResults {
   messages: { id: string; session_id: string; document_id: string; preview: string }[]
 }
 
-export function searchEverything(q: string) {
-  return request<SearchResults>(`/api/search/?q=${encodeURIComponent(q)}`)
+export function searchEverything(q: string, limit = 5) {
+  return request<SearchResults>(`/api/search/?q=${encodeURIComponent(q)}&limit=${limit}`)
 }
 
 /** Eval metrics for a document, or null if it was never evaluated. */

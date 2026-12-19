@@ -47,7 +47,7 @@ export function UploadDropzone({
   autoOpen?: boolean
   /** files can be dropped anywhere on the page, not only on the tray */
   wholePage?: boolean
-  /** something was dropped outside the tray */
+  /** something is on its way in: keep the list of uploads in sight */
   onActivity?: () => void
   className?: string
 }) {
@@ -97,8 +97,13 @@ export function UploadDropzone({
   const update = (key: string, patch: Partial<QueueItem>) =>
     setQueue((q) => q.map((i) => (i.key === key ? { ...i, ...patch } : i)))
 
+  const activity = useRef(onActivity)
+  useEffect(() => {
+    activity.current = onActivity
+  })
   const start = useCallback(
     async (files: File[]) => {
+      if (files.length) activity.current?.()
       for (const file of files) {
         const ext = fileExt(file.name)
         if (!ALLOWED.includes(ext)) {
@@ -125,10 +130,6 @@ export function UploadDropzone({
 
   // Anywhere on the page: the whole window becomes the tray while a file is over it.
   const [over, setOver] = useState(false)
-  const activity = useRef(onActivity)
-  useEffect(() => {
-    activity.current = onActivity
-  })
   useEffect(() => {
     if (!wholePage) return
     let depth = 0
@@ -147,7 +148,6 @@ export function UploadDropzone({
       setOver(false)
       if (!files(e) || e.defaultPrevented) return // already dropped on the tray itself
       e.preventDefault()
-      activity.current?.()
       start(Array.from(e.dataTransfer!.files))
     }
     window.addEventListener('dragenter', enter)
@@ -184,6 +184,7 @@ export function UploadDropzone({
       toast.error('Paste a full web address', { description: 'It should start with https://' })
       return
     }
+    activity.current?.()
     const key = `link-${Date.now()}-${Math.random()}`
     setQueue((q) => [{ key, name: host, size: 0, phase: 'fetching', progress: 0, link: true }, ...q])
     setLink('')
@@ -214,6 +215,7 @@ export function UploadDropzone({
       setPicking(false)
     }
     if (!picked) return
+    activity.current?.()
     const items = picked.files.map((f) => ({ ...f, key: `drive-${f.id}-${Date.now()}-${Math.random()}` }))
     setQueue((q) => [...items.map((f) => ({ key: f.key, name: f.name, size: 0, phase: 'fetching' as Phase, progress: 0, drive: true })), ...q])
     await Promise.all(
@@ -250,6 +252,7 @@ export function UploadDropzone({
       return
     }
     if (!picked) return
+    activity.current?.()
     const items = picked.map((f) => ({ ...f, key: `dropbox-${Date.now()}-${Math.random()}` }))
     setQueue((q) => [...items.map((f) => ({ key: f.key, name: f.name, size: f.bytes, phase: 'fetching' as Phase, progress: 0 })), ...q])
     await Promise.all(

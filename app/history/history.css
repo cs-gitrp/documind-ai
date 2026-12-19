@@ -1,9 +1,9 @@
 /* ── The logbook ── */
 .days { display: flex; gap: 4px; }
-.day { width: clamp(5px, 1.6vw, 11px); height: 26px; border-radius: 3px; background: color-mix(in oklch, var(--paper-mark) calc(var(--v) * 100%), var(--day-none, oklch(0.5 0.01 70 / 13%))); transition: transform 200ms var(--ease-out-expo), box-shadow 200ms; }
-.day:not(:disabled) { cursor: pointer; }
-.day:not(:disabled):hover { transform: scale(1.35) rotate(-4deg); }
-.day[data-on] { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--brand); }
+.log-day { width: clamp(5px, 1.6vw, 11px); height: 26px; border-radius: 3px; background: color-mix(in oklch, var(--paper-mark) calc(var(--v) * 100%), var(--day-none, oklch(0.5 0.01 70 / 13%))); transition: transform 200ms var(--ease-out-expo), box-shadow 200ms; }
+.log-day:not(:disabled) { cursor: pointer; }
+.log-day:not(:disabled):hover { transform: scale(1.35) rotate(-4deg); }
+.log-day[data-on] { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--brand); }
 
 .log-row { position: relative; display: flex; align-items: center; gap: 0.5rem; border-top: 1px solid var(--border); padding-inline: 0; transition: padding 420ms var(--ease-out-expo); }
 .log-row::before { content: ''; position: absolute; left: 0; top: 50%; height: 0; width: 3px; border-radius: 3px; background: var(--brand); transition: height 360ms var(--ease-out-expo), top 360ms var(--ease-out-expo); }

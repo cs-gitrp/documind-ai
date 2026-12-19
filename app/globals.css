@@ -108,7 +108,7 @@
   --destructive: oklch(0.56 0.2 27);
 
   /* vermilion accent */
-  --brand: oklch(0.6 0.19 38);
+  --brand: oklch(0.57 0.185 38);
   --brand-foreground: oklch(0.99 0.004 85);
   --brand-soft: oklch(0.95 0.035 45);
   /* highlighter (evidence) */

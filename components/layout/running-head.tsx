@@ -43,6 +43,8 @@ function useNav() {
 export function useNewChat() {
   const router = useRouter()
   return () => {
+    // an open chat starts again with the same document or collection
+    if (!window.dispatchEvent(new Event('documind:new-chat', { cancelable: true }))) return
     sessionStorage.removeItem('documind_session_id')
     router.push(`/chat?new=${Date.now()}`)
   }

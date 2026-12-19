@@ -44,7 +44,7 @@ export function TradeoffScatter({ data }: { data: Benchmark }) {
 
   const chart = (
     <div ref={wrap} className="relative" onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={H} className="block overflow-visible" role="img" aria-label="Retrieval quality versus latency for each configuration">
+      <svg width={w} height={H} className="block overflow-visible" role="group" aria-label="Retrieval quality versus latency for each configuration">
         {yTicks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="var(--viz-grid)" />
@@ -82,7 +82,7 @@ export function TradeoffScatter({ data }: { data: Benchmark }) {
               onFocus={() => setHover(k)}
               onBlur={() => setHover(null)}
               tabIndex={0}
-              role="button"
+              role="img"
               aria-label={`${CONFIG_META[k].short}: MRR ${fmt2(c['mrr@5'])}, ${fmtMs(c.latency_ms_p50)}`}
               className="cursor-default outline-none"
               style={{ opacity: dim ? 0.45 : 1, transition: 'opacity 200ms' }}

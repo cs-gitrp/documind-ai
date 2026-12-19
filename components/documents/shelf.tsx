@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -22,10 +23,13 @@ function look(doc: DocumentItem) {
 
 export function Book({ doc, onOpen, dim, hit, i = 0, lean }: { doc: DocumentItem; onOpen: () => void; dim?: boolean; hit?: boolean; i?: number; lean?: boolean }) {
   const { t, tall, face, spine } = look(doc)
+  const [near, setNear] = useState(false) // its first page is only fetched once it's being taken off the shelf
   const state = doc.status === 'processing' ? 'reading' : doc.status === 'indexed' ? undefined : 'failed'
   return (
     <button
       onClick={onOpen}
+      onPointerEnter={() => setNear(true)}
+      onFocus={() => setNear(true)}
       className={cn('book', dim && 'book-dim', hit && 'book-hit', lean && 'book-lean')}
       data-state={state}
       style={{ ['--t' as string]: `${t}px`, ['--tall' as string]: `${tall}px`, ['--face' as string]: `${face}px`, ['--i' as string]: i }}
@@ -38,7 +42,7 @@ export function Book({ doc, onOpen, dim, hit, i = 0, lean }: { doc: DocumentItem
           <span className="book-kind">{kindOf(doc).slice(0, 4)}</span>
         </span>
         <span className="book-face">
-          <Cover doc={doc} className="h-full w-full" />
+          <Cover doc={doc} live={near} className="h-full w-full" />
         </span>
       </span>
     </button>

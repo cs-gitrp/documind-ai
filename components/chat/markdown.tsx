@@ -176,7 +176,7 @@ export const Markdown = memo(function Markdown({
           ),
           // The wrapper scrolls (a table with too many columns); the table itself stays full width so text wraps.
           table: ({ children }) => (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="group" aria-label="Table">
               <table>{children}</table>
             </div>
           ),

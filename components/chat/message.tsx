@@ -159,7 +159,7 @@ export function UserMessage({ message, first }: { message: ChatMessage; first?: 
   return (
     <div className={cn('ask-q', first && 'ask-q-first')}>
       <h2 className={cn('whitespace-pre-wrap', n < 70 ? 'text-[clamp(1.6rem,1.2rem+1.5vw,2.35rem)]' : n < 180 ? 'text-[clamp(1.35rem,1.1rem+0.9vw,1.75rem)]' : 'text-[1.12rem] !font-medium !leading-[1.45] !tracking-[-0.01em]')}>
-        {n < 180 ? <Rise text={message.content.replace(/\*/g, '')} /> : message.content}
+        {n < 180 ? <Rise plain text={message.content} /> : message.content}
       </h2>
       {message.spoken && (
         <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
@@ -385,8 +385,8 @@ export function AssistantMessage({
           {message.content && (
             <div
               className={cn(
-                'flex items-center gap-0.5 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100',
-                (rating || asking) && 'sm:opacity-100',
+                'flex items-center gap-0.5 text-muted-foreground opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100',
+                (rating || asking) && '[@media(hover:hover)]:opacity-100',
               )}
             >
               <button onClick={copy} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-accent hover:text-foreground" aria-label="Copy answer" title="Copy">

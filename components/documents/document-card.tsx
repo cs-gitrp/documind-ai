@@ -183,11 +183,11 @@ export function CoverCard({ doc, picked, picking, onPick, ...handlers }: Documen
         <button className="block w-full cursor-pointer rounded-sm" onClick={() => handlers.onOpenDetails(doc)} aria-label={`Open ${doc.filename}`}>
           <Cover doc={doc} className={cn('sheet-lift', picked && 'cover-on ring-2 ring-brand ring-offset-4 ring-offset-background')} />
         </button>
-        <PickDot on={picked} onPick={onPick} label={`Pick ${doc.filename}`} className={cn('absolute right-2.5 top-2.5 focus-visible:opacity-100 group-hover:opacity-100', !picked && !picking && 'sm:opacity-0')} />
+        <PickDot on={picked} onPick={onPick} label={`Pick ${doc.filename}`} className={cn('absolute right-2.5 top-2.5', !picked && !picking && '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100')} />
         {doc.status === 'indexed' && (
           <Link
             href={`/chat?docId=${doc.id}`}
-            className="absolute bottom-3 right-3 inline-flex h-8 translate-y-1 items-center gap-1 rounded-full bg-[#1d1b18] px-3 text-[13px] font-medium text-white opacity-0 shadow-raised transition duration-300 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
+            className="absolute bottom-3 right-3 inline-flex h-8 translate-y-1 items-center gap-1 rounded-full bg-[#1d1b18] px-3 text-[13px] font-medium text-white opacity-0 shadow-raised transition duration-300 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
           >
             Ask <ArrowUpRight className="size-3.5" />
           </Link>

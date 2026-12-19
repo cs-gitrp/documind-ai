@@ -32,14 +32,16 @@ function Intent() {
   return (
     <div>
       <p key={i} className="specimen-in font-[family-name:var(--font-newsreader)] text-[clamp(1.5rem,1rem+1.5vw,2.1rem)] italic leading-[1.15] tracking-[-0.02em]">“{q}”</p>
-      <ul className="relative mt-7 space-y-1">
-        <span className="specimen-mark" style={{ transform: `translateY(${to * 2.4}rem)` }} />
+      <div className="relative mt-7">
+      <span className="specimen-mark" aria-hidden="true" style={{ transform: `translateY(${to * 2.4}rem)` }} />
+      <ul className="space-y-1">
         {ROUTES.map((r, n) => (
-          <li key={r} className={cn('relative flex h-[2.15rem] items-center px-2 text-[16px] transition-opacity duration-500', n === to ? 'font-medium' : 'opacity-40')}>
+          <li key={r} className={cn('relative flex h-[2.15rem] items-center px-2 text-[16px] transition-opacity duration-500', n === to ? 'font-medium' : 'opacity-70')}>
             {r}
           </li>
         ))}
       </ul>
+      </div>
     </div>
   )
 }

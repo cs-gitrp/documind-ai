@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Check, FileText, Library, Link2, Loader2, Paperclip, Plus, Search, X } from 'lucide-react'
+import { Check, FileText, Library, Link2, Loader2, PanelLeft, Paperclip, Plus, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { getConnectors, getNotionPages, importDocumentFromDrive, importDocumentFromDropbox, importDocumentFromUrl, importNotionPage, uploadDocument, type ConnectorInfo, type NotionHit } from '@/lib/api'
@@ -12,7 +12,7 @@ import { useWorkspace } from '@/lib/workspace'
 import { driveConfigured, pickFromDrive, preloadDrive } from '@/lib/google-drive'
 import { dropboxConfigured, dropboxReady, pickFromDropbox, preloadDropbox } from '@/lib/dropbox'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { FileBadge } from '@/components/shared/brand'
+import { FileBadge, btn } from '@/components/shared/brand'
 import { Cover, titleOf } from '@/components/documents/cover'
 import { AppIcon } from '@/components/connectors/app-icon'
 import { Rise } from '@/components/shared/rise'
@@ -39,10 +39,13 @@ export function NewChatHome({
   scope,
   onScope,
   composer,
+  onThreads,
 }: {
   scope: string[]
   onScope: (ids: string[]) => void
   composer: React.ReactNode
+  /** show the conversations again, while they're hidden */
+  onThreads?: () => void
 }) {
   const { documents, refresh } = useWorkspace()
   const ready = useMemo(() => documents.filter((d) => d.status === 'indexed'), [documents])
@@ -107,6 +110,11 @@ export function NewChatHome({
 
   return (
     <div className="nc-home relative flex h-full min-h-0 flex-col overflow-hidden">
+      {onThreads && (
+        <button onClick={onThreads} className={cn(btn.icon, 'absolute left-4 top-3 z-20 hidden rounded-full lg:inline-flex')} aria-label="Show conversations" title="Conversations (Ctrl \\)">
+          <PanelLeft />
+        </button>
+      )}
       {/* the stage: a soft field with the apps floating around it */}
       <div className="nc-stage pointer-events-none absolute inset-0" aria-hidden="true" />
       <DotField className="nc-field pointer-events-none absolute inset-0 size-full text-foreground" />
@@ -142,7 +150,7 @@ export function NewChatHome({
         </div>
 
         {/* what this chat covers */}
-        <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5" aria-label="This chat covers">
+        <div className={cn('mb-3 flex min-h-0 flex-wrap items-center justify-center gap-1.5', chosen.length > 3 && 'max-h-[min(8.5rem,24dvh)] overflow-y-auto overscroll-contain py-1 scrollbar-thin')} role="group" aria-label="This chat covers">
           {chosen.length === 0 ? (
             <span className="inline-flex h-8 items-center gap-2 px-2 text-[13.5px] text-muted-foreground">
               <Library className="size-3.5 text-muted-foreground" /> All your documents

@@ -301,21 +301,21 @@ function Collection({ id }: { id: string }) {
                   <div className="group relative">
                     <div className="spread-sheet relative" style={{ ['--r' as string]: `${[-2.4, 1.4, -0.8, 2.2, -1.6][i % 5]}deg` }}>
                       <Cover doc={full} />
-                      {(owner || d.mine) && (
-                        <button
-                          onClick={() => remove(d)}
-                          className="absolute -right-2.5 -top-2.5 z-[2] flex size-7 items-center justify-center rounded-full bg-ink text-ink-foreground shadow-raised transition hover:bg-destructive hover:text-white focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                          aria-label={`Remove ${d.filename} from this collection`}
-                          title="Take it out of this collection"
-                        >
-                          <X className="size-3.5" />
-                        </button>
-                      )}
                     </div>
                     {d.addedBy ? (
                       <button onClick={() => view(d.id, { page: 1 })} className="absolute inset-0 z-[1] cursor-pointer rounded-md" aria-label={`Open ${d.filename}`} />
                     ) : (
                       <Link href={`/chat?docId=${d.id}&new`} className="absolute inset-0 z-[1] rounded-md" aria-label={`Ask about ${d.filename}`} />
+                    )}
+                    {(owner || d.mine) && (
+                      <button
+                        onClick={() => remove(d)}
+                        className="absolute -right-2.5 -top-2.5 z-[2] flex size-7 items-center justify-center rounded-full bg-ink text-ink-foreground shadow-raised transition hover:bg-destructive hover:text-white focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+                        aria-label={`Remove ${d.filename} from this collection`}
+                        title="Take it out of this collection"
+                      >
+                        <X className="size-3.5" />
+                      </button>
                     )}
                     <p className="mt-4 line-clamp-2 text-[13.5px] font-medium leading-snug group-hover:text-brand" title={d.filename}>
                       {titleOf(d.filename)}
@@ -570,11 +570,11 @@ function PassageSearch({
                     docId={h.docId}
                     chunkId={h.chunkId}
                     quote={h.snippet}
-                    className="relative z-[1] -mr-2 -mt-1 shrink-0 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100"
+                    className="relative z-[1] -mr-2 -mt-1 shrink-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
                   />
                   <PinButton
                     target={{ kind: 'passage', docId: h.docId, chunkId: h.chunkId }}
-                    className="relative z-[1] -mr-1.5 -mt-1 shrink-0 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100 aria-pressed:opacity-100"
+                    className="relative z-[1] -mr-1.5 -mt-1 shrink-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 aria-pressed:opacity-100"
                   />
                 </div>
               ))}

@@ -53,7 +53,7 @@ import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-fre
 import { isEcho, Speaker, type SpeakerState } from '@/lib/voice/speech'
 import { startHandsFree, type HandsFree } from '@/lib/voice/hands-free'
 import { getVoiceEngine, kokoro } from '@/lib/voice/kokoro'
-import { useFeature } from '@/lib/features'
+import { useFeature, useFeatures } from '@/lib/features'
 import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
 import { Composer, type ComposerHandle } from '@/components/chat/composer'
@@ -140,7 +140,9 @@ export default function ChatContent() {
   const [handsFree, setHandsFree] = useState<HandsFreeState | null>(null)
   const [heard, setHeard] = useState('')
   const initKey = useRef<string | null>(null)
-  const pendingQuestion = useRef<string | null>(null)
+  /** A question handed over by another page. State, not a ref: it arrives with the document it's about. */
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
+  const [modeKnown, setModeKnown] = useState(false)
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
   // teammates' files in a shared collection: not in this library, but their pages can be opened
@@ -172,6 +174,7 @@ export default function ChatContent() {
 
   // C2: Auto is the default where the backend can route; a choice is remembered globally and per conversation.
   const autoOn = useFeature('auto_mode')
+  const featuresIn = useFeatures() !== null
   useEffect(() => {
     setEvidenceOpen(localStorage.getItem('documind_evidence') !== 'hidden')
   }, [])
@@ -179,7 +182,12 @@ export default function ChatContent() {
     const saved = localStorage.getItem('documind_mode') as ChatMode | null
     if (saved === 'rag' || saved === 'agent') setMode(saved)
     else setMode(autoOn ? 'auto' : 'rag')
-  }, [autoOn])
+    if (featuresIn) setModeKnown(true)
+  }, [autoOn, featuresIn])
+  useEffect(() => {
+    const t = setTimeout(() => setModeKnown(true), 4000) // an older or sleeping server never says
+    return () => clearTimeout(t)
+  }, [])
 
   const changeMode = (m: ChatMode, forSession: string | null = sessionId) => {
     setMode(m)
@@ -228,7 +236,7 @@ export default function ChatContent() {
     setMessages([])
     setEvidenceFor(null)
     setSessionId(null)
-    pendingQuestion.current = qQuestion
+    setPendingQuestion(qQuestion)
 
     if (!targetSession) {
       if (isNew) sessionStorage.removeItem('documind_session_id')
@@ -410,16 +418,16 @@ export default function ChatContent() {
 
   // Question handed over from the home page.
   useEffect(() => {
-    if (restoring || busy || !pendingQuestion.current) return
+    if (restoring || busy || !pendingQuestion || !modeKnown) return
     if (params.get('collection') && !collectionId) return // 2.1: ask once the collection is in scope
-    const q = pendingQuestion.current
-    pendingQuestion.current = null
+    const q = pendingQuestion
+    setPendingQuestion(null)
     send(q)
     // Drop ?q= from the URL without re-running initialisation (which would abort this request).
     const cleanQuery = new URLSearchParams(collectionId ? { collection: collectionId } : docId ? { docId } : undefined).toString()
     initKey.current = cleanQuery
     router.replace(cleanQuery ? `/chat?${cleanQuery}` : '/chat', { scroll: false })
-  }, [docId, collectionId, params, restoring, busy, send, router])
+  }, [pendingQuestion, modeKnown, docId, collectionId, params, restoring, busy, send, router])
 
   const stop = () => {
     abortRef.current?.abort()
@@ -551,6 +559,19 @@ export default function ChatContent() {
     router.push(`/chat?${docId ? `docId=${docId}&` : collectionId ? `collection=${collectionId}&` : ''}new=${Date.now()}`)
     composerRef.current?.focus()
   }
+
+  const newChatRef = useRef(newChat)
+  useEffect(() => {
+    newChatRef.current = newChat
+  })
+  useEffect(() => {
+    const onNew = (e: Event) => {
+      e.preventDefault()
+      newChatRef.current()
+    }
+    window.addEventListener('documind:new-chat', onNew)
+    return () => window.removeEventListener('documind:new-chat', onNew)
+  }, [])
 
   // ── Scrolling: stick to bottom while the user is there ──
   useEffect(() => {
@@ -695,7 +716,7 @@ export default function ChatContent() {
       {threads && <Threads active={sessionId} onClose={toggleThreads} />}
       <div className="flex min-w-0 flex-1 flex-col">
         {home ? (
-          <NewChatHome scope={scope} onScope={setScope} composer={composerEl} />
+          <NewChatHome scope={scope} onScope={setScope} composer={composerEl} onThreads={threads ? undefined : toggleThreads} />
         ) : (
         <>
         {/* what this chat is about, and what can be done with it */}
@@ -714,6 +735,10 @@ export default function ChatContent() {
               <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-96 w-[min(22rem,92vw)]">
+              <DropdownMenuItem className="gap-3" render={<Link href="/chat?new" onClick={() => sessionStorage.removeItem('documind_session_id')} />}>
+                <span className="flex w-8 justify-center"><Library /></span> All your documents
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               {ready.map((d) => (
                 <DropdownMenuItem key={d.id} current={d.id === docId} onClick={() => switchDoc(d.id)} className="gap-3">
                   <FileBadge filename={d.filename} type={d.fileType} size="sm" />

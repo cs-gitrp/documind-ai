@@ -47,7 +47,7 @@ export default function HistoryPage() {
   useEffect(() => {
     if (term.length < 3) return setFound(null)
     let live = true
-    const t = setTimeout(() => searchEverything(term).then((r) => live && setFound(r)).catch(() => {}), 300)
+    const t = setTimeout(() => searchEverything(term, 60).then((r) => live && setFound(r)).catch(() => {}), 300)
     return () => {
       live = false
       clearTimeout(t)
@@ -191,7 +191,7 @@ export default function HistoryPage() {
                         </Link>
                         <button
                           onClick={() => remove(s)}
-                          className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
                           aria-label={`Delete ${s.title}`}
                         >
                           <Trash2 className="size-4" />
@@ -203,7 +203,7 @@ export default function HistoryPage() {
               </section>
             ))}
           </div>
-          {current && <Preview key={current.id} s={current} />}
+          {current && <Preview key={keyOf(current)} s={current} />}
         </div>
       )}
     </Page>
@@ -236,7 +236,7 @@ function Days({ sessions, day, onDay }: { sessions: SessionItem[]; day: string |
               disabled={!c}
               onClick={() => onDay(day === k ? null : k)}
               data-on={day === k || undefined}
-              className="day"
+              className="log-day"
               style={{ ['--v' as string]: c ? Math.min(1, 0.35 + c / 10) : 0 }}
               title={`${formatDay(d)}: ${c ? plural(c, 'question') : 'nothing'}`}
               aria-label={`${formatDay(d)}, ${plural(c, 'question')}`}
@@ -260,28 +260,31 @@ function Days({ sessions, day, onDay }: { sessions: SessionItem[]; day: string |
 }
 
 const cache = new Map<string, Row[]>()
+const keyOf = (s: SessionItem) => `${s.id}:${s.messageCount}` // asked again since: read again
 
 /** The start of a conversation, on paper. */
 function Preview({ s }: { s: SessionItem }) {
-  const [rows, setRows] = useState<Row[] | null>(cache.get(s.id) ?? null)
+  const [rows, setRows] = useState<Row[] | null>(cache.get(keyOf(s)) ?? null)
+  const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    if (cache.has(s.id)) return
+    if (cache.has(keyOf(s)) || failed) return
     let live = true
     const t = setTimeout(() => {
       getChatSession(s.id)
         .then((r) => {
           const out = (r ?? []).map((m) => ({ role: m.role, content: m.content }) as Row)
-          cache.set(s.id, out)
+          if (r) cache.set(keyOf(s), out)
           if (live) setRows(out)
         })
-        .catch(() => {})
+        .catch(() => live && setFailed(true))
     }, 160)
     return () => {
       live = false
       clearTimeout(t)
     }
-  }, [s.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyOf(s), failed])
 
   const question = rows?.find((r) => r.role === 'user')?.content ?? s.title
   const answer = rows?.find((r) => r.role === 'assistant')?.content
@@ -299,6 +302,13 @@ function Preview({ s }: { s: SessionItem }) {
             <Markdown content={answer.slice(0, 1400)} />
           ) : rows ? (
             <p className="text-muted-foreground">No answer was kept.</p>
+          ) : failed ? (
+            <p className="text-muted-foreground">
+              This didn’t load.{' '}
+              <button onClick={() => setFailed(false)} className="text-foreground underline underline-offset-4">
+                Try again
+              </button>
+            </p>
           ) : (
             <div className="space-y-3" aria-busy="true">
               {[100, 94, 97, 60].map((w, i) => (
