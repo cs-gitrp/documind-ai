@@ -7,7 +7,7 @@
  * - Nothing from other sites is cached, and nothing is cached across libraries: the cache key includes the
  *   library id the request carries (X-Client-Id), so another person on the same device never sees it.
  */
-const VERSION = 'dm-offline-v2'
+const VERSION = 'dm-offline-v3'
 const SHELL = ['/', '/chat', '/documents', '/offline.html', '/icon.svg', '/icon-192.png']
 
 self.addEventListener('install', (event) => {
