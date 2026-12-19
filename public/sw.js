@@ -7,7 +7,7 @@
  * - Nothing from other sites is cached, and nothing is cached across libraries: the cache key includes the
  *   library id the request carries (X-Client-Id), so another person on the same device never sees it.
  */
-const VERSION = 'dm-offline-v3'
+const VERSION = 'dm-offline-v4'
 const SHELL = ['/', '/chat', '/documents', '/offline.html', '/icon.svg', '/icon-192.png']
 
 self.addEventListener('install', (event) => {
@@ -59,6 +59,13 @@ self.addEventListener('fetch', (event) => {
         return res
       } catch (e) {
         const hit = await caches.match(key)
+        // A saved API copy is marked, so the app can tell "the server answered" from "this is what it said last time"
+        // (14 Dec: a saved library made the app say Connected with the server switched off).
+        if (hit && apiRead) {
+          const headers = new Headers(hit.headers)
+          headers.set('X-DocuMind-Saved', '1')
+          return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers })
+        }
         if (hit) return hit
         if (req.mode === 'navigate') return (await caches.match('/offline.html')) || Response.error()
         throw e

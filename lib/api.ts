@@ -53,6 +53,9 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   return res
 }
 
+/** Whether the last API read was a copy the offline worker saved earlier (public/sw.js), not the server answering. */
+export const savedRead = { last: false }
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
   try {
@@ -60,6 +63,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     throw new ApiError(0, 'Cannot reach the DocuMind server. Is the backend running?')
   }
+  savedRead.last = res.headers.get('X-DocuMind-Saved') === '1'
   if (!res.ok) {
     let detail = res.statusText
     try {
