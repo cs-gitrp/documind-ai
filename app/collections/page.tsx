@@ -12,6 +12,7 @@ import { useSpotlightGroup } from '@/lib/motion'
 import { useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/utils'
 import { useConfirm } from '@/components/shared/confirm'
+import { collectionHref } from '@/lib/collection-href'
 import { PageHeader, Panel, btn } from '@/components/shared/brand'
 import { DocumentPicker, FileStack } from '@/components/collections/document-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -132,7 +133,7 @@ export default function CollectionsPage() {
 function CollectionCard({ c, docs, chats, onDelete }: { c: CollectionItem; docs: DocumentItem[]; chats: number; onDelete: () => void }) {
   return (
     <Panel interactive className="group flex h-full min-h-[11.5rem] flex-col p-5 hover:-translate-y-0.5">
-      <Link href={`/collections/${c.id}`} className="absolute inset-0 z-[1] rounded-xl" aria-label={`Open ${c.name}`} />
+      <Link href={collectionHref(c)} className="absolute inset-0 z-[1] rounded-xl" aria-label={`Open ${c.name}`} />
       <div className="flex items-start justify-between gap-3">
         {docs.length ? (
           <FileStack docs={docs} size="lg" />
@@ -254,7 +255,7 @@ function CreateDialog({
       const c = await createCollection(name.trim(), picked, description.trim())
       onOpenChange(false)
       onCreated()
-      router.push(`/collections/${c.id}`)
+      router.push(collectionHref(c))
     } catch (e) {
       toast.error('Could not create the collection', { description: e instanceof Error ? e.message : undefined })
     } finally {

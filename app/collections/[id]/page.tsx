@@ -9,6 +9,7 @@ import { addToCollection, deleteCollection, getCollection, removeFromCollection,
 import { plural, timeAgo } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
 import { useFeature } from '@/lib/features'
+import { collectionHref, useCollectionId } from '@/lib/collection-href'
 import { compareHref } from '@/components/compare/href'
 import { PinButton, PinScope, usePins } from '@/components/notebook/pin-button'
 import { cn } from '@/lib/utils'
@@ -27,7 +28,11 @@ type Doc = CollectionDetail['documentList'][number]
 
 /** 2.1: one collection as a workspace: search across it, ask it, and keep its documents and chats together. */
 export default function CollectionPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params)
+  const id = useCollectionId(use(params).id)
+  return id ? <Collection key={id} id={id} /> : null
+}
+
+function Collection({ id }: { id: string }) {
   const router = useRouter()
   const confirm = useConfirm()
   const { documents, sessions } = useWorkspace()
@@ -47,7 +52,13 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   const load = useCallback(
     () =>
       getCollection(id)
-        .then(setC)
+        .then((d) => {
+          setC(d)
+          // the address reads as its name ("/collections/flat-4b-move-290a3d4c"), also after a rename
+          const href = collectionHref(d)
+          if (window.location.pathname.startsWith('/collections/') && window.location.pathname !== encodeURI(href) && window.location.pathname !== href)
+            window.history.replaceState(null, '', href + window.location.hash)
+        })
         .catch(() => setMissing(true)),
     [id],
   )
@@ -212,7 +223,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
         )}
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {mapOn && c && c.documents > 0 && (
-            <Link href={`/collections/${id}/map`} className={btn.secondary} title="One concept map across these documents">
+            <Link href={`${collectionHref(c)}/map`} className={btn.secondary} title="One concept map across these documents">
               <Network className="size-4" /> Map
             </Link>
           )}
