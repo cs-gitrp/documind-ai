@@ -1,13 +1,15 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Geist, Geist_Mono, Newsreader } from 'next/font/google'
 import { AppShell } from '@/components/layout/app-shell'
 import { themeInitScript } from '@/lib/theme'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
+// the book italic: one accent word in a headline
+const newsreader = Newsreader({ variable: '--font-newsreader', subsets: ['latin'], style: ['italic'], weight: ['400'] })
 
 export const metadata: Metadata = {
   applicationName: 'DocuMind', // the browser extension knows DocuMind's own pages by it
@@ -37,7 +39,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable}`}
     >
       <head>
         {/* browsers hide a nonce from the DOM (it reads back as ""), so hydration would always see a mismatch */}

@@ -77,7 +77,7 @@ export default function BenchmarksPage() {
     <div className="mx-auto w-full max-w-6xl space-y-10 px-5 py-10 sm:px-8 lg:py-14">
       <PageHeader
         eyebrow="Benchmarks"
-        title="How well does it retrieve?"
+        title="How well does it *retrieve?*"
         description="An ablation study of the retrieval pipeline on a fixed, public benchmark: what each stage adds, what it costs, and where it still fails."
         actions={
           <a href={REPO} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm shadow-soft transition hover:bg-surface">

@@ -253,7 +253,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 pb-16 sm:px-6 lg:px-10">
-      <PageHeader eyebrow="Settings" title="Make it yours" description="Tune how DocuMind retrieves and writes, and how it looks." className="mb-10" />
+      <PageHeader eyebrow="Settings" title="Make it *yours*" description="Tune how DocuMind retrieves and writes, and how it looks." className="mb-10" />
 
       {accountsOn && account.status !== 'off' && (
         <Section title="Account" description="Optional. Keeps your library on every device you sign in on.">

@@ -14,6 +14,7 @@ import { dropboxConfigured, dropboxReady, pickFromDropbox, preloadDropbox } from
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { FileBadge, LogoMark } from '@/components/shared/brand'
 import { AppIcon } from '@/components/connectors/app-icon'
+import { Rise } from '@/components/shared/rise'
 import { DotField } from './dot-field'
 
 /** Where the apps float around the greeting (percent of the stage), left side then right side. */
@@ -137,7 +138,7 @@ export function NewChatHome({
           <span className="nc-mark mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl border border-border bg-card shadow-raised">
             <LogoMark className="size-6" />
           </span>
-          <h1 className="font-display text-[clamp(1.6rem,1.1rem+1.6vw,2.3rem)] tracking-tight">What would you like to know?</h1>
+          <h1 className="font-display text-[clamp(1.6rem,1.1rem+1.6vw,2.3rem)] tracking-tight"><Rise text="What would you like to *know?*" /></h1>
           <p className="mt-2 text-[15px] text-muted-foreground">
             Ask across your documents{appsOn.length ? ' and connected apps' : ''}, or add what this chat should focus on.
           </p>
