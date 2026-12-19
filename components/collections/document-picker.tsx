@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import { Check, Search } from 'lucide-react'
-import { FileBadge } from '@/components/shared/brand'
 import { Cover, titleOf } from '@/components/documents/cover'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -97,38 +96,5 @@ export function DocumentPicker({
         })}
       </ul>
     </div>
-  )
-}
-
-/** Overlapping file badges: a collection's contents at a glance. */
-export function FileStack({
-  docs,
-  max = 4,
-  size = 'md',
-  className,
-}: {
-  docs: { filename: string; fileType?: string }[]
-  max?: number
-  size?: 'md' | 'lg'
-  className?: string
-}) {
-  const extra = docs.length - max
-  return (
-    <span className={cn('flex items-end', className)} aria-hidden="true">
-      {docs.slice(0, max).map((d, i) => (
-        <span
-          key={i}
-          className={cn('inline-flex transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-[calc(var(--i)*5px)]', i > 0 && (size === 'lg' ? '-ml-5' : '-ml-3.5'))}
-          style={{ '--i': i } as React.CSSProperties}
-        >
-          <FileBadge filename={d.filename} type={d.fileType} size={size} />
-        </span>
-      ))}
-      {extra > 0 && (
-        <span className="-ml-2 mb-0.5 rounded-full border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-muted-foreground shadow-soft">
-          +{extra}
-        </span>
-      )}
-    </span>
   )
 }

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, CalendarPlus, CircleAlert, ListChecks, Loader2, RotateCcw, ScanText, Send, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { Leafing } from '@/components/shared/leafing'
+import { titleOf } from '@/components/documents/cover'
 import { downloadActionsCalendar } from '@/lib/api'
 import { useArtifact } from '@/lib/use-artifact'
 import type { ActionItem, ActionsData } from '@/lib/types'
@@ -142,9 +144,9 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <ListChecks className="size-4 shrink-0 text-muted-foreground" />
-        <p className="min-w-0 truncate font-medium" title={filename}>Actions in {filename}</p>
+      <div className="flex items-center gap-3 px-6 pb-3 pt-6 sm:px-8 [&>svg]:hidden">
+        <ListChecks className="size-4 text-muted-foreground" />
+        <p className="min-w-0 truncate font-display text-[1.6rem]">Actions in <span className="text-muted-foreground">{titleOf(filename)}</span></p>
         {state.status === 'ready' && dated > 0 && (
           <button
             onClick={calendar}
@@ -202,7 +204,7 @@ export function ActionsPanel({ docId, filename, onClose }: { docId: string; file
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3 pt-16 text-sm text-muted-foreground" aria-live="polite">
-            <Loader2 className="size-5 animate-spin" />
+            <Leafing />
             <p>{state.status === 'working' ? state.artifact.progress?.message ?? 'Finding obligations and deadlines…' : 'Finding obligations and deadlines…'}</p>
           </div>
         )}

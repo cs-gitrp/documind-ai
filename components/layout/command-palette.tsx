@@ -177,23 +177,23 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/30 duration-150 supports-backdrop-filter:backdrop-blur-sm data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 dark:bg-black/60" />
         <DialogPrimitive.Popup
-          className="fixed left-1/2 top-[12vh] z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-float outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 data-closed:animate-out data-closed:fade-out-0"
+          className="fixed left-1/2 sheet-in top-[10vh] z-50 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 overflow-hidden rounded-3xl border border-border bg-popover text-popover-foreground shadow-float outline-none duration-150 data-closed:animate-out data-closed:fade-out-0"
           aria-label="Search"
         >
           <DialogPrimitive.Title className="sr-only">Search DocuMind</DialogPrimitive.Title>
-          <div className="flex items-center gap-3 border-b border-border px-4">
+          <div className="flex items-center gap-4 border-b border-border px-6">
             {searching ? (
-              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+              <Loader2 className="size-5 animate-spin text-muted-foreground" />
             ) : (
-              <Search className="size-4 text-muted-foreground" />
+              <Search className="size-5 text-muted-foreground" />
             )}
             <input
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Search documents, conversations, messages…"
-              className="h-13 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+              placeholder="Find anything"
+              className="h-18 min-w-0 flex-1 bg-transparent text-[22px] tracking-[-0.02em] caret-brand outline-none placeholder:text-muted-foreground"
               role="combobox"
               aria-expanded
               aria-controls="palette-list"
@@ -202,7 +202,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             <Kbd>Esc</Kbd>
           </div>
 
-          <div ref={listRef} id="palette-list" role="listbox" className="max-h-[min(60vh,420px)] overflow-y-auto p-2 scrollbar-thin">
+          <div ref={listRef} id="palette-list" role="listbox" className="max-h-[min(64vh,520px)] overflow-y-auto p-3 scrollbar-thin">
             {items.length === 0 ? (
               <div className="px-4 py-10 text-center text-sm text-muted-foreground">
                 {searching ? 'Searching…' : <>No results for “{q}”</>}
@@ -210,7 +210,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             ) : (
               groups.map(([name, entries]) => (
                 <div key={name} className="mb-1">
-                  <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                  <p className="px-3 pb-1.5 pt-3 text-[13px] text-muted-foreground">
                     {name}
                   </p>
                   {entries.map(({ item, index }) => (
@@ -223,7 +223,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       onMouseMove={() => setActive(index)}
                       onClick={item.run}
                       className={cn(
-                        'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                        'flex w-full cursor-pointer items-center gap-4 rounded-xl px-3 py-2.5 text-left text-[15px] transition-colors',
                         index === active ? 'bg-accent text-accent-foreground' : 'text-foreground',
                       )}
                     >
@@ -231,8 +231,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                         {item.icon}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{item.label}</span>
-                        {item.hint && <span className="block truncate text-xs text-muted-foreground">{item.hint}</span>}
+                        <span className={cn('block truncate', index === active && 'w-fit max-w-full bg-[linear-gradient(var(--highlight),var(--highlight))] bg-[length:100%_0.55em] bg-[position:0_82%] bg-no-repeat')}>{item.label}</span>
+                        {item.hint && <span className="block truncate text-[13px] text-muted-foreground">{item.hint}</span>}
                       </span>
                       {index === active && <ArrowRight className="size-4 text-muted-foreground" />}
                     </button>
@@ -242,7 +242,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             )}
           </div>
 
-          <div className="flex items-center gap-4 border-t border-border bg-surface/60 px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-4 border-t border-border bg-surface/60 px-6 py-3 text-[12px] text-muted-foreground">
             <span className="flex items-center gap-1">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd> navigate

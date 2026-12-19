@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FolderOpen, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { acceptInvite, lastTeamName, previewInvite, rememberTeamName, type InvitePreview } from '@/lib/team'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -52,14 +52,15 @@ export default function JoinPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-5 py-12">
-      <Link href="/" className="mb-8 inline-flex items-center gap-2.5 text-sm font-semibold">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center px-5 py-12">
+      <div className="hero-rules pointer-events-none absolute inset-0" aria-hidden="true" />
+      <Link href="/" className="relative mb-9 inline-flex items-center gap-2.5 text-[15px] font-semibold">
         <LogoMark className="size-8" /> DocuMind
       </Link>
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-raised">
+      <div className="sheet drop-in relative w-full max-w-md rounded-[5px] p-8 shadow-float sm:p-10">
         {error ? (
           <div className="text-center">
-            <h1 className="font-display text-xl">This invite doesn’t work</h1>
+            <h1 className="font-display text-[1.9rem]">This invite doesn’t work</h1>
             <p className="mt-2 text-sm text-muted-foreground">{error}</p>
             <Link href="/" className={cn(btn.secondary, 'mt-5')}>
               Go to DocuMind
@@ -74,8 +75,8 @@ export default function JoinPage() {
         ) : (
           <form onSubmit={join}>
             <p className="text-sm text-muted-foreground">{invite.invitedBy === 'Owner' ? 'You’re invited' : `${invite.invitedBy} invites you`} to</p>
-            <h1 className="mt-1 flex items-start gap-2 break-words font-display text-2xl leading-tight">
-              <FolderOpen className="mt-1 size-5 shrink-0 text-muted-foreground" aria-hidden="true" /> {invite.name}
+            <h1 className="mt-2 break-words font-display text-[clamp(2rem,1.5rem+2vw,2.8rem)]">
+              {invite.name}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {plural(invite.documents, 'document')} · {invite.members === 1 ? '1 person' : `${invite.members} people`}
@@ -101,7 +102,7 @@ export default function JoinPage() {
                 {refused}
               </p>
             )}
-            <button type="submit" disabled={busy || !name.trim()} className={cn(btn.primary, 'mt-4 h-10 w-full disabled:pointer-events-none disabled:opacity-50')}>
+            <button type="submit" disabled={busy || !name.trim()} className={cn(btn.primary, 'mt-5 !h-12 w-full text-[15px] disabled:pointer-events-none disabled:opacity-50')}>
               {busy && <Loader2 className="size-4 animate-spin" />} Join
             </button>
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">

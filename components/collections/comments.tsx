@@ -99,7 +99,7 @@ export function CommentButton({ docId, chunkId, quote, className }: { docId: str
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="gap-4 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display text-lg">Comment on this passage</DialogTitle>
+            <DialogTitle>Comment on this passage</DialogTitle>
             <DialogDescription>Everyone in the collection sees it.</DialogDescription>
           </DialogHeader>
           <Quote text={quote} />

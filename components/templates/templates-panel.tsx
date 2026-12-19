@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowLeft, CircleDashed, ClipboardCopy, FileStack, Loader2, RotateCcw, ScanText, X } from 'lucide-react'
+import { ArrowLeft, CircleDashed, ClipboardCopy, FileStack, RotateCcw, ScanText, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { Leafing } from '@/components/shared/leafing'
+import { titleOf } from '@/components/documents/cover'
 import { listTemplates } from '@/lib/api'
 import { useArtifact } from '@/lib/use-artifact'
 import type { TemplateData, TemplateInfo } from '@/lib/types'
@@ -84,7 +86,7 @@ function Filled({ docId, template, onBack }: { docId: string; template: Template
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 pt-12 text-sm text-muted-foreground" aria-live="polite">
-          <Loader2 className="size-5 animate-spin" />
+          <Leafing />
           <p>{state.status === 'working' ? state.artifact.progress?.message ?? 'Filling the template…' : 'Filling the template…'}</p>
         </div>
       )}
@@ -106,9 +108,9 @@ export function TemplatesPanel({ docId, filename, onClose }: { docId: string; fi
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-3 px-6 pb-3 pt-6 sm:px-8 [&>svg]:hidden">
         <FileStack className="size-4 text-muted-foreground" />
-        <p className="truncate font-medium">Templates for {filename}</p>
+        <p className="min-w-0 truncate font-display text-[1.6rem]">Templates for <span className="text-muted-foreground">{titleOf(filename)}</span></p>
         <button onClick={onClose} className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close templates">
           <X className="size-4" />
         </button>
@@ -131,7 +133,7 @@ export function TemplatesPanel({ docId, filename, onClose }: { docId: string; fi
           <p className="pt-16 text-center text-sm text-muted-foreground">{error}</p>
         ) : (
           <div className="flex justify-center pt-16">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
+            <Leafing />
           </div>
         )}
       </div>

@@ -58,14 +58,14 @@ function Consent() {
   return (
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10">
       <div className="nc-stage pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-raised sm:p-7">
+      <div className="sheet drop-in relative w-full max-w-lg rounded-[5px] p-8 shadow-float sm:p-10">
         <div className="mb-5 flex items-center gap-3">
           <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-background shadow-soft">
             <LogoMark className="size-6" />
           </span>
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Connect to DocuMind</p>
-            <h1 className="truncate font-display text-lg tracking-tight">
+            <h1 className="font-display text-[clamp(1.4rem,1.2rem+1vw,1.9rem)]">
               {error ? 'Can’t connect' : app ? `Allow ${app.name} to use your documents?` : 'Checking the request…'}
             </h1>
           </div>

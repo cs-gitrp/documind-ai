@@ -123,7 +123,7 @@ export function ShareDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85dvh] gap-5 overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="pr-6 font-display text-xl">Share “{collectionName}”</DialogTitle>
+          <DialogTitle>Share “{collectionName}”</DialogTitle>
           <DialogDescription>
             People you invite can read everything in it{documents ? ` (${plural(documents, 'document')} now)` : ''}, ask questions and comment. Each person’s
             chats and pins stay their own.

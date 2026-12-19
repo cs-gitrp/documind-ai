@@ -421,7 +421,7 @@ export function ConnectorSheet({
           <div className="relative flex items-start gap-4 pr-8">
             <AppIcon id={c.id} size="lg" />
             <div className="min-w-0 flex-1">
-              <SheetTitle className="text-xl">{c.name}</SheetTitle>
+              <SheetTitle className="font-display text-[1.7rem]">{c.name}</SheetTitle>
               <div className="mt-1.5">
                 <StatusPill c={c} />
               </div>

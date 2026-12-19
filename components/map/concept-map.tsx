@@ -349,9 +349,9 @@ function MapBody({ docId, filename }: { docId: string; filename: string }) {
 export function ConceptMap({ docId, filename, onClose }: { docId: string; filename: string; onClose: () => void }) {
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-3 px-6 pb-3 pt-6 sm:px-8 [&>svg]:hidden">
         <Network className="size-4 text-muted-foreground" />
-        <p className="font-medium">Map of {filename}</p>
+        <p className="min-w-0 truncate font-display text-[1.6rem]">Map of <span className="text-muted-foreground">{filename.replace(/\.[a-z0-9]+$/i, '')}</span></p>
         <button onClick={onClose} className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close the map">
           <X className="size-4" />
         </button>

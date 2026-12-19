@@ -138,7 +138,7 @@ export function SendTaskDialog({
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent className="sm:max-w-xl">
         <div>
-          <DialogTitle className="text-base font-semibold">{apps.length === 1 && app === 'calendar' ? 'Add to Google Calendar' : 'Send to a work app'}</DialogTitle>
+          <DialogTitle>{apps.length === 1 && app === 'calendar' ? 'Add to Google Calendar' : 'Send to a work app'}</DialogTitle>
           <DialogDescription className="text-xs">Check it before it’s created. You can change anything.</DialogDescription>
         </div>
         {apps.length > 1 && (
