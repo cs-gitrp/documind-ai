@@ -15,6 +15,17 @@ export interface News {
 
 export const NEWS: News[] = [
   {
+    id: '2026-12-extension-store',
+    edition: 2,
+    title: 'Every page gets a *margin*',
+    text: 'The browser extension is in Microsoft’s own store now, and it has a page here where you can try it first.',
+    points: [
+      { what: 'For Edge', text: 'From the store, in one press. It keeps itself up to date.', href: '/extension#get' },
+      { what: 'For Chrome and Brave', text: 'The same extension, as a ZIP you load yourself.', href: '/extension#get' },
+      { what: 'Try it first', text: 'It sits beside its own page. Drag the plug in and ask.', href: '/extension' },
+    ],
+  },
+  {
     id: '2026-12-new-look',
     edition: 2,
     title: 'A whole new *DocuMind*',
@@ -33,7 +44,7 @@ export const NEWS: News[] = [
     title: 'Ask from *anywhere*',
     text: 'DocuMind now comes with you.',
     points: [
-      { what: 'Browser extension', text: 'Ask any page, PDF or YouTube video. The answer is highlighted on the page itself.', href: '/connectors?connector=extension' },
+      { what: 'Browser extension', text: 'Ask any page, PDF or YouTube video. The answer is highlighted on the page itself.', href: '/extension' },
       { what: 'Telegram', text: 'Ask by message or voice note from your phone.', href: '/connectors?connector=telegram' },
       { what: 'AI assistants', text: 'Claude, Cursor and VS Code can search your library and check facts against it.', href: '/connectors?connector=assistants' },
     ],
@@ -72,7 +83,7 @@ export const EDITIONS: { n: number; name: string; text: string }[] = [
 /** In the works: what already works, getting closer. Never "missing", and no dates. */
 export const COMING: { what: string; text: string }[] = [
   { what: 'Closer to Claude and ChatGPT', text: 'They can already read your library with a key. Soon, one click and a yes.' },
-  { what: 'An easier extension', text: 'The same one, straight from your browser’s own store.' },
+  { what: 'The extension in Firefox', text: 'You can try it today from a ZIP. Soon, one that stays.' },
   { what: 'Joining the dots', text: 'Answers that follow an idea from one document to the next.' },
   { what: 'Into Slack', text: 'Answers you can share today by link, dropped right into a channel.' },
 ]

@@ -77,9 +77,11 @@ To disconnect an app, pull it away from DocuMind on the Connectors page until it
 
 The extension opens a panel beside any web page, PDF or YouTube video. Press Add this page, then ask about it. Press a citation to see the line highlighted on the page, or to play a video from that moment. Fact-check compares what a page says, or the text you selected, with your own documents.
 
+To get it, open the Extension page on this website (/extension). On Microsoft Edge, install it from the Edge Add-ons store. On Chrome, Brave and other Chromium browsers with a side panel, download the ZIP there, unzip it, open the browser's extensions page, turn on Developer mode, press Load unpacked and choose the folder. It is free and needs no account.
+
 In the extension's settings you can switch on a small floating button for the sites you choose, or for every site. Point at it for quick actions, and drag it anywhere.
 
-To share one library between the extension and the website, open Connectors, choose Browser extension, press Show a pairing code, and type that code in the extension's settings. A code lasts 10 minutes and works once.
+To share one library between the extension and the website, open the Extension page, press Show a pairing code, and type that code in the extension's settings. A code lasts 10 minutes and works once.
 
 ## Telegram
 

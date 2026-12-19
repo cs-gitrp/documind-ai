@@ -490,9 +490,9 @@ export function ConnectorSheet({
                     <span className="absolute -inset-1 animate-ping rounded-full border border-brand/40 motion-reduce:hidden" />
                   </span>
                   <p className="text-sm leading-relaxed text-muted-foreground">
-                    Want DocuMind right on your Notion pages? With the <b className="text-foreground">DocuMind browser extension</b>, open its
-                    Settings and switch on <b className="text-foreground">DocuMind bubble</b>. A small button appears at the bottom of every
-                    Notion page; one click opens a chat about that page.
+                    Want DocuMind right on your Notion pages? With the <Link href="/extension" className="font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-brand">DocuMind browser extension</Link>, open its
+                    Settings and switch on <b className="text-foreground">Notion</b> under “On the sites you use”. A small tile appears on your
+                    Notion pages; press it to ask about the one you’re on.
                   </p>
                 </div>
               </Section>
@@ -543,13 +543,18 @@ export function ConnectorSheet({
             </dl>
             {(c.id === 'gmail' || c.id === 'docs') && (
               <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
-                <li>Install the DocuMind extension and link it to this library (below).</li>
-                <li>In the extension’s settings, switch the bubble on for <b className="text-foreground">{c.id === 'gmail' ? 'Gmail' : 'Google Docs'}</b>.</li>
+                <li><Link href="/extension#get" className="font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-brand">Get the DocuMind extension</Link> and link it to this library (below).</li>
+                <li>In the extension’s settings, switch the tile on for <b className="text-foreground">{c.id === 'gmail' ? 'Gmail' : 'Google Docs'}</b>.</li>
                 <li>
-                  On {c.id === 'gmail' ? 'an email' : 'a document'}, click the bubble, then <b className="text-foreground">Check against my documents</b>
+                  On {c.id === 'gmail' ? 'an email' : 'a document'}, press the tile, then <b className="text-foreground">Fact-check</b>
                   {c.id === 'gmail' ? ' or Add this page.' : '. Select a passage first to check just that part.'}
                 </li>
               </ol>
+            )}
+            {c.id === 'extension' && (
+              <Link href="/extension" className={cn(btn.accent, 'mb-4 h-10 w-full')}>
+                Get the extension, or try it first <ArrowUpRight />
+              </Link>
             )}
             {(c.id === 'extension' || c.id === 'gmail' || c.id === 'docs') && <ExtensionPairing />}
             {c.id === 'assistants' && <ConnectAssistant />}

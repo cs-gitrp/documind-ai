@@ -10,7 +10,7 @@ import { usePrefersReducedMotion, useReveal } from '@/lib/motion'
 import { ReportLink } from './news'
 
 /** The pages that end with the colophon: the ones you read, not the ones you work in. */
-export const COLOPHON_PAGES = new Set(['/', '/connectors', '/benchmarks', '/inside', '/models', '/whats-new', '/privacy', '/terms'])
+export const COLOPHON_PAGES = new Set(['/', '/extension', '/connectors', '/benchmarks', '/inside', '/models', '/whats-new', '/privacy', '/terms'])
 
 const GITHUB = 'https://github.com/cs-gitrp'
 const LINKEDIN = 'https://www.linkedin.com/in/chandan-singh-a23563304/'
@@ -71,6 +71,7 @@ export function Colophon() {
           <a href="https://github.com/cs-gitrp/documind-AI" target="_blank" rel="noopener noreferrer">
             Source <ArrowUpRight />
           </a>
+          <Link href="/extension">Get the extension</Link>
           <Link href="/whats-new">What’s new</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

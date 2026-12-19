@@ -110,11 +110,11 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         <button
           onClick={onSearch}
-          className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card pl-3 pr-2 text-[13px] text-muted-foreground transition hover:border-foreground/25 hover:text-foreground md:max-lg:flex xl:flex"
+          className="hidden h-9 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-card pl-3 pr-2 text-[13px] text-muted-foreground transition hover:border-foreground/25 hover:text-foreground md:max-lg:flex min-[1400px]:flex"
         >
-          <Search className="size-3.5" /> <span className="pr-4 xl:pr-10">Find anything</span> <Kbd className="border-0 bg-transparent shadow-none">Ctrl K</Kbd>
+          <Search className="size-3.5" /> <span className="pr-4 min-[1500px]:pr-10">Find anything</span> <Kbd className="border-0 bg-transparent shadow-none">Ctrl K</Kbd>
         </button>
-        <button onClick={onSearch} className={cn(btn.icon, 'md:max-lg:hidden xl:hidden')} aria-label="Search">
+        <button onClick={onSearch} className={cn(btn.icon, 'md:max-lg:hidden min-[1400px]:hidden')} aria-label="Search">
           <Search />
         </button>
         <ThemeFlip />
@@ -270,13 +270,13 @@ function Account() {
   )
 }
 
-/** Small screens: your four places and the first of the rest, under your thumb. */
+/** Small screens: your four places and the first of the rest that a phone can use, under your thumb. */
 export function Dock() {
   const pathname = usePathname()
   const { main, show } = useNav()
   return (
     <nav aria-label="Pages" className="dock z-30 flex shrink-0 items-stretch border-t border-hairline bg-background lg:hidden">
-      {[...main, ...show].slice(0, 5).map((n) => {
+      {[...main, ...show].filter((n) => n.href !== '/extension').slice(0, 5).map((n) => {
         const on = isActive(pathname, n.href)
         return (
           <Link
