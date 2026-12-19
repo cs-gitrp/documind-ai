@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { FolderOpen } from 'lucide-react'
 import { getCollection } from '@/lib/api'
+import { collectionHref } from '@/lib/collection-href'
 import { plural } from '@/lib/format'
 import type { CollectionDetail } from '@/lib/types'
 import { FileStack } from './document-picker'
@@ -29,7 +30,7 @@ export function useCollectionDetail(id: string) {
 export function CollectionChatHeader({ id, c }: { id: string; c: CollectionDetail | null }) {
   return (
     <Link
-      href={`/collections/${id}`}
+      href={c ? collectionHref(c) : `/collections/${id}`}
       className="flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted"
       title="Open this collection"
     >

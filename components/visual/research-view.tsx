@@ -7,11 +7,11 @@
  * one shows the source.
  */
 
-import Link from 'next/link'
 import { AlertTriangle, Check, Copy, ExternalLink, FileText, Globe, Loader2, Plug, Sparkles, Telescope } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ResearchVisual } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { useOpenSource } from '@/components/chat/source-viewer'
 
 type Src = ResearchVisual['sources'][number]
 
@@ -28,11 +28,26 @@ function OriginIcon({ o, className }: { o: Src['origin']; className?: string }) 
   return <Icon className={cn('size-3.5 shrink-0', className)} />
 }
 
+/** Opens a document source at its passage, where that document can be opened (not in a shared link). */
+function useOpenDoc() {
+  const viewer = useOpenSource()
+  return (s?: Src) =>
+    s?.origin === 'doc' && s.doc_id && viewer?.canOpen(s.doc_id)
+      ? () => viewer.open({ docId: s.doc_id, page: s.page ?? 1, ...(s.chunk_id != null ? { chunkId: s.chunk_id } : { text: s.text }) })
+      : null
+}
+
 function Cite({ n, src }: { n: number; src?: Src }) {
+  const open = useOpenDoc()(src)
   return (
     <span className="group/rc relative inline-block align-baseline">
       <a
         href={`#rs-${n}`}
+        onClick={(e) => {
+          if (!open) return // a web page or an app: jump to it in the list
+          e.preventDefault()
+          open()
+        }}
         className="mx-[1px] inline-flex h-[17px] min-w-[17px] -translate-y-[1px] items-center justify-center rounded-[4px] bg-highlight px-[3px] font-mono text-[10.5px] font-semibold text-foreground no-underline hover:bg-ink hover:text-ink-foreground"
       >
         {n}
@@ -55,13 +70,15 @@ function Sentence({ text, cites, partial, sources }: { text: string; cites: numb
     <>
       <span className={cn(partial && 'underline decoration-dotted decoration-muted-foreground underline-offset-4')}>{text}</span>
       {cites.map((n) => (
-        <Cite key={n} n={n} src={sources[n - 1]} />
+        // by number, not position: sources nothing cites are left out of the list
+        <Cite key={n} n={n} src={sources.find((s) => s.n === n)} />
       ))}
     </>
   )
 }
 
 export function ResearchView({ v }: { v: ResearchVisual }) {
+  const openDoc = useOpenDoc()
   const live = v.status !== 'done' && v.status !== 'failed'
   const counts = { doc: 0, web: 0, app: 0 }
   v.sources.forEach((s) => counts[s.origin]++)
@@ -189,11 +206,17 @@ export function ResearchView({ v }: { v: ResearchVisual }) {
                 <li key={s.n} id={`rs-${s.n}`} className="!my-0 flex list-none items-start gap-2 rounded-md px-2 py-1.5 !pl-2 text-[12.5px] before:hidden target:bg-highlight/40 hover:bg-muted/50">
                   <span className="mt-px font-mono text-[10.5px] font-semibold text-muted-foreground">{s.n}</span>
                   <OriginIcon o={s.origin} className="mt-0.5 text-muted-foreground" />
-                  {s.origin === 'doc' && s.doc_id ? (
-                    <Link href={`/chat?docId=${s.doc_id}`} className="min-w-0 truncate hover:underline" title={s.text}>
+                  {s.origin === 'doc' ? (
+                    <button
+                      type="button"
+                      disabled={!openDoc(s)}
+                      onClick={openDoc(s) ?? undefined}
+                      className="min-w-0 truncate text-left enabled:hover:underline"
+                      title={openDoc(s) ? 'Open it at this passage' : s.text}
+                    >
                       {s.title}
                       {s.page ? <span className="text-muted-foreground"> · p.{s.page}</span> : null}
-                    </Link>
+                    </button>
                   ) : s.url ? (
                     <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-w-0 items-center gap-1 hover:underline" title={s.text}>
                       <span className="truncate">{s.title || s.site}</span>

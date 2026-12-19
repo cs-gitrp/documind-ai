@@ -20,6 +20,7 @@ import { AlertCircle, Check, ChevronLeft, Loader2, Network, RotateCcw, Waypoints
 import { getCollectionMap } from '@/lib/api'
 import { plural, stripExt } from '@/lib/format'
 import { useTheme } from '@/lib/theme'
+import { collectionHref } from '@/lib/collection-href'
 import { cn } from '@/lib/utils'
 import { Panel, btn } from '@/components/shared/brand'
 import { PassageSheet, type PassageRef } from '@/components/compare/passage-sheet'
@@ -235,7 +236,7 @@ export function CollectionMap({ id, name }: { id: string; name: string }) {
     <PinScope collectionId={id}>
       <div className="flex h-full min-h-0 flex-col">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3 sm:px-6">
-          <Link href={`/collections/${id}`} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground">
+          <Link href={name ? collectionHref({ id, name }) : `/collections/${id}`} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground">
             <ChevronLeft className="size-3.5" /> {name || 'Collection'}
           </Link>
           <h1 className="flex items-center gap-2 text-sm font-medium">

@@ -3,6 +3,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, Bot, FileText, GitFork, ImageIcon, LayoutTemplate, Network, Shapes, Sparkles, Square, Table2, Telescope, Workflow } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useFeature } from '@/lib/features'
 import { cn } from '@/lib/utils'
 import type { ChatMode } from '@/lib/types'
 import { Kbd } from '@/components/shared/brand'
@@ -50,6 +51,7 @@ export const Composer = forwardRef<
   }
 >(function Composer({ onSend, onStop, busy, disabled, mode, onModeChange, placeholder, extra, autoAvailable, createMenu }, ref) {
   const [value, setValue] = useState('')
+  const imagesOn = useFeature('page_images')
   const taRef = useRef<HTMLTextAreaElement>(null)
 
   useImperativeHandle(ref, () => ({
@@ -132,7 +134,7 @@ export const Composer = forwardRef<
                 <Shapes className="size-3.5" /> Create
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64">
-                {CREATE.map((c) => (
+                {CREATE.filter((c) => c.label !== 'Image' || imagesOn).map((c) => (
                   <DropdownMenuItem
                     key={c.label}
                     className="cursor-pointer items-start gap-2.5 py-2"

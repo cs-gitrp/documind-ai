@@ -302,9 +302,9 @@ export function EvidenceList({
               <ShieldAlert className="size-3" /> instruction-like text
             </span>
           )}
-          {viewer && (!s.docId || s.docId === viewer.docId) && (
+          {viewer?.canOpen(s.docId) && (
             <button
-              onClick={() => viewer.open({ page: s.page, chunkId: s.chunkId, quotes: focusQuotes(i + 1, s.text, answer, claims) })}
+              onClick={() => viewer.open({ docId: s.docId, page: s.page, chunkId: s.chunkId, quotes: focusQuotes(i + 1, s.text, answer, claims) })}
               className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={`View passage ${i + 1} on page ${s.page}`}
               title="See it highlighted on the original page"

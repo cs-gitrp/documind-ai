@@ -135,6 +135,14 @@ export default function ChatContent() {
   const pendingQuestion = useRef<string | null>(null)
 
   const doc: DocumentItem | undefined = ready.find((d) => d.id === docId)
+  // teammates' files in a shared collection: not in this library, but their pages can be opened
+  const teamDocs = useMemo(
+    () =>
+      (collection?.documentList ?? []).map(
+        (d) => ({ id: d.id, filename: d.filename, fileType: d.fileType, status: 'indexed', pages: d.pages ?? 1, downloadToken: d.downloadToken }) as DocumentItem,
+      ),
+    [collection],
+  )
   const mapOn = useFeature('concept_map')
   const studyOn = useFeature('study')
   const actionsOn = useFeature('actions')
@@ -620,7 +628,7 @@ export default function ChatContent() {
   return (
     <PinScope collectionId={collectionId}>
     <CommentScope collectionId={collectionId && collection?.people ? collectionId : null}>
-    <SourceViewerProvider doc={doc}>
+    <SourceViewerProvider doc={doc} extra={teamDocs}>
       <GlossaryProvider entries={briefState.status === 'ready' ? briefState.artifact.payload.glossary : []}>
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">

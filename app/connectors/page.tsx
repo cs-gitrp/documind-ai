@@ -14,6 +14,7 @@ const CATEGORIES = [
   ['all', 'All'],
   ['notes', 'Notes and docs'],
   ['files', 'Files'],
+  ['chat', 'Messaging'],
   ['work', 'Work'],
   ['code', 'Code'],
   ['web', 'Web'],
@@ -24,6 +25,7 @@ const CATEGORIES = [
 const CAPS: Record<string, string[]> = {
   drive: ['Import'], dropbox: ['Import'], web: ['Import'], extension: ['Import', 'Read'], assistants: ['Read'],
   calendar: ['Read', 'Acts'], linear: ['Read', 'Acts'], atlassian: ['Read', 'Acts'], github: ['Read', 'Acts'],
+  telegram: ['Read', 'Import'],
   slack: ['Acts'], gmail: ['Read', 'Import'], docs: ['Read', 'Import'],
 }
 
@@ -215,7 +217,7 @@ export default function ConnectorsPage() {
 
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
-              {CATEGORIES.map(([k, l]) => (
+              {CATEGORIES.filter(([k]) => k === 'all' || all.some((c) => c.category === k)).map(([k, l]) => (
                 <button
                   key={k}
                   onClick={() => setCat(k)}
@@ -247,7 +249,7 @@ export default function ConnectorsPage() {
             <div className="space-y-10">
               <Group title="Connected" note="Working for you now" items={shown.filter((c) => c.connected)} onOpen={setOpenId} />
               <Group title="Ready to connect" note="One sign-in, nothing to set up" items={shown.filter((c) => c.status === 'connect' && !c.connected)} onOpen={setOpenId} />
-              <Group title="Already in DocuMind" note="Use them from the library, the extension or Settings" items={shown.filter((c) => c.status === 'builtin')} onOpen={setOpenId} />
+              <Group title="Already in DocuMind" note="Use them from the library, the extension or Settings" items={shown.filter((c) => c.status === 'builtin' && !c.connected)} onOpen={setOpenId} />
               <Group title="Coming next" note="Planned, in this order" items={shown.filter((c) => c.status === 'planned')} onOpen={setOpenId} />
             </div>
           )}

@@ -1,11 +1,12 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, FileText, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getChunk, getDownloadUrl, getPageText } from '@/lib/api'
 import { matchPassage, type MatchQuality } from '@/lib/pdf-match'
 import { useFeature } from '@/lib/features'
+import { useWorkspace } from '@/lib/workspace'
 import type { DocumentItem } from '@/lib/types'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 
@@ -15,25 +16,42 @@ export interface SourceTarget {
   chunkId?: number
   /** The exact sentences the answer relies on (inside the passage): marked more strongly than the rest. */
   quotes?: string[]
+  /** Which document (default: the one this chat is about). A chat across documents always says. */
+  docId?: string | null
+  /** The passage's words, for a source saved without its passage number. */
+  text?: string
 }
 
-const ViewerContext = createContext<{ open: (t: SourceTarget) => void; docId?: string } | null>(null)
+const ViewerContext = createContext<{ open: (t: SourceTarget) => void; docId?: string; canOpen: (docId?: string | null) => boolean } | null>(null)
 
 /** Open the original document at a page/passage from anywhere inside the chat (citations, brief, evidence). */
 export const useOpenSource = () => useContext(ViewerContext)
 
-export function SourceViewerProvider({ doc, children }: { doc?: DocumentItem; children: React.ReactNode }) {
+export function SourceViewerProvider({ doc, extra, children }: {
+  doc?: DocumentItem
+  /** documents outside this person's library that they may read (a teammate's, in a shared collection) */
+  extra?: DocumentItem[]
+  children: React.ReactNode
+}) {
+  const { documents } = useWorkspace()
   const [target, setTarget] = useState<SourceTarget | null>(null)
   const open = useCallback((t: SourceTarget) => setTarget(t), [])
+  const find = useCallback(
+    (id?: string | null) => (!id || id === doc?.id ? doc : documents.find((d) => d.id === id) ?? extra?.find((d) => d.id === id)),
+    [doc, documents, extra],
+  )
+  const canOpen = useCallback((id?: string | null) => !!find(id), [find])
+  const value = useMemo(() => ({ open, docId: doc?.id, canOpen }), [open, doc?.id, canOpen])
+  const shown = target ? find(target.docId) : undefined
   // Older backends have no passage/page endpoints: without the flag, links fall back to opening the file.
   const enabled = useFeature('viewer')
   return (
-    <ViewerContext.Provider value={enabled ? { open, docId: doc?.id } : null}>
+    <ViewerContext.Provider value={enabled ? value : null}>
       {children}
-      <Sheet open={!!target && !!doc} onOpenChange={(o) => !o && setTarget(null)}>
+      <Sheet open={!!shown} onOpenChange={(o) => !o && setTarget(null)}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,92vw)]" showCloseButton={false}>
           <SheetTitle className="sr-only">Original document</SheetTitle>
-          {target && doc && <SourceViewer doc={doc} target={target} onClose={() => setTarget(null)} />}
+          {target && shown && <SourceViewer key={shown.id} doc={shown} target={target} onClose={() => setTarget(null)} />}
         </SheetContent>
       </Sheet>
     </ViewerContext.Provider>
@@ -88,7 +106,10 @@ function SourceViewer({ doc, target, onClose }: { doc: DocumentItem; target: Sou
     setPage(target.page)
     setPassage(null)
     setQuality(null)
-    if (target.chunkId === undefined) return
+    if (target.chunkId === undefined) {
+      if (target.text) setPassage({ text: target.text, page: target.page, span: null })
+      return
+    }
     getChunk(doc.id, target.chunkId)
       .then((c) => {
         setPassage({ text: c.text, page: c.page, span: c.span })
