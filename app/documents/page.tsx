@@ -1,6 +1,5 @@
 'use client'
 
-import '@/components/documents/library.css'
 import { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useWorkspace } from '@/lib/workspace'

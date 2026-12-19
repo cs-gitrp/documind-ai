@@ -3,13 +3,14 @@
 import { useMemo, useState } from 'react'
 import { Check, Search } from 'lucide-react'
 import { FileBadge } from '@/components/shared/brand'
+import { Cover, titleOf } from '@/components/documents/cover'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { DocumentItem } from '@/lib/types'
 
 /**
  * A searchable multi-select over the library, used to start a collection and to add to one.
- * Rows are whole-row toggles (no tiny checkbox to aim for); the count and "select all shown" sit in one quiet bar.
+ * Each one is its own cover, the whole of which is the button; the count and "select all shown" sit in one quiet bar.
  */
 export function DocumentPicker({
   documents,
@@ -46,7 +47,7 @@ export function DocumentPicker({
   }
 
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-border bg-card', className)}>
+    <div className={cn('overflow-hidden rounded-2xl border border-border bg-card', className)}>
       <div className="flex items-center gap-2 border-b border-border px-3">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
@@ -62,8 +63,8 @@ export function DocumentPicker({
           </button>
         )}
       </div>
-      <ul className="max-h-[min(18rem,45vh)] overflow-y-auto p-1.5" role="listbox" aria-multiselectable="true" aria-label="Documents">
-        {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing matches “{q}”.</li>}
+      <ul className="grid max-h-[min(24rem,48vh)] grid-cols-3 gap-x-4 gap-y-5 overflow-y-auto p-4 scrollbar-thin sm:grid-cols-4" role="listbox" aria-multiselectable="true" aria-label="Documents">
+        {shown.length === 0 && <li className="col-span-full py-6 text-center text-sm text-muted-foreground">Nothing matches “{q}”.</li>}
         {shown.map((d) => {
           const added = exclude.includes(d.id)
           const on = added || selected.includes(d.id)
@@ -75,28 +76,20 @@ export function DocumentPicker({
                 aria-selected={on}
                 disabled={added}
                 onClick={() => toggle(d.id)}
-                className={cn(
-                  'flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors',
-                  added ? 'cursor-default opacity-60' : 'hover:bg-surface',
-                  on && !added && 'bg-surface',
-                )}
+                title={added ? `${d.filename}: already here` : d.filename}
+                className={cn('group block w-full rounded-sm text-left', added && 'cursor-default opacity-45')}
               >
-                <FileBadge filename={d.filename} type={d.fileType} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">{d.filename}</span>
-                  <span className="block text-[11px] text-muted-foreground">
-                    {added ? 'Already in this collection' : d.status === 'indexed' ? plural(d.pages, 'page') : 'Still processing'}
-                    {d.demo && !added ? ' · sample' : ''}
-                  </span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors',
-                    on ? 'border-ink bg-ink text-ink-foreground' : 'border-border bg-card',
+                <span className="relative block">
+                  <Cover doc={d} className={cn('sheet-lift', on && !added && 'cover-on ring-2 ring-brand ring-offset-2 ring-offset-card')} />
+                  {on && (
+                    <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-brand text-brand-foreground animate-in zoom-in-50">
+                      <Check className="size-3" strokeWidth={3} />
+                    </span>
                   )}
-                >
-                  {on && <Check className="size-3" strokeWidth={3} />}
+                </span>
+                <span className="mt-2 block truncate text-[12px] leading-snug">{titleOf(d.filename)}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  {added ? 'Already here' : d.status === 'indexed' ? `${plural(d.pages, 'page')}${d.demo ? ', sample' : ''}` : 'Being read'}
                 </span>
               </button>
             </li>

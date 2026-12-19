@@ -90,6 +90,7 @@
 
 /* ── The search that is the page's title ── */
 .big-search { position: relative; display: block; }
+.big-search.flex { display: flex; }
 .big-search input { width: 100%; background: transparent; outline: none; caret-color: var(--brand); }
 .big-search .ghost { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center; color: var(--foreground); transition: opacity 250ms; white-space: nowrap; }
 .big-search input:focus ~ .ghost { opacity: 0.28; }

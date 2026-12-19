@@ -1,20 +1,23 @@
 'use client'
 
+import '@/components/collections/folder.css'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FolderPlus, Loader2, MessageSquare, MoreHorizontal, Search, Trash2, Users } from 'lucide-react'
+import { Loader2, MoreHorizontal, Plus, Search, Trash2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { createCollection, deleteCollection, listCollections } from '@/lib/api'
 import { useFeature, useFeatures } from '@/lib/features'
 import { plural, timeAgo } from '@/lib/format'
-import { useSpotlightGroup } from '@/lib/motion'
 import { useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/utils'
 import { useConfirm } from '@/components/shared/confirm'
 import { collectionHref } from '@/lib/collection-href'
-import { PageHeader, Panel, btn } from '@/components/shared/brand'
-import { DocumentPicker, FileStack } from '@/components/collections/document-picker'
+import { btn } from '@/components/shared/brand'
+import { Blank, Page, PageTitle } from '@/components/shared/page'
+import { titleOf } from '@/components/documents/cover'
+import { DocumentPicker } from '@/components/collections/document-picker'
+import { Folder } from '@/components/collections/folder'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { CollectionItem, DocumentItem } from '@/lib/types'
@@ -25,7 +28,6 @@ export default function CollectionsPage() {
   const enabled = useFeature('collections')
   const { documents, sessions } = useWorkspace()
   const confirm = useConfirm()
-  const spot = useSpotlightGroup<HTMLUListElement>()
   const [items, setItems] = useState<CollectionItem[] | null>(null)
   const [creating, setCreating] = useState(false)
   const [q, setQ] = useState('')
@@ -66,160 +68,141 @@ export default function CollectionsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-10">
-      <PageHeader
-        eyebrow="Workspace"
-        title="Collections"
-        description="Keep the documents that belong together in one place: a deal, a course, a policy set. Search them at once, ask across them, and every answer names the file it came from."
+    <Page>
+      <PageTitle
+        title={'Things that\n*belong* together'}
         actions={
           enabled && items?.length ? (
-            <button onClick={() => setCreating(true)} className={btn.primary}>
-              <FolderPlus className="size-4" /> New collection
-            </button>
+            <>
+              {items.length > 6 && (
+                <label className="flex h-11 items-center gap-2 rounded-full border border-border bg-card px-4 focus-within:border-foreground/30">
+                  <Search className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a collection" className="w-36 min-w-0 bg-transparent text-sm outline-none" />
+                </label>
+              )}
+              <button onClick={() => setCreating(true)} className={cn(btn.accent, '!h-12 !px-6 text-[15px]')}>
+                <Plus /> New collection
+              </button>
+            </>
           ) : null
         }
-      />
+      >
+        Keep a deal, a course or a policy set in one folder. Ask it one question, and every file inside answers.
+      </PageTitle>
 
-      {features && !enabled ? (
-        <Panel className="px-6 py-10 text-center text-sm text-muted-foreground">This server doesn’t offer collections yet.</Panel>
-      ) : items === null ? (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading collections">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <li key={i} className="h-[11.5rem] animate-pulse rounded-xl border border-border bg-card/60" style={{ animationDelay: `${i * 120}ms` }} />
-          ))}
-        </ul>
-      ) : items.length === 0 ? (
-        <EmptyState onCreate={() => setCreating(true)} hasDocuments={documents.length > 0} />
-      ) : (
-        <div className="space-y-4">
-          {items.length > 6 && (
-            <label className="flex h-9 max-w-xs items-center gap-2 rounded-lg border border-border bg-card px-3 shadow-soft focus-within:border-ink/40">
-              <Search className="size-4 text-muted-foreground" aria-hidden="true" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a collection" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-            </label>
-          )}
-          <ul ref={spot} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-14">
+        {features && !enabled ? (
+          <Blank className="text-sm text-muted-foreground">This server doesn’t offer collections yet.</Blank>
+        ) : items === null ? (
+          <ul className={GRID} aria-busy="true" aria-label="Loading collections">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="animate-pulse" style={{ animationDelay: `${i * 140}ms` }}>
+                <Folder id="" docs={[]} blank />
+              </li>
+            ))}
+          </ul>
+        ) : items.length === 0 ? (
+          <FirstFolder onCreate={() => setCreating(true)} documents={documents} />
+        ) : (
+          <ul className={GRID}>
             {shown.map((c, i) => (
-              <li key={c.id} className="animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-                <CollectionCard
-                  c={c}
-                  docs={c.documentIds.map((id) => byId.get(id)).filter((d): d is DocumentItem => !!d)}
-                  chats={chats.get(c.id) ?? 0}
-                  onDelete={() => remove(c)}
-                />
+              <li key={c.id} className="drop-in" style={{ ['--i' as string]: i }}>
+                <FolderCard c={c} docs={c.documentIds.map((id) => byId.get(id)).filter((d): d is DocumentItem => !!d)} chats={chats.get(c.id) ?? 0} onDelete={() => remove(c)} />
               </li>
             ))}
             {!q && (
-              <li>
-                <button
-                  onClick={() => setCreating(true)}
-                  className="flex h-full min-h-[11.5rem] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-ink/30 hover:bg-surface hover:text-foreground"
-                >
-                  <FolderPlus className="size-5" aria-hidden="true" />
-                  New collection
+              <li className="drop-in" style={{ ['--i' as string]: shown.length }}>
+                <button onClick={() => setCreating(true)} className="group block w-full cursor-pointer text-left">
+                  <Folder id="" docs={[]} blank>
+                    <span className="inline-flex items-center gap-2 text-[17px] font-medium">
+                      <Plus className="size-5" /> New collection
+                    </span>
+                  </Folder>
                 </button>
               </li>
             )}
+            {q && shown.length === 0 && <li className="text-[15px] text-muted-foreground">No collection matches “{q}”.</li>}
           </ul>
-          {q && shown.length === 0 && <p className="text-sm text-muted-foreground">No collection matches “{q}”.</p>}
-        </div>
-      )}
+        )}
+      </div>
 
       <CreateDialog open={creating} onOpenChange={setCreating} documents={documents} onCreated={load} />
-    </div>
+    </Page>
   )
 }
 
-function CollectionCard({ c, docs, chats, onDelete }: { c: CollectionItem; docs: DocumentItem[]; chats: number; onDelete: () => void }) {
+const GRID = 'grid gap-x-[clamp(1.5rem,3vw,3rem)] gap-y-12 sm:grid-cols-2 xl:grid-cols-3'
+
+function FolderCard({ c, docs, chats, onDelete }: { c: CollectionItem; docs: DocumentItem[]; chats: number; onDelete: () => void }) {
   return (
-    <Panel interactive className="group flex h-full min-h-[11.5rem] flex-col p-5 hover:-translate-y-0.5">
-      <Link href={collectionHref(c)} className="absolute inset-0 z-[1] rounded-xl" aria-label={`Open ${c.name}`} />
-      <div className="flex items-start justify-between gap-3">
-        {docs.length ? (
-          <FileStack docs={docs} size="lg" />
-        ) : (
-          <span className="flex h-14 w-11 items-center justify-center rounded-[6px] border border-dashed border-border text-muted-foreground/60" aria-hidden="true">
-            +
-          </span>
-        )}
-        {c.role === 'owner' && <DropdownMenu>
-          <DropdownMenuTrigger
-            className="relative z-[2] -mr-1.5 -mt-1.5 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 data-[popup-open]:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-            aria-label={`Actions for ${c.name}`}
-          >
-            <MoreHorizontal className="size-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={onDelete}>
-              <Trash2 className="size-4" /> Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>}
-      </div>
-
-      <h2 className="mt-5 truncate text-[15px] font-medium text-foreground" title={c.name}>
-        {c.name}
-      </h2>
-      <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-[13px] leading-5 text-muted-foreground">
-        {c.description || (docs.length ? docs.map((d) => d.filename).join(', ') : c.documents ? 'Documents shared by your team.' : 'No documents yet. Open it to add some.')}
-      </p>
-
-      <div className="mt-auto flex items-center gap-3 pt-4 text-xs tabular-nums text-muted-foreground">
-        <span>{plural(c.documents, 'document')}</span>
-        {chats > 0 && (
-          <span className="inline-flex items-center gap-1" title={plural(chats, 'chat')}>
-            <MessageSquare className="size-3" aria-hidden="true" /> {chats}
-          </span>
-        )}
-        {(c.people > 0 || c.role !== 'owner') && (
-          <span className="inline-flex items-center gap-1" title={c.role === 'owner' ? `Shared with ${plural(c.people, 'person', 'people')}` : 'Shared with you'}>
-            <Users className="size-3" aria-hidden="true" /> {c.role === 'owner' ? c.people + 1 : 'Shared with you'}
-          </span>
-        )}
-        {c.unread > 0 && <span className="rounded-full bg-ink px-1.5 text-[11px] font-medium text-ink-foreground">{plural(c.unread, 'new comment')}</span>}
-        <span className="ml-auto" title={c.updatedAt.toLocaleString()}>
+    <article className="group relative">
+      <Folder id={c.id} docs={docs}>
+        <h2 className="truncate font-display text-[clamp(1.5rem,1.1rem+1.1vw,2.1rem)]" title={c.name}>
+          {c.name}
+        </h2>
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-[13px] tabular-nums opacity-80">
+          <span>{plural(c.documents, 'document')}</span>
+          {chats > 0 && <span>{plural(chats, 'chat')}</span>}
+          {(c.people > 0 || c.role !== 'owner') && (
+            <span className="inline-flex items-center gap-1.5">
+              <Users className="size-3.5" aria-hidden="true" /> {c.role === 'owner' ? plural(c.people + 1, 'person', 'people') : 'Shared with you'}
+            </span>
+          )}
+        </p>
+      </Folder>
+      <Link href={collectionHref(c)} className="absolute inset-0 rounded-2xl" aria-label={`Open ${c.name}`} />
+      <div className="relative mt-4 flex items-start gap-3 px-1">
+        <p className="pointer-events-none line-clamp-2 min-w-0 flex-1 text-[14px] leading-relaxed text-muted-foreground">
+          {c.description || (docs.length ? docs.map((d) => titleOf(d.filename)).join(', ') : c.documents ? 'Documents shared by your team.' : 'Nothing in it yet.')}
+        </p>
+        {c.unread > 0 && <span className="shrink-0 rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-medium text-brand-foreground">{plural(c.unread, 'new comment')}</span>}
+        <span className="pointer-events-none shrink-0 pt-px text-[13px] text-muted-foreground" title={c.updatedAt.toLocaleString()}>
           {timeAgo(c.updatedAt)}
         </span>
+        {c.role === 'owner' && (
+          <DropdownMenu>
+            <DropdownMenuTrigger className="-my-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label={`Actions for ${c.name}`}>
+              <MoreHorizontal className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2" onClick={onDelete}>
+                <Trash2 className="size-4" /> Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
-    </Panel>
+    </article>
   )
 }
 
-function EmptyState({ onCreate, hasDocuments }: { onCreate: () => void; hasDocuments: boolean }) {
+/** Nothing yet: an empty folder, and what goes in it. */
+function FirstFolder({ onCreate, documents }: { onCreate: () => void; documents: DocumentItem[] }) {
+  const ready = documents.length > 0
   return (
-    <Panel className="relative overflow-hidden px-6 py-16 text-center sm:py-20">
-      {/* three loose pages settling into one stack: what a collection is, without a word */}
-      <div className="mx-auto mb-7 flex h-16 w-28 items-end justify-center" aria-hidden="true">
-        {[-12, 0, 12].map((r, i) => (
-          <span
-            key={i}
-            className="-mx-2.5 h-14 w-11 rounded-[6px] border border-border bg-card shadow-raised animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-both"
-            style={{ rotate: `${r}deg`, translate: `0 ${i === 1 ? -6 : 0}px`, animationDelay: `${i * 90}ms`, zIndex: i === 1 ? 2 : 1 }}
-          >
-            <span className="mx-2 mt-3 block space-y-1">
-              <span className="block h-px bg-muted-foreground/30" />
-              <span className={cn('block h-[3px] w-4/5 rounded-full', i === 1 ? 'bg-highlight' : 'bg-muted-foreground/20')} />
-              <span className="block h-px w-3/5 bg-muted-foreground/30" />
-            </span>
-          </span>
-        ))}
+    <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <div className="group">
+        <Folder id="first" docs={documents.slice(0, 3)} blank={!ready}>
+          <p className="font-display text-[1.7rem]">Your first folder</p>
+        </Folder>
       </div>
-      <h2 className="font-display text-2xl text-foreground">Start your first collection</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-        Put a contract next to its amendments, or a syllabus next to its readings. One question then searches all of them, and every answer cites the file and page.
-      </p>
-      <div className="mt-6 flex justify-center">
-        {hasDocuments ? (
-          <button onClick={onCreate} className={btn.primary}>
-            <FolderPlus className="size-4" /> New collection
-          </button>
-        ) : (
-          <Link href="/documents?upload=1" className={btn.primary}>
-            Upload documents first
-          </Link>
-        )}
+      <div className="max-w-md">
+        <p className="text-[17px] leading-relaxed">
+          Put a contract next to its amendments, or a syllabus next to its readings. One question then searches all of them, and every answer names the file and the page.
+        </p>
+        <div className="mt-7">
+          {ready ? (
+            <button onClick={onCreate} className={cn(btn.accent, '!h-12 !px-6 text-[15px]')}>
+              <Plus /> New collection
+            </button>
+          ) : (
+            <Link href="/documents?upload=1" className={cn(btn.accent, '!h-12 !px-6 text-[15px]')}>
+              Add documents first
+            </Link>
+          )}
+        </div>
       </div>
-    </Panel>
+    </div>
   )
 }
 
@@ -265,10 +248,10 @@ function CreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-5 sm:max-w-lg">
+      <DialogContent className="gap-5 sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl">New collection</DialogTitle>
-          <DialogDescription>Name it and pick its documents. You can add or remove documents any time.</DialogDescription>
+          <DialogTitle className="label-mono !font-normal">New collection</DialogTitle>
+          <DialogDescription className="sr-only">Name it and pick its documents. You can add or remove documents any time.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -283,9 +266,9 @@ function CreateDialog({
               value={name}
               maxLength={80}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Name, e.g. Office lease 2026"
+              placeholder="Name it"
               aria-label="Collection name"
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-[15px] font-medium outline-none transition placeholder:font-normal placeholder:text-muted-foreground/70 focus:border-ink/40"
+              className="w-full border-b border-border bg-transparent pb-2 font-display text-[clamp(1.9rem,1.4rem+1.6vw,2.6rem)] caret-brand outline-none transition placeholder:text-muted-foreground/40 focus:border-brand"
             />
             <input
               value={description}
@@ -293,7 +276,7 @@ function CreateDialog({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What it’s for (optional)"
               aria-label="Description"
-              className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-ink/40"
+              className="w-full bg-transparent py-1 text-[15px] outline-none placeholder:text-muted-foreground/60"
             />
           </div>
           <DocumentPicker documents={documents} selected={picked} onChange={setPicked} />
