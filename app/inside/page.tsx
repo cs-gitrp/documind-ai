@@ -11,12 +11,14 @@ import { McpServer, Rules } from '@/components/inside/reach'
 import { Guard } from '@/components/inside/guard'
 import { Deploy, Queue, Threads } from '@/components/inside/scale'
 import { Measured, Trained, Unproven } from '@/components/inside/trained'
+import { Thumbs } from '@/components/inside/thumbs'
 
 /** Inside: DocuMind as a workshop manual. The argument first, then every part taken apart, each figure working. */
 export default function InsidePage() {
   return (
     <div className="manual">
       <Cover />
+      <Thumbs />
       <div className="manual-body">
         <Claim />
         <Why />

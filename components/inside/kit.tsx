@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Rise } from '@/components/shared/rise'
+import { useReveal } from '@/lib/motion'
 import { REPO, type Spec } from './facts'
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
@@ -66,15 +67,17 @@ export function useOnScreen<T extends HTMLElement>(margin = '0px') {
   return [ref, on] as const
 }
 
-/** A chapter of the manual: its number, a headline with one accent word, a sentence on why it matters. */
+/** A chapter of the manual: it opens like a page turning in, the big number inked as it arrives. */
 export function Chapter({ id, n, title, lede, children }: { id: string; n: number; title: string; lede: React.ReactNode; children: React.ReactNode }) {
+  const head = useReveal<HTMLElement>({ rootMargin: '0px 0px -15% 0px' })
   return (
-    <section id={id} className="manual-chapter" aria-labelledby={`${id}-title`}>
-      <header className="chapter-head">
+    <section id={id} className="manual-chapter" aria-labelledby={`${id}-title`} data-chapter={n}>
+      <header ref={head} className="chapter-head">
         <p className="chapter-no" aria-hidden="true">
-          {String(n).padStart(2, '0')}
+          <span className="chapter-no-ghost">{String(n).padStart(2, '0')}</span>
+          <span className="chapter-no-ink">{String(n).padStart(2, '0')}</span>
         </p>
-        <div>
+        <div className="chapter-page">
           <p className="label-mono">Chapter {n}</p>
           <h2 id={`${id}-title`} className="chapter-title">
             <Rise text={title} />
@@ -87,9 +90,16 @@ export function Chapter({ id, n, title, lede, children }: { id: string; n: numbe
   )
 }
 
+// each page rests at its own slight angle, as paper does on a desk
+const tiltOf = (no: string) => {
+  let h = 0
+  for (const c of no) h = (h * 31 + c.charCodeAt(0)) % 997
+  return ((h % 7) - 3) * 0.13
+}
+
 /**
- * One plate: a printed figure on paper, numbered like a workshop manual, with what it shows, the figure itself,
- * and its specifications, each traced to the file it comes from.
+ * One plate: a page torn from a workshop manual. Punched for the binder, numbered at the foot, laid down as you
+ * reach it, and it leans toward your hand while you hold the pointer over it.
  */
 export function Plate({
   no,
@@ -108,8 +118,27 @@ export function Plate({
   wide?: boolean
   className?: string
 }) {
+  const reveal = useReveal<HTMLElement>({ rootMargin: '0px 0px -10% 0px' })
+  const frame = useRef(0)
+  const lean = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse') return
+    const el = e.currentTarget
+    const r = el.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width - 0.5
+    const y = (e.clientY - r.top) / r.height - 0.5
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      el.style.setProperty('--ry', `${(x * 2.4).toFixed(2)}deg`)
+      el.style.setProperty('--rx', `${(-y * 1.8).toFixed(2)}deg`)
+    })
+  }
+  const rest = (e: React.PointerEvent<HTMLElement>) => {
+    cancelAnimationFrame(frame.current)
+    e.currentTarget.style.setProperty('--ry', '0deg')
+    e.currentTarget.style.setProperty('--rx', '0deg')
+  }
   return (
-    <figure className={cn('mplate sheet', wide && 'mplate-wide', className)}>
+    <figure ref={reveal} className={cn('mplate sheet', wide && 'mplate-wide', className)} style={{ ['--tilt' as string]: `${tiltOf(no)}deg` }} onPointerMove={lean} onPointerLeave={rest}>
       <div className="plate-bar">
         <span className="label-mono plate-no">Plate {no}</span>
         <span className="plate-title">{title}</span>
@@ -121,6 +150,10 @@ export function Plate({
           {specs && <Specs items={specs} />}
         </figcaption>
       )}
+      <div className="plate-folio" aria-hidden="true">
+        <span>DocuMind · Workshop manual</span>
+        <span>— {no} —</span>
+      </div>
     </figure>
   )
 }

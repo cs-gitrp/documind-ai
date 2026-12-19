@@ -165,44 +165,87 @@ export function Deploy() {
         { label: 'Replica killed', value: '0.4% of requests failed (9 of 2,272)' },
       ]}
     >
-      <div className="fleet">
-        <div className="fleet-row">
-          <span className="fleet-box is-edge">
-            <span className="label-mono">locust</span>150 visitors
-          </span>
-        </div>
-        <span className="fleet-wire" />
-        <div className="fleet-row">
-          <span className="fleet-box">
-            <span className="label-mono">nginx</span>least connections, unbuffered streams
-          </span>
-        </div>
-        <span className="fleet-wire is-split" />
-        <div className="fleet-row">
-          <span className="fleet-box">
-            <span className="label-mono">api 1</span>answers, queues uploads
-          </span>
-          <span className="fleet-box is-killed">
-            <span className="label-mono">api 2</span>killed at 40 s
-          </span>
-          <span className="fleet-box">
-            <span className="label-mono">worker</span>runs the queue
-          </span>
-        </div>
-        <span className="fleet-wire is-split" />
-        <div className="fleet-row">
-          <span className="fleet-box is-store">
-            <span className="label-mono">postgres 16</span>documents, jobs, history
-          </span>
-          <span className="fleet-box is-store">
-            <span className="label-mono">redis 7</span>token buckets only
-          </span>
-          <span className="fleet-box is-store">
-            <span className="label-mono">volume</span>uploads and indexes
-          </span>
-        </div>
-      </div>
+      <Fleet />
     </Plate>
+  )
+}
+
+// the fleet, drawn: boxes in a 760 × 340 drawing, wires between their edges, never touching a box
+const BOX = { w: 150, h: 46 }
+const NODES = {
+  locust: { x: 380, y: 34, label: 'locust', sub: '150 visitors', kind: 'edge' },
+  nginx: { x: 380, y: 118, label: 'nginx', sub: 'least connections', kind: '' },
+  api1: { x: 190, y: 206, label: 'api 1', sub: 'answers, queues', kind: '' },
+  api2: { x: 380, y: 206, label: 'api 2', sub: 'killed at 40 s', kind: 'dead' },
+  worker: { x: 570, y: 206, label: 'worker', sub: 'runs the queue', kind: '' },
+  pg: { x: 190, y: 298, label: 'postgres 16', sub: 'documents, jobs', kind: 'store' },
+  redis: { x: 380, y: 298, label: 'redis 7', sub: 'token buckets', kind: 'store' },
+  vol: { x: 570, y: 298, label: 'volume', sub: 'uploads, indexes', kind: 'store' },
+} as const
+type Key = keyof typeof NODES
+const bottom = (k: Key) => [NODES[k].x, NODES[k].y + BOX.h / 2 + 4] as const
+const top = (k: Key) => [NODES[k].x, NODES[k].y - BOX.h / 2 - 4] as const
+const wire = (a: Key, b: Key) => {
+  const [x1, y1] = bottom(a)
+  const [x2, y2] = top(b)
+  const m = (y1 + y2) / 2
+  return `M${x1} ${y1} C ${x1} ${m}, ${x2} ${m}, ${x2} ${y2}`
+}
+const WIRES: [Key, Key][] = [
+  ['locust', 'nginx'],
+  ['nginx', 'api1'],
+  ['nginx', 'api2'],
+]
+// the stores hang from one shared line: the API and the worker both reach all three
+const BUS = 252
+// requests flowing: each dot rides locust → nginx → a replica; the ones sent to the dead replica burst
+const FLOWS = [
+  { path: `${wire('locust', 'nginx')} ${wire('nginx', 'api1').replace('M', 'L')}`, dur: 2.2, delays: [0, 0.55, 1.1, 1.65] },
+  { path: `${wire('locust', 'nginx')} ${wire('nginx', 'api2').replace('M', 'L')}`, dur: 2.2, delays: [0.9], dead: true },
+]
+
+function Fleet() {
+  const [box, on] = useOnScreen<HTMLDivElement>()
+  return (
+    <div ref={box} className={cn('fleet', on && 'is-on')}>
+      <svg viewBox="0 0 760 340" role="img" aria-label="nginx spreads 150 visitors over two API replicas; one is killed; a worker runs the queue; Postgres, Redis and a shared volume below">
+        {WIRES.map(([a, b]) => (
+          <path key={a + b} className={cn('fleet-wire', b === 'api2' && 'is-dead')} d={wire(a, b)} />
+        ))}
+        <path className="fleet-wire" d={`M${NODES.pg.x} ${BUS} H ${NODES.vol.x}`} />
+        {(['api1', 'worker'] as Key[]).map((k) => (
+          <path key={k} className="fleet-wire" d={`M${bottom(k)[0]} ${bottom(k)[1]} V ${BUS}`} />
+        ))}
+        {(['pg', 'redis', 'vol'] as Key[]).map((k) => (
+          <path key={k} className="fleet-wire" d={`M${top(k)[0]} ${BUS} V ${top(k)[1]}`} />
+        ))}
+        <circle className="fleet-joint" cx={NODES.api1.x} cy={BUS} r="3" />
+        <circle className="fleet-joint" cx={NODES.worker.x} cy={BUS} r="3" />
+        {on &&
+          FLOWS.flatMap((f, i) =>
+            f.delays.map((d, j) => (
+              <circle key={`${i}-${j}`} r="4.5" className={cn('fleet-dot', f.dead && 'is-dead')}>
+                <animateMotion dur={`${f.dur}s`} begin={`${d}s`} repeatCount="indefinite" path={f.path} keyPoints={f.dead ? '0;0.92;0.92' : undefined} keyTimes={f.dead ? '0;0.85;1' : undefined} calcMode="linear" />
+                {f.dead && <animate attributeName="r" values="4.5;4.5;11;0" keyTimes="0;0.84;0.92;1" dur={`${f.dur}s`} begin={`${d}s`} repeatCount="indefinite" />}
+              </circle>
+            )),
+          )}
+        {(Object.keys(NODES) as Key[]).map((k) => {
+          const n = NODES[k]
+          return (
+            <g key={k} className={cn('fleet-node', n.kind && `is-${n.kind}`)} transform={`translate(${n.x - BOX.w / 2} ${n.y - BOX.h / 2})`}>
+              <rect width={BOX.w} height={BOX.h} rx={n.kind === 'store' ? 14 : 9} />
+              <text x={BOX.w / 2} y={19} className="fleet-label">
+                {n.label}
+              </text>
+              <text x={BOX.w / 2} y={35} className="fleet-sub">
+                {n.sub}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+    </div>
   )
 }
 

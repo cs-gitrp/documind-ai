@@ -62,7 +62,12 @@ export function Guard() {
             <li key={l.key} className={cn('guard-layer', i <= at && 'is-passed', i === stopAt && at >= stopAt && 'is-stop')}>
               <span className="guard-name">{l.name}</span>
               <span className="guard-what">{l.what}</span>
-              {i === stopAt && at >= stopAt && <span className="guard-caught">Stopped here: {a.why}</span>}
+              {i === stopAt && at >= stopAt && (
+                <>
+                  <span className="guard-stamp" aria-hidden="true">Stopped</span>
+                  <span className="guard-caught">{a.why}</span>
+                </>
+              )}
             </li>
           ))}
         </ol>

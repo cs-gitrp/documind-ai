@@ -565,3 +565,154 @@
   .manual .journey-inline { display: flex; flex-direction: column; justify-content: center; margin-bottom: 16px; padding: 20px 16px; border-radius: 16px; border: 1px solid var(--border); box-shadow: var(--shadow-lg); }
   .manual .mcover-counts dd { font-size: 22px; }
 }
+
+/* ════ The book: pages laid down, punched, numbered; chapters turned in; a thumb index ════ */
+.manual { --desk: var(--background); --spring: linear(0, 0.42 14%, 0.9 30%, 1.03 44%, 1.005 64%, 1); }
+
+/* a plate is a page from the manual: binder holes down the left, a folio at the foot */
+.manual .mplate {
+  opacity: 0;
+  translate: 0 48px;
+  rotate: calc(var(--tilt, 0deg) + 2.2deg);
+  transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: translate 1000ms var(--spring), rotate 1200ms var(--spring), opacity 500ms, transform 260ms var(--ease-out-expo), box-shadow 300ms;
+}
+.manual .mplate[data-shown] { opacity: 1; translate: none; rotate: var(--tilt, 0deg); }
+.manual .mplate[data-shown]:hover { rotate: 0deg; box-shadow: 0 2px 6px oklch(0 0 0 / 12%), 0 34px 60px -18px oklch(0 0 0 / 38%); }
+.manual .mplate::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 8%;
+  bottom: 8%;
+  width: 13px;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, var(--desk) 4.6px, color-mix(in oklch, var(--foreground) 30%, transparent) 5.2px, transparent 6.4px) center / 13px 33.33% repeat-y;
+}
+.manual .mplate .plate-bar { padding-left: 34px; }
+.manual .mplate .plate-figure { padding-left: clamp(30px, 3vw, 40px); }
+.manual .mplate .plate-foot { padding-left: 34px; }
+.manual .plate-folio {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding: 10px 20px 12px 34px;
+  border-top: 1px dashed var(--border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in oklch, var(--foreground) 45%, transparent);
+}
+
+/* a chapter opens like a page turning in from the spine; its number is inked as it arrives */
+.manual .chapter-head { perspective: 1600px; }
+.manual .chapter-page { transform-origin: left center; rotate: y -70deg; opacity: 0; transition: rotate 1100ms var(--spring), opacity 600ms; }
+.manual .chapter-head[data-shown] .chapter-page { rotate: y 0deg; opacity: 1; }
+.manual .chapter-no { position: relative; }
+.manual .chapter-no-ink { position: absolute; inset: 0; color: var(--foreground); -webkit-text-stroke: 0; clip-path: inset(0 100% 0 0); transition: clip-path 1300ms cubic-bezier(0.6, 0, 0.2, 1) 250ms; }
+.manual .chapter-head[data-shown] .chapter-no-ink { clip-path: inset(0 0 0 0); }
+
+/* the thumb index down the right edge */
+.thumbs { position: fixed; right: 0; top: 50%; z-index: 25; display: none; flex-direction: column; align-items: flex-end; gap: 4px; translate: 100% -50%; transition: translate 600ms var(--ease-out-expo); }
+@media (min-width: 1280px) { .thumbs { display: flex; } }
+.thumbs.is-on { translate: 0 -50%; }
+.thumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border-radius: 9px 0 0 9px;
+  border: 1px solid var(--border);
+  border-right: 0;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  translate: 8px 0;
+  transition: translate 500ms var(--spring), background 200ms, color 200ms;
+}
+.thumb:hover { translate: 2px 0; }
+.thumb-no { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+.thumb-name { max-width: 0; overflow: hidden; white-space: nowrap; font-size: 13px; opacity: 0; transition: max-width 500ms var(--ease-out-expo), opacity 300ms; }
+.thumb:hover .thumb-name, .thumb.is-here .thumb-name { max-width: 16rem; opacity: 1; }
+.thumb.is-here { translate: 0 0; background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+.thumb.is-here .thumb-no { color: var(--highlight); }
+
+/* ── the journey, alive ── */
+.manual .rail { padding-top: 40px; }
+.manual .rail-line, .manual .rail-done { top: 47px; }
+.manual .rail-slip { top: 8px; width: auto; height: auto; border: 0; background: none; box-shadow: none; transition: left 900ms var(--spring); }
+.manual .slip-hop {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--card);
+  border: 1px solid var(--foreground);
+  box-shadow: 0 0 0 3px var(--highlight);
+  animation: ins-hop 900ms var(--ease-out-expo) both;
+}
+@keyframes ins-hop { 0% { translate: 0 0; rotate: -14deg; } 35% { translate: 0 -18px; rotate: 10deg; } 70% { translate: 0 2px; rotate: -3deg; } 100% { translate: 0 0; rotate: 0deg; } }
+.manual .pslip.is-flying { animation: ins-fly 850ms var(--spring) calc(var(--i) * 110ms) both; }
+@keyframes ins-fly { from { translate: var(--from, -100%) -14px; rotate: -9deg; opacity: 0; } 30% { opacity: 1; } }
+.manual .sv-routes li.is-picked { animation: ins-stamp 700ms var(--spring) 450ms both; }
+@keyframes ins-stamp { from { scale: 1.6; rotate: -7deg; opacity: 0; } }
+.manual .sv-rerank-rows { position: relative; height: calc(4 * 42px); }
+.manual .sv-rerank .sv-bar { position: absolute; left: 0; right: 0; top: 0; grid-template-columns: 8rem 1fr 3rem; translate: 0 calc(var(--to) * 42px); transition: translate 900ms var(--spring) 250ms; }
+.manual .sv-rerank .sv-fill { animation: none; transform: none; width: calc(var(--s) * 100%); transition: width 900ms var(--ease-out-expo); }
+.manual .sv-rerank .sv-bar:first-child .sv-fill { background: var(--foreground); }
+.manual .sv-rerank .sv-bar:has(.is-mark) { z-index: 1; }
+.manual .sv-rerank .sv-bar:has(.is-mark) .sv-fill { background: color-mix(in oklch, var(--foreground) 80%, var(--highlight)); }
+.manual .sv-score { font-family: var(--font-mono); font-size: 12px; text-align: right; }
+
+/* ── the guard's stamp ── */
+.manual .guard-layer { position: relative; }
+.manual .guard-stamp {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 8px;
+  border: 2px solid var(--destructive);
+  border-radius: 6px;
+  color: var(--destructive);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  rotate: -9deg;
+  animation: ins-stamp 600ms var(--spring) both;
+}
+
+/* ── the fleet, with requests flowing ── */
+.manual .fleet { display: block; }
+.manual .fleet svg { width: 100%; height: auto; overflow: visible; }
+.manual .fleet-wire { fill: none; stroke: var(--ink-line); stroke-width: 1.6; }
+.manual .fleet-wire.is-dead { stroke: var(--destructive); stroke-dasharray: 4 5; }
+.manual .fleet-node rect { fill: var(--card); stroke: var(--foreground); stroke-width: 1.5; }
+.manual .fleet-node.is-edge rect { stroke-dasharray: 4 4; }
+.manual .fleet-node.is-dead rect { stroke: var(--destructive); stroke-dasharray: 4 4; }
+.manual .fleet-node.is-dead .fleet-sub { fill: var(--destructive); }
+.manual .fleet-node.is-store rect { fill: color-mix(in oklch, var(--foreground) 5%, var(--card)); }
+.manual .fleet-label { font-family: var(--font-mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; text-anchor: middle; fill: var(--foreground); }
+.manual .fleet-sub { font-size: 12px; text-anchor: middle; fill: var(--muted-foreground); }
+.manual .fleet-dot { fill: var(--highlight); stroke: var(--foreground); stroke-width: 1.2; }
+.manual .fleet-dot.is-dead { fill: color-mix(in oklch, var(--destructive) 40%, transparent); stroke: var(--destructive); }
+
+@media (prefers-reduced-motion: reduce) {
+  .manual .mplate, .manual .mplate[data-shown] { opacity: 1; translate: 0 0; rotate: 0deg; }
+  .manual .chapter-page { rotate: none; opacity: 1; }
+  .manual .chapter-no-ink { clip-path: none; }
+}
+@media (max-width: 1023px) {
+  .manual .mplate { rotate: 0deg; }
+  .manual .mplate[data-shown] { rotate: 0deg; }
+}
+.manual .fleet-joint { fill: var(--foreground); }
+/* the journey's figure is a page too, but it is never hidden waiting to be laid down */
+.manual .journey-figure.mplate { opacity: 1; translate: 0 0; rotate: 0deg; }
+.manual .journey-figure .plate-bar, .manual .journey-figure .rail { padding-left: 34px; }
+.manual .journey-figure { transform: none; }
