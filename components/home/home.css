@@ -126,3 +126,21 @@
   .manual-cover-folio { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .manual-cover { transition: none; } }
+
+/* ── beside you: a sheet being read, and DocuMind arriving in its margin (components/home/beside.tsx) ── */
+.beside { position: relative; max-width: 92rem; margin-inline: auto; padding: clamp(6rem, 12vw, 10rem) 1.25rem clamp(5rem, 10vw, 8rem); }
+.beside-head { display: grid; gap: 2rem; }
+.beside-desk { position: relative; margin-top: clamp(2.5rem, 5vw, 4.5rem); }
+.beside-sheet { padding: clamp(1.75rem, 4vw, 4.5rem); border-radius: 5px 16px 14px 5px; box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 16%), var(--shadow-lg); --mark-on: var(--paper-mark); }
+.beside-from { font-size: 14px; color: var(--muted-foreground); }
+.beside-sheet h3 { margin-top: 10px; font-size: clamp(2.1rem, 1.2rem + 3vw, 4rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+.beside-sheet h3 ~ p { margin-top: 1.4em; font-size: clamp(16.5px, 0.9rem + 0.45vw, 20px); line-height: 1.66; }
+.beside .beside-margin { height: 35rem; margin-top: -1.5rem; margin-inline: 0.75rem; border: 1px solid var(--border); border-radius: 22px; overflow: hidden; box-shadow: var(--shadow-lg); }
+@media (min-width: 640px) { .beside { padding-inline: 2.5rem; } }
+@media (min-width: 900px) {
+  .beside-head { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: end; gap: 4rem; }
+  .beside-sheet { width: 74%; min-height: 38rem; padding-right: clamp(6rem, 11vw, 11rem); rotate: -0.8deg; }
+  .beside .beside-margin { position: absolute; right: 0; top: 2.5rem; width: clamp(350px, 33%, 420px); height: calc(100% - 5rem); min-height: 34rem; margin: 0; opacity: 0; transform: translateX(34%) rotate(5deg); transform-origin: 100% 60%; transition: opacity 350ms 150ms, transform 1150ms 150ms linear(0, 0.36 12%, 0.86 27%, 1.03 40%, 1.035 47%, 1 64%, 1); }
+  .beside .beside-desk[data-shown] .beside-margin { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .beside .beside-margin { opacity: 1; transform: none; transition: none; } }

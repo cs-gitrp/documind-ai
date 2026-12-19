@@ -27,7 +27,7 @@ const CONTENTS: { id: string; title: string; line: string; entries: Entry[] }[] 
       { name: 'PDF, Word and text', note: 'Up to 25 MB each, several at once', page: 'Library', href: '/documents' },
       { name: 'Photos and scans', note: 'The words in a picture become searchable', page: 'Library', href: '/documents', flag: 'image_docs' },
       { name: 'Web pages', note: 'Paste a link and keep the page', page: 'Library', href: '/documents', flag: 'url_import' },
-      { name: 'YouTube videos', note: 'From the browser extension, by transcript', page: 'Connectors', href: '/connectors' },
+      { name: 'YouTube videos', note: 'From the browser extension, by transcript', page: 'Extension', href: '/extension' },
       { name: 'Hindi and more', note: 'Read and answered in other languages', page: 'Library', href: '/documents', flag: 'multilingual_docs' },
       { name: 'New versions', note: 'See what changed between two drafts', page: 'Library', href: '/documents', flag: 'versions' },
     ],
