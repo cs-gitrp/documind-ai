@@ -17,7 +17,7 @@ const SPILL = 90 // how far past its edges the board draws, so a pulled cord isn
 export const lookOf = (c: ConnectorInfo): Look =>
   c.connected ? 'on' : c.status === 'planned' ? 'soon' : c.status === 'connect' || c.id === 'telegram' ? 'loose' : 'builtin'
 
-const WORD: Record<Look, string> = { on: 'Connected', builtin: 'Built in', loose: 'Connect', soon: 'Coming' }
+const WORD: Record<Look, string> = { on: 'Connected', builtin: 'Built in', loose: 'Connect', soon: 'Planned' }
 
 /**
  * The switchboard. Every app floats on a cord from DocuMind: pull one and its cord stretches, pull too far and the

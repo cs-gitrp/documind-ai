@@ -60,7 +60,7 @@ export function Tags({ connectors, colour, onSelect }: { connectors: ConnectorIn
               <h2 className="font-display text-[clamp(1.6rem,1.2rem+1.4vw,2.4rem)]">
                 {count ? g.title : 'On its way'} {count > 0 && <span className="ml-1 text-[0.55em] font-normal tabular-nums text-muted-foreground">{count}</span>}
               </h2>
-              <p className="text-[15px] text-muted-foreground">{count ? g.note : 'Not here yet.'}</p>
+              <p className="text-[15px] text-muted-foreground">{count ? g.note : 'Being set up.'}</p>
             </div>
             <ul className="tags mt-[4.75rem]" data-five={list.length === 5 || undefined}>
               {list.map((c) => (
@@ -85,7 +85,7 @@ function Tag({ c, look, colour, onOpen }: { c: ConnectorInfo; look: Look; colour
         <div className="flex items-center justify-between gap-3">
           <AppIcon id={c.id} size="lg" className="pointer-events-none" />
           <span className={cn('text-right text-[13px] leading-snug', look === 'on' ? 'text-foreground' : c.expired ? 'font-medium text-brand' : 'text-muted-foreground')}>
-            {look === 'on' ? (c.last_used_at ? `Used ${timeAgo(new Date(c.last_used_at))}` : 'Connected') : c.expired ? 'Sign-in ran out' : look === 'loose' ? 'Not connected' : look === 'soon' ? 'Coming' : 'Built in'}
+            {look === 'on' ? (c.last_used_at ? `Used ${timeAgo(new Date(c.last_used_at))}` : 'Connected') : c.expired ? 'Sign-in ran out' : look === 'loose' ? 'Not connected' : look === 'soon' ? 'Planned' : 'Built in'}
             {look === 'on' && c.label && <span className="block max-w-36 truncate text-muted-foreground">{c.label}</span>}
           </span>
         </div>

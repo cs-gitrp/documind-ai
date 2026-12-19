@@ -5,7 +5,7 @@ import { Page, PageTitle } from '@/components/shared/page'
 import { MarkSeen, ReportLink } from '@/components/layout/news'
 import { COMING, NEWS } from '@/lib/whats-new'
 
-export const metadata: Metadata = { title: 'What’s new', description: 'What’s changed in DocuMind, and what’s coming next.' }
+export const metadata: Metadata = { title: 'What’s new', description: 'What’s changed in DocuMind.' }
 
 const Stars = ({ text }: { text: string }) => text.split('*').map((t, i) => (i % 2 ? <em key={i} className="accent-word">{t}</em> : t))
 
@@ -13,7 +13,7 @@ export default function WhatsNewPage() {
   return (
     <Page>
       <MarkSeen />
-      <PageTitle title={'What’s *new*'}>DocuMind changes often. This is what you’ll notice, and what’s being worked on now.</PageTitle>
+      <PageTitle title={'What’s *new*'}>DocuMind changes often. Here’s what you’ll notice.</PageTitle>
 
       <div className="mt-[clamp(3rem,8vh,6rem)] grid items-start gap-x-[clamp(2.5rem,6vw,7rem)] gap-y-20 xl:grid-cols-[minmax(0,1fr)_23rem]">
         <ol>
@@ -46,11 +46,12 @@ export default function WhatsNewPage() {
           ))}
         </ol>
 
-        <aside className="xl:sticky xl:top-10" aria-label="Coming next">
-          <div className="rounded-[26px] border-[1.5px] border-dashed border-foreground/22 p-7">
+        <aside className="xl:sticky xl:top-10" aria-label="In the works">
+          <div className="rounded-[26px] bg-surface/70 p-7">
             <h2 className="font-display text-[1.7rem]">
-              Coming <em className="accent-word">next</em>
+              In the <em className="accent-word">works</em>
             </h2>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">What you can do today, getting easier.</p>
             <ul className="mt-5 space-y-5">
               {COMING.map((c) => (
                 <li key={c.what}>

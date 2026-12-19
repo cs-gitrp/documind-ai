@@ -15,10 +15,8 @@
 .float-app:focus-visible .float-tile { outline: 2px solid var(--ring); outline-offset: 3px; }
 .float-app[data-held] .float-tile { scale: 1.14; border-color: color-mix(in oklch, var(--border), oklch(0.68 0.22 30) calc(var(--pull, 0) * 100%)); }
 /* not plugged in: adrift, with its colour drained */
-.float-app[data-state='loose'] .float-tile { border-style: dashed; filter: saturate(0.55); }
-.float-app[data-state='loose']:hover .float-tile, .float-app[data-state='loose'][data-held] .float-tile { filter: none; }
-.float-app[data-state='soon'] { opacity: 0.45; }
-.float-app[data-state='soon'] .float-tile { border-style: dashed; background: transparent; box-shadow: none; filter: grayscale(0.8); }
+.float-app:is([data-state='loose'], [data-state='soon']) .float-tile { border-style: dashed; filter: saturate(0.55); }
+.float-app:is([data-state='loose'], [data-state='soon']):hover .float-tile, .float-app[data-held] .float-tile { filter: none; }
 .float-label { position: absolute; left: 50%; top: calc(100% + 7px); width: 190px; margin-left: -95px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 /* readable where a cord passes behind */
 .float-name, .float-state { max-width: 100%; padding: 1px 7px; border-radius: 7px; background: color-mix(in oklch, var(--background) 84%, transparent); }
@@ -47,8 +45,8 @@
 .hang[data-state='loose'] .tag { border: 1.5px dashed color-mix(in oklch, var(--muted-foreground) 42%, transparent); background: transparent; }
 .hang[data-state='loose']:is(:hover, :focus-within) .tag { border-color: var(--brand); box-shadow: none; }
 .hang[data-state='loose']:is(:hover, :focus-within) { --cord: var(--brand); }
-.hang[data-state='soon'] { --cord: color-mix(in oklch, var(--muted-foreground) 25%, transparent); opacity: 0.62; }
-.hang[data-state='soon'] .tag { border: 1.5px dashed color-mix(in oklch, var(--muted-foreground) 30%, transparent); background: transparent; box-shadow: none; }
+.hang[data-state='soon'] { --cord: color-mix(in oklch, var(--muted-foreground) 45%, transparent); }
+.hang[data-state='soon'] .tag { border: 1.5px dashed color-mix(in oklch, var(--muted-foreground) 42%, transparent); background: transparent; }
 .tag-open { position: absolute; inset: 0; border-radius: inherit; cursor: pointer; outline: none; }
 .tag-open:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
 .tag-try { background: linear-gradient(var(--highlight), var(--highlight)) 0 90% / 0% 0.6em no-repeat; transition: background-size 600ms var(--ease-out-expo); }

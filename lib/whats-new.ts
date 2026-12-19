@@ -33,7 +33,7 @@ export const NEWS: News[] = [
     points: [
       { what: 'Browser extension', text: 'Ask any page, PDF or YouTube video. The answer is highlighted on the page itself.', href: '/connectors?connector=extension' },
       { what: 'Telegram', text: 'Ask by message or voice note from your phone.', href: '/connectors?connector=telegram' },
-      { what: 'Coding assistants', text: 'Claude Code, Cursor and VS Code can search your library and check facts against it.', href: '/connectors?connector=assistants' },
+      { what: 'AI assistants', text: 'Claude, Cursor and VS Code can search your library and check facts against it.', href: '/connectors?connector=assistants' },
     ],
   },
   {
@@ -61,12 +61,12 @@ export const NEWS: News[] = [
   },
 ]
 
-/** On the way. No dates: it's here when it's good. */
+/** In the works: what already works, getting closer. Never "missing", and no dates. */
 export const COMING: { what: string; text: string }[] = [
-  { what: 'Inside ChatGPT and Claude', text: 'Ask your library from the assistant you already use, with the same citations.' },
-  { what: 'The extension in the stores', text: 'One click to install from Edge, Firefox and Chrome.' },
-  { what: 'Answers that join the dots', text: 'Following how ideas connect across dozens of documents, not only what each one says.' },
-  { what: 'Slack', text: 'Share an answer, with its sources, to a channel.' },
+  { what: 'Closer to Claude and ChatGPT', text: 'They can already read your library with a key. Soon, one click and a yes.' },
+  { what: 'An easier extension', text: 'The same one, straight from your browser’s own store.' },
+  { what: 'Joining the dots', text: 'Answers that follow an idea from one document to the next.' },
+  { what: 'Into Slack', text: 'Answers you can share today by link, dropped right into a channel.' },
 ]
 
 export const LATEST = NEWS[0].id
