@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
-import { getChatSession, sendMessage, toSource, transcribeAudio } from '@/lib/api'
+import { getChatSession, sendMessage, toSource, transcribeAudio, uploadDocument } from '@/lib/api'
 import { friendlyStreamError, parseChatStream } from '@/lib/chat-stream'
 import { parseDate, plural, wholeWords } from '@/lib/format'
 import type { ChatMessage, ChatMode, DocBrief, DocumentItem, RouteInfo, Source } from '@/lib/types'
@@ -58,6 +58,10 @@ import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
 import { EvidenceList, EvidencePanel, SourceMap } from '@/components/chat/evidence-panel'
 import { Composer, type ComposerHandle } from '@/components/chat/composer'
 import { NewChatHome } from '@/components/chat/new-chat-home'
+import { BlankSheet, type Sending } from '@/components/chat/blank-sheet'
+import { NothingYours, missedTheirs } from '@/components/chat/nothing-yours'
+import { ACCEPT, refusal } from '@/lib/uploads'
+import { useFileDrop } from '@/lib/use-file-drop'
 
 const SUGGESTIONS = [
   { title: 'Summarise', prompt: 'Give me a concise summary of this document with its key points.' },
@@ -99,7 +103,7 @@ const routed = (route: RouteInfo | undefined): Partial<ChatMessage> =>
 export default function ChatContent() {
   const params = useSearchParams()
   const router = useRouter()
-  const { documents, sessions, loading, refresh } = useWorkspace()
+  const { documents, sessions, loading, refresh, serverState } = useWorkspace()
   const ready = useMemo(() => documents.filter((d) => d.status === 'indexed'), [documents])
 
   const [docId, setDocId] = useState('')
@@ -434,6 +438,82 @@ export default function ChatContent() {
     speakerRef.current?.stop()
   }
 
+  // The new chat screen: no document, nothing asked yet.
+  const home = !docId && !collectionId && !params.has('collection') && messages.length === 0 && !restoring
+
+  // ── Adding files from here ──
+  // Nothing of theirs yet: the samples are everyone's, and a file that couldn't be read gives nothing to ask.
+  const fresh = !loading && serverState === 'ready' && !documents.some((d) => !d.demo && (d.status === 'indexed' || d.status === 'processing'))
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [sending, setSending] = useState<Sending | null>(null)
+  /** A question that found nothing because nothing was theirs: asked again once the document it's about is read. */
+  const [kept, setKept] = useState<{ q: string; after: string; name: string } | null>(null)
+  const chatNow = useRef(0)                 // which chat this is, so a slow upload never lands in the next one
+  useEffect(() => {
+    chatNow.current++
+  }, [paramKey])
+  const lastMessage = messages[messages.length - 1]
+  const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content
+  const emptyHanded = fresh && !docId && !collectionId && lastMessage?.role === 'assistant' ? missedTheirs(lastQuestion, lastMessage) : null
+
+  const addFiles = async (files: File[]) => {
+    const good = files.filter((f) => {
+      const no = refusal(f)
+      if (no) toast.error(no.title, { description: no.description })
+      return !no
+    })
+    if (!good.length) return
+    if (sending) return void toast.message('One at a time', { description: `${sending.name} is still on its way. Add this when it’s in.` })
+    const chat = chatNow.current
+    const question = emptyHanded ? lastQuestion : undefined
+    const joins = home || !!question || (!docId && !collectionId && scope.length > 0)   // this chat is about what was dropped
+    if (question) setKept({ q: question, after: lastMessage.id, name: good[0].name })
+    const ids: string[] = []
+    for (const f of good) {
+      setSending({ name: f.name, progress: 0 })
+      try {
+        const r = await uploadDocument(f, (progress) => setSending({ name: f.name, progress }))
+        ids.push(r.id)
+      } catch (e) {
+        toast.error(`${f.name} couldn’t be added`, { description: e instanceof Error ? e.message : undefined })
+      }
+    }
+    await refresh()                         // one already running may have left before the upload did
+    if (ids.length) await refresh()
+    setSending(null)
+    if (!ids.length) return setKept(null)
+    if (chat === chatNow.current && joins) setScope((s) => [...s.filter((id) => !ids.includes(id)), ...ids])
+    else toast.success(ids.length > 1 ? `${ids.length} documents are in your library` : `${good[0].name} is in your library`, { description: 'Being read now. This chat stays as it is.' })
+  }
+  const held = useFileDrop((files) => void addFiles(files))
+  const pickFiles = () => fileRef.current?.click()
+
+  // One that can't be read is let go of, so the chat isn't left waiting for it.
+  useEffect(() => {
+    const bad = scope.map((id) => documents.find((d) => d.id === id)).filter((d) => d && (d.status === 'failed' || d.status === 'error')) as DocumentItem[]
+    if (!bad.length) return
+    for (const d of bad) toast.error(`${d.filename} couldn’t be read`, { description: d.error || 'Try another copy of it.' })
+    setScope((s) => s.filter((id) => !bad.some((d) => d.id === id)))
+  }, [documents, scope])
+
+  const scopeRead = scope.length > 0 && scope.every((id) => documents.find((d) => d.id === id)?.status === 'indexed')
+  useEffect(() => {
+    if (!kept || sending || busy) return
+    if (!messages.some((m) => m.id === kept.after)) return setKept(null)      // they moved on
+    if (scopeRead) {
+      setKept(null)
+      send(kept.q)
+    } else if (!scope.length) setKept(null)
+  }, [kept, sending, busy, messages, scopeRead, scope, send])
+
+  // Read and ready: the cursor is where the question goes (not on phones, where it would bring up the keyboard).
+  const wasReading = useRef(false)
+  const reading = scope.length > 0 && !scopeRead
+  useEffect(() => {
+    if (wasReading.current && scopeRead && messages.length === 0 && window.matchMedia('(pointer: fine)').matches) composerRef.current?.focus()
+    wasReading.current = reading
+  }, [reading, scopeRead, messages.length])
+
   // ── Voice (T1 push-to-talk, T2 hands-free) ──
   const askByVoice = (h: Heard) => sendRef.current?.(h.text, { voice: h })
 
@@ -669,14 +749,16 @@ export default function ChatContent() {
     : []
 
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
-  // The new chat screen: no document, nothing asked yet.
-  const home = !docId && !collectionId && !params.has('collection') && messages.length === 0 && !restoring
   const pendingScope = scope.some((id) => documents.find((d) => d.id === id)?.status !== 'indexed')
   const scopeLabel = scope.length
     ? scope.length === 1
       ? documents.find((d) => d.id === scope[0])?.filename || '1 document'
       : `${scope.length} documents`
     : 'All your documents'
+  const appNames = connectedApps.map((a) => ({ notion: 'Notion', linear: 'Linear', atlassian: 'Jira', calendar: 'Calendar', github: 'GitHub' })[a] ?? a)
+  const firstWords = appNames.length
+    ? `Ask anything across ${appNames.length > 1 ? `${appNames.slice(0, -1).join(', ')} and ${appNames.at(-1)}` : appNames[0]}…`
+    : ready.length ? 'Add a document, or try a sample…' : 'Add a document, then ask about it…'
   const composerEl = (
     <Composer
       ref={composerRef}
@@ -689,7 +771,7 @@ export default function ChatContent() {
       mode={mode}
       onModeChange={changeMode}
       placeholder={
-        doc ? `Ask about ${doc.filename}…` : collectionId ? `Ask across ${collection?.name ?? 'this collection'}…` : pendingScope ? 'Getting your documents ready…' : scope.length ? `Ask about ${scopeLabel}…` : 'Ask anything across your documents…'
+        doc ? `Ask about ${doc.filename}…` : collectionId ? `Ask across ${collection?.name ?? 'this collection'}…` : pendingScope ? 'Getting your documents ready…' : scope.length ? `Ask about ${scopeLabel}…` : home && fresh ? firstWords : 'Ask anything across your documents…'
       }
       extra={
         !handsFree && (
@@ -714,9 +796,27 @@ export default function ChatContent() {
       <GlossaryProvider entries={briefState.status === 'ready' ? briefState.artifact.payload.glossary : []}>
     <div className="flex h-full min-h-0">
       {threads && <Threads active={sessionId} onClose={toggleThreads} />}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <input
+        ref={fileRef}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          void addFiles(Array.from(e.currentTarget.files || []))
+          e.currentTarget.value = ''
+        }}
+      />
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {!home && (
+          <div className="pointer-events-none absolute inset-0 z-20 overflow-clip">
+            <div className="hand">
+              <BlankSheet resting={false} held={held} sending={sending} onPress={pickFiles} />
+            </div>
+          </div>
+        )}
         {home ? (
-          <NewChatHome scope={scope} onScope={setScope} composer={composerEl} onThreads={threads ? undefined : toggleThreads} />
+          <NewChatHome scope={scope} onScope={setScope} composer={composerEl} fresh={fresh} held={held} sending={sending} onUpload={pickFiles} onFocus={() => composerRef.current?.focus()} onThreads={threads ? undefined : toggleThreads} />
         ) : (
         <>
         {/* what this chat is about, and what can be done with it */}
@@ -842,7 +942,10 @@ export default function ChatContent() {
                   />
                 ),
               )}
-              {(() => {
+              {(emptyHanded || kept) && !busy && (
+                <NothingYours web={emptyHanded === 'web'} samples={ready.some((d) => d.demo)} reading={kept?.name} onUpload={pickFiles} />
+              )}
+              {!emptyHanded && !kept && (() => {
                 const last = messages[messages.length - 1]
                 return last?.role === 'assistant' && last.status === 'done' && last.serverId && !busy ? (
                   <FollowUps key={last.serverId} messageId={last.serverId} onPick={(q) => send(q)} stick={atBottom} />

@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Check, FileText, Library, Link2, Loader2, PanelLeft, Paperclip, Plus, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { getConnectors, getNotionPages, importDocumentFromDrive, importDocumentFromDropbox, importDocumentFromUrl, importNotionPage, uploadDocument, type ConnectorInfo, type NotionHit } from '@/lib/api'
+import { getConnectors, getNotionPages, importDocumentFromDrive, importDocumentFromDropbox, importDocumentFromUrl, importNotionPage, type ConnectorInfo, type NotionHit } from '@/lib/api'
 import type { DocumentItem } from '@/lib/types'
 import { useFeature } from '@/lib/features'
 import { useWorkspace } from '@/lib/workspace'
@@ -16,6 +17,7 @@ import { FileBadge, btn } from '@/components/shared/brand'
 import { Cover, titleOf } from '@/components/documents/cover'
 import { AppIcon } from '@/components/connectors/app-icon'
 import { Rise } from '@/components/shared/rise'
+import { BlankSheet, type Sending } from './blank-sheet'
 import { DotField } from './dot-field'
 
 /** Where the apps float around the greeting (percent of the stage), left side then right side. */
@@ -29,29 +31,48 @@ const LABEL: Record<string, string> = {
   extension: 'Browser extension', web: 'Web link', github: 'GitHub', calendar: 'Google Calendar',
 }
 
+/** What pressing an app does, in words: the hover label, and what stands under it while nothing is added yet. */
+const says = (id: string, live: boolean) =>
+  id === 'extension' ? 'Ask from any page' : id === 'web' ? 'Add a web link' : `${live ? 'Add from' : 'Connect'} ${LABEL[id]}`
+
 type Picker = 'library' | 'notion' | 'link' | null
 
 /**
  * The new chat: no document picked in advance. Ask across everything, or add what this chat should focus on:
  * a file, a link, Drive or Dropbox files, Notion pages, or documents already in the library.
+ * While nothing of theirs is here (`fresh`) the same page says what to bring: a place in the hand, and the apps by name.
  */
 export function NewChatHome({
   scope,
   onScope,
   composer,
+  fresh,
+  held,
+  sending,
+  onUpload,
+  onFocus,
   onThreads,
 }: {
   scope: string[]
   onScope: (ids: string[]) => void
   composer: React.ReactNode
+  /** nothing of theirs is in the library yet (the samples don't count) */
+  fresh: boolean
+  /** files being held over the page */
+  held: number
+  sending: Sending | null
+  /** choose files */
+  onUpload: () => void
+  /** put the cursor in the question */
+  onFocus: () => void
   /** show the conversations again, while they're hidden */
   onThreads?: () => void
 }) {
-  const { documents, refresh } = useWorkspace()
+  const { documents, refresh, loading } = useWorkspace()
+  const router = useRouter()
   const ready = useMemo(() => documents.filter((d) => d.status === 'indexed'), [documents])
   const [apps, setApps] = useState<ConnectorInfo[]>([])
   const [picker, setPicker] = useState<Picker>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
   const urlOn = useFeature('url_import')
   const driveOn = useFeature('drive_import') && driveConfigured
   const dropboxOn = useFeature('dropbox_import') && dropboxConfigured
@@ -101,15 +122,22 @@ export function NewChatHome({
     if (id === 'drive' && driveOn) return void fromDrive()
     if (id === 'dropbox' && dropboxOn) return void fromDropbox()
     if (id === 'web' && urlOn) return setPicker('link')
-    window.location.href = '/connectors'
+    router.push(id === 'extension' ? '/extension' : `/connectors?connector=${id}`)
   }
 
   const chosen = scope.map((id) => documents.find((d) => d.id === id)).filter(Boolean) as DocumentItem[]
-  const recent = ready.filter((d) => !scope.includes(d.id)).slice(0, 7)
+  // The first document takes the blank sheet's place, and keeps it for as long as this page is open.
+  const [began, setBegan] = useState(false)
+  if (fresh && !began) setBegan(true)
+  const first = began ? chosen.find((d) => !d.demo) : undefined
+  const open = fresh || !!first || (began && !!sending)
+  const recent = ready.filter((d) => !scope.includes(d.id)).slice(0, open ? 2 : 7)
+  const samples = ready.filter((d) => d.demo).length
+  const named = fresh && apps.length > 0 && appsOn.length === 0
   const floating = FLOATING.filter((id) => byId[id]).slice(0, SPOTS.length)
 
   return (
-    <div className="nc-home relative flex h-full min-h-0 flex-col overflow-hidden">
+    <div className="nc-home relative flex h-full min-h-0 flex-col overflow-clip">
       {onThreads && (
         <button onClick={onThreads} className={cn(btn.icon, 'absolute left-4 top-3 z-20 hidden rounded-full lg:inline-flex')} aria-label="Show conversations" title="Conversations (Ctrl \\)">
           <PanelLeft />
@@ -118,7 +146,7 @@ export function NewChatHome({
       {/* the stage: a soft field with the apps floating around it */}
       <div className="nc-stage pointer-events-none absolute inset-0" aria-hidden="true" />
       <DotField className="nc-field pointer-events-none absolute inset-0 size-full text-foreground" />
-      <div className="absolute inset-0 hidden lg:block">
+      <div className="nc-apps absolute inset-0 hidden lg:block" data-named={named || undefined}>
         {floating.map((id, i) => {
           const a = byId[id]
           const live = a.connected || a.status === 'builtin'
@@ -126,23 +154,24 @@ export function NewChatHome({
             <button
               key={id}
               onClick={() => openApp(id)}
-              className={cn('nc-float group absolute -translate-x-1/2 -translate-y-1/2 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand', !live && 'opacity-45 hover:opacity-90')}
+              className={cn('nc-float group absolute -translate-x-1/2 -translate-y-1/2 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand', !live && !named && 'opacity-45 hover:opacity-90')}
               style={{ left: `${SPOTS[i].x}%`, top: `${SPOTS[i].y}%`, animationDelay: `${(i % 4) * -1.6}s` }}
-              aria-label={live ? `Add from ${LABEL[id]}` : `Connect ${LABEL[id]}`}
+              aria-label={says(id, live)}
             >
               <span className="relative block">
-                <AppIcon id={id} className={cn('transition-transform group-hover:scale-110', a.connected && 'ring-2 ring-success/50')} />
+                <AppIcon id={id} className={cn('transition-transform group-hover:scale-110', !live && named && 'opacity-75 group-hover:opacity-100', a.connected && 'ring-2 ring-success/50')} />
                 {a.connected && <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-background bg-success" />}
               </span>
-              <span className="pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-xs opacity-0 shadow-float transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                {live ? `Add from ${LABEL[id]}` : `Connect ${LABEL[id]}`}
+              <span className="nc-says" style={{ ['--i' as string]: i }} aria-hidden="true">{says(id, live)}</span>
+              <span className="nc-tip pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-xs opacity-0 shadow-float transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                {says(id, live)}
               </span>
             </button>
           )
         })}
       </div>
 
-      <div className={cn('relative z-10 mx-auto flex w-full max-w-[50rem] flex-1 flex-col justify-center px-4 pt-8 sm:px-6', recent.length ? 'pb-36' : 'pb-16')}>
+      <div className={cn('relative z-10 mx-auto flex w-full max-w-[50rem] flex-1 flex-col justify-center px-4 pt-8 sm:px-6', open ? 'nc-open' : recent.length ? 'pb-36' : 'pb-16')}>
         <div className="mb-9 text-center">
           <h1 className="page-title">
             <Rise text={'What would you\nlike to *know?*'} />
@@ -153,8 +182,16 @@ export function NewChatHome({
         <div className={cn('mb-3 flex min-h-0 flex-wrap items-center justify-center gap-1.5', chosen.length > 3 && 'max-h-[min(8.5rem,24dvh)] overflow-y-auto overscroll-contain pb-5 pt-1 scrollbar-thin [mask-image:linear-gradient(#000_78%,transparent)]')} role="group" aria-label="This chat covers">
           {chosen.length === 0 ? (
             <span className="inline-flex h-8 items-center gap-2 px-2 text-[13.5px] text-muted-foreground">
-              <Library className="size-3.5 text-muted-foreground" /> All your documents
-              <span className="tabular-nums text-muted-foreground">{ready.length}</span>
+              <Library className="size-3.5 shrink-0 text-muted-foreground" />
+              {!fresh ? (
+                <>All your documents {!loading && <span className="tabular-nums text-muted-foreground">{ready.length}</span>}</>
+              ) : appsOn.length ? (
+                'Nothing of yours added yet. It can still search'
+              ) : (
+                <span>
+                  It answers from what you give it<span className="hidden sm:inline">. {samples ? `So far that’s ${samples === 1 ? 'one sample' : `${samples} samples`}` : 'So far, that’s nothing'}</span>
+                </span>
+              )}
             </span>
           ) : (
             chosen.map((d) => (
@@ -179,47 +216,46 @@ export function NewChatHome({
 
         {/* ways to add */}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-1">
-          <AddButton icon={<Paperclip className="size-3.5" />} label="Upload" onClick={() => fileRef.current?.click()} />
+          <AddButton lead={fresh} icon={<Paperclip className="size-3.5" />} label={fresh ? 'Upload a document' : 'Upload'} onClick={onUpload} />
           {urlOn && <AddButton icon={<Link2 className="size-3.5" />} label="Link" onClick={() => setPicker('link')} />}
           {driveOn && <AddButton icon={<AppIcon id="drive" size="sm" className="size-4 border-0 bg-transparent shadow-none [&_svg]:size-3.5" />} label="Drive" onClick={fromDrive} />}
           {dropboxOn && <AddButton icon={<AppIcon id="dropbox" size="sm" className="size-4 border-0 bg-transparent shadow-none [&_svg]:size-3.5" />} label="Dropbox" onClick={fromDropbox} />}
           {notionOn && <AddButton icon={<AppIcon id="notion" size="sm" className="size-4 border-0 bg-transparent shadow-none [&_svg]:size-3.5" />} label="Notion" onClick={() => setPicker('notion')} />}
           {ready.length > 0 && <AddButton icon={<Library className="size-3.5" />} label="From library" onClick={() => setPicker('library')} />}
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff"
-            multiple
-            hidden
-            onChange={(e) => {
-              for (const f of Array.from(e.currentTarget.files || [])) void added(uploadDocument(f), f.name)
-              e.currentTarget.value = ''
-            }}
-          />
+          {apps.length > 0 && appsOn.length === 0 && (
+            <Link href="/connectors" className={ADD}>
+              <span className="flex items-center gap-1" aria-hidden="true">
+                {['notion', 'drive', 'github'].map((id) => <AppIcon key={id} id={id} size="sm" className="size-4 rounded-none border-0 bg-transparent !bg-none shadow-none [&_svg]:size-3.5" />)}
+              </span>
+              Connect your apps
+            </Link>
+          )}
         </div>
 
       </div>
 
       {/* your documents, in hand: take one and this chat is about it */}
-      {recent.length > 0 && (
-        <div className="hand" role="group" aria-label="Your latest documents">
+      <div className="hand" data-open={open || undefined} role="group" aria-label={open ? 'A place for your document, and samples to try' : 'Your latest documents'}>
           {recent.map((d, i) => (
-            <button key={d.id} onClick={() => add(d.id)} className="hand-card" style={{ ['--n' as string]: i - (recent.length - 1) / 2, ['--i' as string]: i }} aria-label={`Ask about ${d.filename}`}>
+            <button data-sample={open || undefined} key={d.id} onClick={() => add(d.id)} className="hand-card" style={{ ['--n' as string]: open ? (i ? 1.18 : -1.18) : i - (recent.length - 1) / 2, ['--i' as string]: i }} aria-label={`Ask about ${d.filename}`}>
               <span className="hand-name">{titleOf(d.filename)}</span>
               <Cover doc={d} />
             </button>
           ))}
-        </div>
-      )}
+          <BlankSheet resting={fresh} held={held} sending={sending} doc={first} onPress={first ? onFocus : onUpload} />
+      </div>
 
       <AddDialog picker={picker} onClose={() => setPicker(null)} ready={ready} scope={scope} onScope={onScope} onAdded={added} />
     </div>
   )
 }
 
-function AddButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+const ADD = 'inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
+
+/** `lead`: the one to start with, while there's nothing here yet. */
+function AddButton({ icon, label, onClick, lead }: { icon: React.ReactNode; label: string; onClick: () => void; lead?: boolean }) {
   return (
-    <button onClick={onClick} className="inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+    <button onClick={onClick} className={cn(ADD, lead && 'border border-border bg-card font-medium text-foreground shadow-soft [&_svg]:text-brand')}>
       {icon} {label}
     </button>
   )

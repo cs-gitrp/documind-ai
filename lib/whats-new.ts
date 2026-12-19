@@ -32,7 +32,7 @@ export const NEWS: News[] = [
     text: 'Every page has been redrawn around one idea: ink, paper and a highlighter. The line you need should be the thing you see.',
     points: [
       { what: 'Library', text: 'A shelf of books you can search inside.', href: '/documents' },
-      { what: 'Ask', text: 'Your question is the headline, and the evidence is slips of paper beside the answer.', href: '/chat' },
+      { what: 'Ask', text: 'Your question is the headline, and the evidence is slips of paper beside the answer. Drop a file anywhere on it.', href: '/chat' },
       { what: 'Collections', text: 'Folders you can ask as one, and share with a team.', href: '/collections' },
       { what: 'Notebook', text: 'Pin what matters, then have it written up as a report.', href: '/notebook' },
       { what: 'Connectors', text: 'Plug your apps in by their cords. Pull hard to unplug one.', href: '/connectors' },
