@@ -77,7 +77,9 @@
   --animate-travel: travel 2.8s var(--ease-out-expo) infinite;
 }
 
-:root {
+/* `.counter` puts a section on the opposite ground: paper in dark mode, ink in light mode. */
+:root,
+.dark .counter {
   /* paper */
   --background: oklch(0.985 0.0035 85);
   --surface: oklch(0.972 0.004 85);
@@ -158,7 +160,8 @@
   --field-hit: oklch(0.86 0.15 95 / 85%);
 }
 
-.dark {
+.dark,
+:root:not(.dark) .counter {
   /* graphite, warm not blue */
   --background: oklch(0.165 0.004 70);
   --surface: oklch(0.19 0.004 70);
@@ -681,3 +684,19 @@ input[type='range'].range::-moz-range-thumb {
   .prose-answer > *, .prose-answer li, .scene-box, .stagger-in { animation: none; }
   .scene-edge-draw { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
 }
+
+/* The book italic: one word in a headline, set like a title on a page. */
+.accent-word {
+  font-family: var(--font-newsreader), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  color: var(--brand);
+}
+
+/* Words rising from behind a line. */
+.rise-mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding: 0.12em 0.07em 0.18em; margin: -0.12em -0.07em -0.18em; }
+.rise:not([data-shown]) .rise-word { animation-play-state: paused; }
+.rise-word { display: inline-block; animation: rise 820ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes rise { from { transform: translateY(112%) rotate(4deg); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rise-word { animation: none; } }

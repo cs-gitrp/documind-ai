@@ -407,9 +407,9 @@ export default function ChatContent() {
     pendingQuestion.current = null
     send(q)
     // Drop ?q= from the URL without re-running initialisation (which would abort this request).
-    const cleanQuery = new URLSearchParams(collectionId ? { collection: collectionId } : { docId }).toString()
+    const cleanQuery = new URLSearchParams(collectionId ? { collection: collectionId } : docId ? { docId } : undefined).toString()
     initKey.current = cleanQuery
-    router.replace(`/chat?${cleanQuery}`, { scroll: false })
+    router.replace(cleanQuery ? `/chat?${cleanQuery}` : '/chat', { scroll: false })
   }, [docId, collectionId, params, restoring, busy, send, router])
 
   const stop = () => {

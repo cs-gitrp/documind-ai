@@ -70,7 +70,7 @@ export function NotebookView() {
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-10">
       <PageHeader
         eyebrow={current ? 'Collection notebook' : 'Workspace'}
-        title={current ? current.name : 'Notebook'}
+        title={current ? <>{current.name}</> : 'Notebook'}
         description="Answers and passages you pinned, kept as copies. Pick what belongs together and turn it into a short report where every sentence cites a pin."
         actions={
           shown.length > 0 ? (

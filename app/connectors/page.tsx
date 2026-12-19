@@ -184,7 +184,7 @@ export default function ConnectorsPage() {
     <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 pb-16 sm:px-6 lg:px-10">
       <PageHeader
         eyebrow="Connectors"
-        title="Bring your apps into DocuMind"
+        title="Bring your *apps* into DocuMind"
         description="Connect an app and DocuMind’s assistant can search it, cite it in answers and import from it. Anything that changes the app waits for your approval."
         actions={
           data ? (
