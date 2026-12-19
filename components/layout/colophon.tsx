@@ -136,8 +136,9 @@ function Signature() {
     const read = () => {
       const r = el.getBoundingClientRect()
       const room = scroller.getBoundingClientRect()
-      // starts as the name clears the bottom edge, done by the time it's a third of the way up the view
-      target = Math.max(target, clamp((room.bottom - r.top) / (room.height * 0.42)))
+      // starts as the name clears the bottom edge, done once all of it sits a little above it: on any screen
+      // height, the whole signature gets written while it's in view
+      target = Math.max(target, clamp((room.bottom - r.top) / (r.height + room.height * 0.12)))
       if (!raf && at < target) raf = requestAnimationFrame(step)
     }
     const step = (t: number) => {
@@ -177,7 +178,7 @@ function Signature() {
       viewBox={`${left} ${box.y - 6} ${span} ${box.h + 40}`}
       role="img"
       aria-label="Signed, Chandan Singh"
-      data-done={p >= 1 ? '' : undefined}
+      data-done={sweep >= 1 ? '' : undefined}
     >
       <defs>
         {/* the wet edge of the ink: soaked into the paper unevenly, never a straight wipe */}
@@ -200,7 +201,7 @@ function Signature() {
         d={`M${box.x + box.w * 0.03} ${base + 16} C ${box.x + box.w * 0.32} ${base + 6}, ${box.x + box.w * 0.7} ${base - 2}, ${end + 30} ${base - 14}`}
       />
       {/* the full stop after the name: the pen lifts */}
-      <circle className="signature-dot" cx={end + 5} cy={106} r="4.6" />
+      <circle className="signature-dot" cx={end - 8} cy={106} r="4.6" />
     </svg>
   )
 }
