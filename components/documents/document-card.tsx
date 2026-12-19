@@ -152,7 +152,7 @@ export function DocumentCard({ doc, ...handlers }: DocumentHandlers & { doc: Doc
           <h3 className="truncate text-sm font-medium text-foreground" title={doc.filename}>
             {doc.filename}
           </h3>
-          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {doc.demo ? <SampleBadge /> : <StatusPill status={doc.status} />}
             <span className="text-border">/</span>
             <span className="whitespace-nowrap tabular-nums">{ready ? `${plural(doc.pages, 'page')} · ${formatBytes(doc.sizeBytes)}` : doc.progress ?? formatBytes(doc.sizeBytes)}</span>
