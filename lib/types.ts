@@ -638,7 +638,8 @@ export interface CompareData {
   topic: string | null
   stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean; batches?: number; /** parts the busy models couldn't compare */ batches_failed?: number
     /** long documents: pairs of passages past the free models' budget, never compared */ pairs_left_out?: number
-    /** very long documents: passages never read (the rest is read at even intervals) */ passages_left_out?: number }
+    /** very long documents: passages never read (the rest is read at even intervals) */ passages_left_out?: number
+    /** differences the busy models couldn't double-check against both documents */ rows_unchecked?: number }
 }
 
 /** 2.1 notebook: an answer or a passage kept for later (the text is a copy). */

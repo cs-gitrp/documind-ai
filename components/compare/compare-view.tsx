@@ -365,14 +365,26 @@ function SideCell({
 function PartlyReadNote({ stats, topic, onTopic }: { stats: CompareData['stats']; topic: string; onTopic: () => void }) {
   const pairs = Number(stats.pairs_left_out ?? 0)
   const passages = Number(stats.passages_left_out ?? 0)
-  if (!pairs && !passages) return null
+  const unchecked = Number(stats.rows_unchecked ?? 0)
+  if (!pairs && !passages && !unchecked) return null
+  const checked = unchecked
+    ? ` ${plural(unchecked, 'difference')} couldn’t be double-checked against both documents while the AI models were busy.`
+    : ''
+  if (!pairs && !passages) {
+    return (
+      <div role="note" className="mt-6 flex items-center gap-3 rounded-2xl border border-border bg-surface/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted-foreground">
+        <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
+        <span>{checked.trim()} Compare again later for a full check.</span>
+      </div>
+    )
+  }
   const text = pairs && !topic
     ? `These are long documents, so the ${Number(stats.pairs ?? 0)} closest-matching pairs of passages were compared and ${pairs} more ${pairs === 1 ? 'wasn’t' : 'weren’t'}. Differences elsewhere may be missing.`
     : `These documents are very long, so ${plural(passages, 'passage')} between the ones read weren’t looked at. Differences there may be missing.`
   return (
     <div role="note" className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-border bg-surface/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted-foreground">
       <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 basis-52">{text} To check one subject fully, compare on that topic.</span>
+      <span className="min-w-0 flex-1 basis-52">{text}{checked} To check one subject fully, compare on that topic.</span>
       {!topic && (
         <button onClick={onTopic} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted">
           <Search className="size-3.5" aria-hidden="true" /> Pick a topic
