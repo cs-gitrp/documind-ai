@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BookOpen, ChevronDown, ListTree, RotateCcw, Sparkles } from 'lucide-react'
+import { BookOpen, ChevronDown, ListTree, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getDownloadUrl } from '@/lib/api'
 import type { ArtifactState } from '@/lib/use-artifact'
@@ -49,7 +49,7 @@ function Section({ icon, title, children, className }: { icon?: React.ReactNode;
 
 function Summary({ brief, doc }: { brief: DocBrief; doc: DocumentItem }) {
   return (
-    <p className="text-[15px] leading-[1.75] text-foreground/90">
+    <p className="text-[16.5px] leading-[1.7]">
       {brief.summary.map((s, i) => (
         <span key={i}>
           {s.text}
@@ -155,20 +155,21 @@ function Glossary({ brief, doc }: { brief: DocBrief; doc: DocumentItem }) {
   )
 }
 
-function StarterQuestions({ questions, onAsk, onFill }: { questions: string[]; onAsk: (q: string) => void; onFill: (q: string) => void }) {
+/** Questions to open with: one to a line, press to ask, or take one and change it first. */
+export function Openings({ items, onPick, onFill }: { items: string[]; onPick: (q: string) => void; onFill: (q: string) => void }) {
   return (
-    <ul className="divide-y divide-border border-y border-border">
-      {questions.map((q, i) => (
-        <li key={q} className="group flex items-center animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both" style={{ animationDelay: `${i * 50}ms` }}>
-          <button onClick={() => onAsk(q)} className="min-w-0 flex-1 py-3 text-left text-sm transition-colors hover:text-foreground">
-            {q}
+    <ul className="mt-9">
+      {items.map((q, i) => (
+        <li key={q} className="stagger-in group flex items-center border-t border-border last:border-b" style={{ ['--i' as string]: i }}>
+          <button onClick={() => onPick(q)} className="opening-line min-w-0 flex-1">
+            <span className="min-w-0 flex-1">{q}</span>
           </button>
           <button
             onClick={() => onFill(q)}
-            className="ml-2 shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+            className="ml-3 shrink-0 rounded-full px-3 py-1 text-[13px] text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
             title="Edit before asking"
           >
-            Edit
+            Edit first
           </button>
         </li>
       ))}
@@ -221,18 +222,11 @@ export function BriefBody({
   return (
     <div className="animate-in fade-in-0 duration-500">
       <section className="mt-7">
-        <p className="label-mono flex items-center gap-1.5">
-          <Sparkles className="size-3" /> Brief
-        </p>
-        <div className="mt-3">
-          <Summary brief={brief} doc={doc} />
-        </div>
+        <Summary brief={brief} doc={doc} />
       </section>
       <KeyNumbers brief={brief} doc={doc} />
       {brief.questions.length > 0 && (
-        <Section title="Start with">
-          <StarterQuestions questions={brief.questions} onAsk={onAsk} onFill={onFill} />
-        </Section>
+        <Openings items={brief.questions} onPick={onAsk} onFill={onFill} />
       )}
       <Outline brief={brief} doc={doc} />
       <Glossary brief={brief} doc={doc} />
@@ -247,15 +241,14 @@ export function BriefBody({
 export function BriefCard({ brief, doc }: { brief: DocBrief; doc: DocumentItem }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="rounded-xl border border-border bg-card shadow-soft">
-      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm" aria-expanded={open}>
-        <Sparkles className="size-3.5 text-muted-foreground" />
-        <span className="font-medium">Brief</span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">· {brief.summary[0]?.text}</span>
+    <div>
+      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2.5 text-left text-[14px] hover:text-brand" aria-expanded={open}>
+        <span className="shrink-0 font-medium">In short</span>
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">{brief.summary[0]?.text}</span>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="border-t border-border px-4 pb-5 pt-1">
+        <div className="pb-2">
           <div className="mt-4">
             <Summary brief={brief} doc={doc} />
           </div>

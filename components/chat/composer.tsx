@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useFeature } from '@/lib/features'
 import { cn } from '@/lib/utils'
 import type { ChatMode } from '@/lib/types'
-import { Kbd } from '@/components/shared/brand'
+import { MarkerRow } from '@/components/shared/marker'
 
 export interface ComposerHandle {
   focus: () => void
@@ -78,17 +78,13 @@ export const Composer = forwardRef<
   }
 
   const modes = MODES.filter((m) => m.id !== 'auto' || autoAvailable)
-  const activeMode = modes.find((m) => m.id === mode) ?? modes[0]
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-[47rem]">
       <div
-        className={cn(
-          'relative overflow-hidden rounded-xl border bg-card shadow-raised transition-[border-color,box-shadow] duration-200',
-          busy ? 'border-ink/30' : 'border-border focus-within:border-ink/40',
-        )}
+        className="composer relative overflow-hidden"
       >
-        {busy && <span className="absolute inset-x-0 top-0 h-px overflow-hidden" aria-hidden="true"><span className="block h-full w-1/3 bg-brand animate-scan" /></span>}
+        {busy && <span className="absolute inset-x-0 top-0 h-[2px] overflow-hidden" aria-hidden="true"><span className="block h-full w-1/3 bg-brand animate-scan" /></span>}
         <textarea
           ref={taRef}
           value={value}
@@ -102,11 +98,11 @@ export const Composer = forwardRef<
           rows={1}
           disabled={disabled}
           placeholder={placeholder || 'Ask a question about this document…'}
-          className="block max-h-[200px] w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground/70 disabled:cursor-not-allowed"
+          className="block max-h-[200px] w-full resize-none bg-transparent px-5 pb-1.5 pt-4 text-[16.5px] leading-relaxed outline-none placeholder:text-muted-foreground/65 disabled:cursor-not-allowed"
           aria-label="Message"
         />
-        <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
-          <div className="flex rounded-lg bg-surface p-0.5" role="radiogroup" aria-label="Answer mode">
+        <div className="flex items-center gap-0.5 px-3 pb-3 pt-1 sm:gap-2">
+          <MarkerRow className="flex" role="radiogroup" aria-label="Answer mode">
             {modes.map((m) => (
               <button
                 key={m.id}
@@ -115,23 +111,22 @@ export const Composer = forwardRef<
                 title={m.hint}
                 onClick={() => onModeChange(m.id)}
                 className={cn(
-                  'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-all duration-200',
-                  mode === m.id ? 'bg-card font-medium text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground',
+                  'flex items-center rounded-md px-1.5 py-1 text-[13.5px] transition-colors sm:px-2',
+                  mode === m.id ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <m.icon className="size-3.5" />
                 {m.label}
               </button>
             ))}
-          </div>
+          </MarkerRow>
           {createMenu && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 disabled={disabled}
-                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[13.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50 sm:px-3"
                 title="Make a diagram, a page or an image from this document"
               >
-                <Shapes className="size-3.5" /> Create
+                <Shapes className="size-4 sm:size-3.5" /> <span className="sr-only sm:not-sr-only">Create</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64">
                 {CREATE.filter((c) => c.label !== 'Image' || imagesOn).map((c) => (
@@ -159,17 +154,16 @@ export const Composer = forwardRef<
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <span className="hidden truncate text-[11px] text-muted-foreground xl:block">{activeMode.hint}</span>
           {extra && <div className="ml-auto flex items-center gap-1">{extra}</div>}
           {busy ? (
-            <button onClick={onStop} className={cn(!extra && 'ml-auto', 'flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-ink-foreground transition hover:bg-ink/85 active:scale-95')} aria-label="Stop generating" title="Stop">
+            <button onClick={onStop} className={cn(!extra && 'ml-auto', 'flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-ink-foreground transition hover:bg-ink/85 active:scale-95')} aria-label="Stop generating" title="Stop">
               <Square className="size-3 fill-current" />
             </button>
           ) : (
             <button
               onClick={send}
               disabled={!value.trim() || disabled}
-              className={cn(!extra && 'ml-auto', 'flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-ink-foreground transition hover:bg-ink/85 active:scale-95 disabled:bg-muted disabled:text-muted-foreground')}
+              className={cn(!extra && 'ml-auto', 'flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground transition hover:bg-brand/90 active:scale-95 disabled:bg-muted disabled:text-muted-foreground')}
               aria-label="Send"
             >
               <ArrowUp className="size-4" />
@@ -177,9 +171,6 @@ export const Composer = forwardRef<
           )}
         </div>
       </div>
-      <p className="mt-2 hidden items-center justify-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
-        <Kbd>Enter</Kbd> send <span className="text-border">·</span> <Kbd>Shift</Kbd><Kbd>Enter</Kbd> new line <span className="text-border">·</span> answers cite their sources
-      </p>
     </div>
   )
 })

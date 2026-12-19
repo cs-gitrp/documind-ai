@@ -10,15 +10,6 @@ const ROUTE = {
   smalltalk: { label: 'Small talk', icon: MessageCircle },
 } as const
 
-const INTENT: Record<RouteInfo['intent'], string> = {
-  fact: 'a direct question',
-  opinion: 'asks for a judgement',
-  multi_part: 'several parts',
-  visual: 'a visual request',
-  summary: 'a summary',
-  smalltalk: 'small talk',
-}
-
 /**
  * C2 auto mode: how DocuMind chose to answer, and why. The reason is the backend's own wording
  * (services/routing.py); the switch re-asks the question in the other mode and keeps that mode for
@@ -29,16 +20,14 @@ export function RouteChip({ route, onReask }: { route: RouteInfo; onReask?: (mod
   const other = route.route === 'agent' ? ('rag' as const) : ('agent' as const)
   const by = route.source === 'model' ? `intent model, ${Math.round(route.confidence * 100)}% sure` : 'rules'
   return (
-    <div className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground animate-in fade-in-0">
+    <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground animate-in fade-in-0">
       <span
-        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2 py-0.5 text-foreground/80"
+        className="inline-flex items-center gap-1.5 text-foreground/80"
         title={`${route.reason}. Decided by the ${by} in ${route.ms} ms.`}
       >
         <r.icon className="size-3" />
-        <span className="font-medium">{r.label}</span>
-        <span className="text-muted-foreground">· {INTENT[route.intent] ?? route.intent}</span>
+        {route.reason || r.label}
       </span>
-      <span className="hidden sm:inline">{route.reason}</span>
       {onReask && route.route !== 'smalltalk' && (
         <button
           onClick={() => onReask(other)}

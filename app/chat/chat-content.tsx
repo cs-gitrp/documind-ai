@@ -1,18 +1,23 @@
 'use client'
 
+import '@/components/chat/ask.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, Library, ListChecks, Network, Plus, ShieldAlert, Upload } from 'lucide-react'
+import { ArrowDown, Check, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, Library, ListChecks, Network, PanelLeft, Plus, ShieldAlert, Upload, Wand2 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
 import { getChatSession, sendMessage, toSource, transcribeAudio } from '@/lib/api'
 import { friendlyStreamError, parseChatStream } from '@/lib/chat-stream'
-import { parseDate, plural, stripExt } from '@/lib/format'
+import { parseDate, plural, wholeWords } from '@/lib/format'
 import type { ChatMessage, ChatMode, DocBrief, DocumentItem, RouteInfo, Source } from '@/lib/types'
 import { FileBadge, btn } from '@/components/shared/brand'
+import { Rise } from '@/components/shared/rise'
+import { Cover, titleOf } from '@/components/documents/cover'
+import { Tilt } from '@/components/documents/document-sheet'
+import { Threads } from '@/components/chat/threads'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +27,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { AssistantMessage, UserMessage } from '@/components/chat/message'
 import { FollowUps } from '@/components/chat/follow-ups'
-import { BriefBody, BriefCard, BriefProgress } from '@/components/chat/document-brief'
+import { BriefBody, BriefCard, BriefProgress, Openings } from '@/components/chat/document-brief'
 import { SourceViewerProvider } from '@/components/chat/source-viewer'
 import { GlossaryProvider } from '@/components/chat/glossary'
 import { getReadingLevel } from '@/lib/reading-level'
@@ -111,6 +116,8 @@ export default function ChatContent() {
   const [focus, setFocus] = useState<{ n: number; nonce: number } | null>(null)
   const [evidenceOpen, setEvidenceOpen] = useState(true)
   const [mobileEvidence, setMobileEvidence] = useState(false)
+  const [threads, setThreads] = useState(false)
+  const [thread, setThread] = useState<string | null>(null)
   const [atBottom, setAtBottom] = useState(true)
 
   const abortRef = useRef<AbortController | null>(null)
@@ -540,7 +547,7 @@ export default function ChatContent() {
   const newChat = () => {
     abortRef.current?.abort()
     sessionStorage.removeItem('documind_session_id')
-    router.push(`/chat?docId=${docId}&new=${Date.now()}`)
+    router.push(`/chat?${docId ? `docId=${docId}&` : collectionId ? `collection=${collectionId}&` : ''}new=${Date.now()}`)
     composerRef.current?.focus()
   }
 
@@ -582,10 +589,62 @@ export default function ChatContent() {
     localStorage.setItem('documind_evidence', next ? 'shown' : 'hidden')
   }
 
+  // the list of conversations: there on wide screens, and remembered
+  useEffect(() => {
+    const saved = localStorage.getItem('documind_threads')
+    setThreads(saved ? saved === 'open' : window.innerWidth >= 1560)
+  }, [])
+  const toggleThreads = useCallback(() => {
+    setThreads((t) => {
+      localStorage.setItem('documind_threads', t ? 'closed' : 'open')
+      return !t
+    })
+  }, [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+        e.preventDefault()
+        toggleThreads()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggleThreads])
+
+  // Reaching for a citation draws a line to its slip in the margin.
+  const lit = useRef<HTMLElement | null>(null)
+  const traceCite = (e: React.MouseEvent) => {
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-cite]')
+    const slip = chip?.closest('article[data-evidence]') ? document.querySelector<HTMLElement>(`.margin [data-slip="${chip.dataset.cite}"]`) : null
+    if (lit.current === slip) return
+    lit.current?.removeAttribute('data-lit')
+    lit.current = slip
+    if (!chip || !slip) return setThread(null)
+    slip.dataset.lit = 'true'
+    const f = chip.getBoundingClientRect()
+    const t = slip.getBoundingClientRect()
+    const box = slip.closest('.margin')!.getBoundingClientRect()
+    const y2 = Math.min(Math.max(t.top + 26, box.top + 70), box.bottom - 24)
+    const [x1, y1, x2] = [f.right + 2, f.top + f.height / 2, t.left - 8]
+    if (x2 <= x1) return setThread(null)
+    setThread(`M${x1} ${y1} C ${x1 + (x2 - x1) * 0.5} ${y1}, ${x2 - (x2 - x1) * 0.4} ${y2}, ${x2} ${y2}`)
+  }
+
   // ── Render ──
   if (!loading && ready.length === 0 && docId) {
     return <NoDocuments processing={documents.some((d) => d.status === 'processing')} />
   }
+
+  const tools = doc
+    ? [
+        mapOn && { icon: Network, label: 'Concept map', hint: 'Its ideas and how they link', run: () => setMapOpen(true) },
+        actionsOn && { icon: ListChecks, label: 'To-dos and dates', hint: 'Obligations and deadlines, for your calendar', run: () => setActionsOpen(true) },
+        checkOn && { icon: ShieldAlert, label: 'Check it', hint: 'Contradictions, and numbers that don’t add up', run: () => setCheckOpen(true) },
+        templatesOn && { icon: FileStack, label: 'Templates', hint: 'Contract review, paper digest, meeting notes', run: () => setTemplatesOpen(true) },
+        studyOn && { icon: GraduationCap, label: 'Study', hint: 'A quiz and flashcards', run: () => setStudyOpen(true) },
+        audioOn && { icon: Headphones, label: 'Listen', hint: 'Two voices talk it through', run: () => setAudioOpen(true) },
+      ].filter((t): t is Exclude<typeof t, false> => !!t)
+    : []
 
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
   // The new chat screen: no document, nothing asked yet.
@@ -632,153 +691,97 @@ export default function ChatContent() {
     <SourceViewerProvider doc={doc} extra={teamDocs}>
       <GlossaryProvider entries={briefState.status === 'ready' ? briefState.artifact.payload.glossary : []}>
     <div className="flex h-full min-h-0">
+      {threads && <Threads active={sessionId} onClose={toggleThreads} />}
       <div className="flex min-w-0 flex-1 flex-col">
         {home ? (
           <NewChatHome scope={scope} onScope={setScope} composer={composerEl} />
         ) : (
         <>
-        {/* Chat header */}
-        <div className="flex items-center gap-2 border-b border-border/70 px-3 py-2 sm:px-5">
+        {/* what this chat is about, and what can be done with it */}
+        <div className="flex h-14 shrink-0 items-center gap-1.5 border-b border-hairline px-3 sm:px-5">
+          {!threads && (
+            <button onClick={toggleThreads} className={cn(btn.icon, 'hidden rounded-full lg:inline-flex')} aria-label="Show conversations" title="Conversations (Ctrl \\)">
+              <PanelLeft />
+            </button>
+          )}
           {docId ? (
           <DropdownMenu>
-            <DropdownMenuTrigger
-              className="flex min-w-[8.5rem] max-w-[70%] shrink-0 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted sm:max-w-md sm:shrink"
-              aria-label="Choose document"
-            >
-              {doc ? <FileBadge filename={doc.filename} type={doc.fileType} size="sm" /> : <span className="size-7 animate-pulse rounded-lg bg-muted" />}
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{doc?.filename || 'Loading…'}</span>
-                {doc && (
-                  <span className="block truncate whitespace-nowrap text-[11px] text-muted-foreground">
-                    {doc.pages} {doc.pages === 1 ? 'page' : 'pages'} · {doc.chunks} {doc.chunks === 1 ? 'chunk' : 'chunks'}
-                  </span>
-                )}
-              </span>
-              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+            <DropdownMenuTrigger className="group flex min-w-0 items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-accent" aria-label="Choose document">
+              {doc ? <Cover doc={doc} live={false} className="mini-cover w-[22px] shrink-0" /> : <span className="h-7 w-[22px] animate-pulse rounded-sm bg-muted" />}
+              <span className="truncate text-[14.5px] font-medium">{doc ? titleOf(doc.filename) : 'Loading…'}</span>
+              {doc && <span className="hidden shrink-0 text-[13px] text-muted-foreground md:inline">{plural(doc.pages, 'page')}</span>}
+              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
-              <p className="px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                Ask about
-              </p>
+            <DropdownMenuContent align="start" className="max-h-96 w-80 overflow-y-auto p-1.5">
               {ready.map((d) => (
-                <DropdownMenuItem key={d.id} onClick={() => switchDoc(d.id)} className="cursor-pointer gap-2.5 py-1.5">
+                <DropdownMenuItem key={d.id} onClick={() => switchDoc(d.id)} className="cursor-pointer gap-3 rounded-lg py-2">
                   <FileBadge filename={d.filename} type={d.fileType} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{d.filename}</span>
-                    <span className="block text-[11px] text-muted-foreground">{plural(d.pages, 'page')}</span>
+                    <span className="block text-[12px] text-muted-foreground">{plural(d.pages, 'page')}</span>
                   </span>
                   {d.id === docId && <Check className="size-4" />}
                 </DropdownMenuItem>
               ))}
-              <Link
-                href="/documents?upload=1"
-                className="mt-1 flex items-center gap-2 rounded-md border-t border-border px-2 py-2 text-sm text-muted-foreground hover:text-foreground"
-              >
-                <Upload className="size-4" /> Upload another
+              <Link href="/documents?upload=1" className="mt-1 flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+                <Upload className="size-4" /> Add another
               </Link>
             </DropdownMenuContent>
           </DropdownMenu>
           ) : collectionId ? (
             <CollectionChatHeader id={collectionId} c={collection} />
           ) : (
-            <span className="flex min-w-0 items-center gap-2.5 px-2 py-1.5" title="This chat answers across these documents">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card">
-                <Library className="size-3.5 text-muted-foreground" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{scopeLabel}</span>
-                <span className="block text-[11px] text-muted-foreground">Answers cite each document by name</span>
-              </span>
+            <span className="flex min-w-0 items-center gap-3 px-2" title="This chat answers across these documents">
+              <Library className="size-4 shrink-0 text-muted-foreground" />
+              <span className="truncate text-[14.5px] font-medium">{scopeLabel}</span>
             </span>
           )}
 
-          {/* on a phone the tools scroll sideways instead of squeezing the document's name */}
-          <div className="ml-auto flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {mapOn && doc && (
-              <button
-                onClick={() => setMapOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="A concept map of this document: every concept and link cites its passage"
-              >
-                <Network className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Map</span>
-              </button>
-            )}
-            {actionsOn && doc && (
-              <button
-                onClick={() => setActionsOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="Obligations, deadlines and to-dos in this document, with a calendar export"
-              >
-                <ListChecks className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Actions</span>
-              </button>
-            )}
-            {checkOn && doc && (
-              <button
-                onClick={() => setCheckOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="Check the document against itself: contradictions, numbers that don't add up, missing sections"
-              >
-                <ShieldAlert className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Check</span>
-              </button>
-            )}
-            {templatesOn && doc && (
-              <button
-                onClick={() => setTemplatesOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="One-click templates: contract review, paper digest, meeting actions, policy summary"
-              >
-                <FileStack className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Templates</span>
-              </button>
-            )}
-            {studyOn && doc && (
-              <button
-                onClick={() => setStudyOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="Quiz and flashcards from this document, each answer checked against its passage"
-              >
-                <GraduationCap className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Study</span>
-              </button>
-            )}
-            {audioOn && doc && (
-              <button
-                onClick={() => setAudioOpen(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="A short two-voice audio overview of this document, with a transcript that cites every point"
-              >
-                <Headphones className="size-4" aria-hidden="true" /> <span className="sr-only 2xl:not-sr-only">Listen</span>
-              </button>
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+            {tools.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger className={cn(btn.ghost, 'group rounded-full')} aria-label="More you can do with this document">
+                  <Wand2 /> <span className="hidden md:inline">Do more with it</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[min(34rem,92vw)] p-2">
+                  <div className="grid sm:grid-cols-2">
+                    {tools.map((t) => (
+                      <DropdownMenuItem key={t.label} onClick={t.run} className="cursor-pointer items-start gap-3.5 rounded-xl p-3">
+                        <t.icon className="mt-0.5 size-[18px] text-muted-foreground" />
+                        <span>
+                          <span className="block text-[14px] font-medium">{t.label}</span>
+                          <span className="block text-[12.5px] leading-snug text-muted-foreground">{t.hint}</span>
+                        </span>
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             <ShareButton sessionId={sessionId} />
-            <button
-              onClick={newChat}
-              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Plus className="size-4" /> <span className="hidden sm:inline">New chat</span>
+            <button onClick={newChat} className={cn(btn.icon, 'rounded-full sm:hidden')} aria-label="New chat">
+              <Plus />
             </button>
             <button
               onClick={() => (window.matchMedia('(min-width: 1280px)').matches ? toggleEvidence() : setMobileEvidence(true))}
-              className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
-                evidenceOpen ? 'xl:bg-accent xl:text-foreground' : 'hover:bg-accent',
-                'text-muted-foreground hover:text-foreground',
-              )}
+              className={cn(btn.ghost, 'rounded-full', evidenceOpen && 'xl:text-foreground')}
               aria-pressed={evidenceOpen}
+              title={evidenceOpen ? 'Hide the passages beside the answer' : 'Show the passages beside the answer'}
             >
-              <FileSearch className="size-4" />
-              <span className="hidden sm:inline">Evidence</span>
-              {evidenceSources.length > 0 && (
-                <span className="rounded-[3px] bg-highlight px-1 font-mono text-[10px] font-semibold text-foreground">{evidenceSources.length}</span>
-              )}
+              <FileSearch />
+              <span className="hidden md:inline">Sources</span>
+              {evidenceSources.length > 0 && <span className="slip-n !h-[18px] !min-w-[18px]">{evidenceSources.length}</span>}
             </button>
           </div>
         </div>
 
         {/* Messages */}
-        <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+        <div ref={scrollRef} onScroll={() => { onScroll(); if (thread) setThread(null) }} onMouseOver={traceCite} onMouseLeave={traceCite} data-margin={evidenceOpen ? 'open' : undefined} className="relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
           {restoring ? (
-            <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
-              {[60, 85, 45].map((w, i) => (
-                <div key={i} className={cn('h-12 animate-pulse rounded-xl bg-muted', i % 2 === 0 && 'ml-auto')} style={{ width: `${w}%` }} />
+            <div className="mx-auto max-w-[47rem] space-y-4 px-5 py-14 sm:px-8" aria-busy="true">
+              <div className="mb-8 h-10 w-3/4 animate-pulse rounded-lg border-[1.5px] border-dashed border-border" />
+              {[100, 94, 97, 62].map((w, i) => (
+                <div key={i} className="h-4 animate-pulse rounded bg-muted" style={{ width: `${w}%`, animationDelay: `${i * 110}ms` }} />
               ))}
             </div>
           ) : messages.length === 0 && (collectionId || params.has('collection')) ? (
@@ -792,16 +795,17 @@ export default function ChatContent() {
               onRetryBrief={retryBrief}
             />
           ) : (
-            <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
+            <div className="ask-turns mx-auto max-w-[47rem] space-y-8 px-5 pb-16 pt-12 sm:px-8">
               {briefState.status === 'ready' && doc && <BriefCard brief={briefState.artifact.payload} doc={doc} />}
               {messages.map((m) =>
                 m.role === 'user' ? (
-                  <UserMessage key={m.id} message={m} />
+                  <UserMessage key={m.id} message={m} first={m.id === messages[0].id} />
                 ) : (
                   <AssistantMessage
                     key={m.id}
                     message={m}
                     selected={evidenceMsg?.id === m.id}
+                    evidence={evidenceOpen && evidenceMsg?.id === m.id}
                     isLast={m.id === lastAssistantId}
                     onShowSources={() => showEvidence(m.id)}
                     onCite={(n) => showEvidence(m.id, n)}
@@ -827,7 +831,7 @@ export default function ChatContent() {
                 setAtBottom(true)
                 scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
               }}
-              className="sticky bottom-4 left-1/2 mx-auto flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
+              className="sticky bottom-4 left-1/2 mx-auto flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[13px] text-ink-foreground shadow-float animate-in fade-in-0 slide-in-from-bottom-2"
             >
               <ArrowDown className="size-3.5" /> Latest
             </button>
@@ -835,7 +839,7 @@ export default function ChatContent() {
         </div>
 
         {/* Composer */}
-        <div className="border-t border-transparent px-3 pb-3 pt-2 sm:px-5 sm:pb-4">
+        <div className="relative px-3 pb-3 sm:px-8 sm:pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-14 before:bg-linear-to-t before:from-background before:to-transparent">
           {handsFree && <HandsFreePanel state={handsFree} heard={heard} onEnd={endHandsFree} />}
           {!handsFree && speech === 'speaking' && (
             <div className="mx-auto mb-2 flex w-full max-w-3xl justify-center">
@@ -862,7 +866,7 @@ export default function ChatContent() {
           docId={docId}
           onPick={(n) => setFocus({ n, nonce: Date.now() })}
           onClose={() => toggleEvidence(false)}
-          className="hidden w-[380px] shrink-0 border-l border-border bg-surface xl:flex"
+          className="margin hidden w-[clamp(22rem,28vw,27rem)] shrink-0 xl:flex"
         />
       )}
 
@@ -871,8 +875,7 @@ export default function ChatContent() {
         <SheetContent side="bottom" className="xl:hidden">
           <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border" />
           <div className="flex items-center gap-2 px-5 pb-2 pt-3">
-            <FileSearch className="size-4 text-muted-foreground" />
-            <SheetTitle>Evidence</SheetTitle>
+            <SheetTitle className="font-display text-[1.5rem]">Where it came from</SheetTitle>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
             {evidenceSources.length ? (
@@ -887,6 +890,11 @@ export default function ChatContent() {
         </SheetContent>
       </Sheet>
     </div>
+      {thread && (
+        <svg className="pointer-events-none fixed inset-0 z-40 size-full" aria-hidden="true">
+          <path key={thread} d={thread} pathLength={1} className="draw-line fill-none" stroke="var(--brand)" strokeWidth="1.75" style={{ animationDuration: '420ms' }} />
+        </svg>
+      )}
       {mapOn && doc && (
         <Sheet open={mapOpen} onOpenChange={setMapOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(1280px,96vw)]" showCloseButton={false}>
@@ -956,79 +964,36 @@ function EmptyChat({
   brief: ArtifactState<DocBrief> | null
   onRetryBrief: () => void
 }) {
-  const briefReady = brief?.status === 'ready' && doc
-  if (briefReady) {
-    return (
-      <div className="px-5 py-12 sm:px-8">
-        <div className="mx-auto w-full max-w-2xl">
-          <EmptyChatHeader doc={doc} />
-          <BriefBody brief={brief.artifact.payload} doc={doc} onAsk={onPick} onFill={onFill} />
-        </div>
-      </div>
-    )
-  }
   return (
-    <div className="flex min-h-full flex-col justify-center px-5 py-12 sm:px-8">
-      <div className="mx-auto w-full max-w-2xl">
-        <EmptyChatHeader doc={doc} />
-        {brief && brief.status !== 'idle' ? (
-          <BriefProgress state={brief} onRetry={onRetryBrief} />
+    <div className="mx-auto grid w-full max-w-[66rem] gap-x-14 gap-y-8 px-5 py-12 sm:px-8 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] lg:py-16">
+      <Tilt className="hidden self-start md:sticky md:top-12 md:block">
+        {doc ? <Cover doc={doc} className="drop-in cover-on w-full" /> : <span className="aspect-[1/1.32] w-full animate-pulse rounded-md border-[1.5px] border-dashed border-border" />}
+      </Tilt>
+      <div className="min-w-0">
+        {doc ? (
+          <>
+            <h1 className="font-display text-[clamp(1.9rem,1.2rem+2.2vw,3.1rem)] [overflow-wrap:anywhere]">
+              <Rise text={titleOf(doc.filename).replace(/\*/g, '')} />
+            </h1>
+            <p className="mt-3 text-[15px] text-muted-foreground">{plural(doc.pages, 'page')}, read and ready. Ask it anything.</p>
+          </>
         ) : (
-          doc?.summary && (
-            <blockquote className="mt-7 border-l-2 border-evidence pl-4 text-[14px] leading-relaxed text-muted-foreground">
-              <span className="line-clamp-3">{doc.summary}</span>
-            </blockquote>
-          )
+          <div className="h-14 w-2/3 animate-pulse rounded-lg border-[1.5px] border-dashed border-border" />
         )}
-        <GenericStarters onPick={onPick} onFill={onFill} />
+        {brief?.status === 'ready' && doc ? (
+          <BriefBody brief={brief.artifact.payload} doc={doc} onAsk={onPick} onFill={onFill} />
+        ) : (
+          <>
+            {brief && brief.status !== 'idle' ? (
+              <BriefProgress state={brief} onRetry={onRetryBrief} />
+            ) : (
+              doc?.summary && <p className="mt-7 line-clamp-3 border-l-2 border-evidence pl-4 text-[15px] leading-relaxed text-muted-foreground">{wholeWords(doc.summary)}</p>
+            )}
+            <Openings items={SUGGESTIONS.map((x) => x.prompt)} onPick={onPick} onFill={onFill} />
+          </>
+        )}
       </div>
     </div>
-  )
-}
-
-function EmptyChatHeader({ doc }: { doc?: DocumentItem }) {
-  return (
-    <>
-      <p className="label-mono">Asking</p>
-      {doc ? (
-        <div className="mt-3 flex items-start gap-4">
-          <FileBadge filename={doc.filename} type={doc.fileType} size="lg" />
-          <div className="min-w-0">
-            <h1 className="truncate font-display text-[clamp(1.5rem,1.1rem+1.3vw,2.1rem)]">{stripExt(doc.filename)}</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {plural(doc.pages, 'page')} · {plural(doc.chunks, 'passage')} indexed · answers cite their passages
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 h-14 w-2/3 animate-pulse rounded-lg bg-muted" />
-      )}
-    </>
-  )
-}
-
-function GenericStarters({ onPick, onFill }: { onPick: (p: string) => void; onFill: (p: string) => void }) {
-  return (
-    <>
-      <p className="label-mono mt-10">Start with</p>
-      <ul className="mt-3 divide-y divide-border border-y border-border">
-        {SUGGESTIONS.map((s, i) => (
-          <li key={s.title} className="group flex items-center animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both" style={{ animationDelay: `${i * 50}ms` }}>
-            <button onClick={() => onPick(s.prompt)} className="flex min-w-0 flex-1 flex-col gap-0.5 py-3 text-left sm:flex-row sm:items-baseline sm:gap-4">
-              <span className="shrink-0 text-sm font-medium sm:w-28">{s.title}</span>
-              <span className="text-sm text-muted-foreground transition-colors group-hover:text-foreground sm:truncate">{s.prompt}</span>
-            </button>
-            <button
-              onClick={() => onFill(s.prompt)}
-              className="ml-2 shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-              title="Edit before asking"
-            >
-              Edit
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
   )
 }
 

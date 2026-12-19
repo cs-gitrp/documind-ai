@@ -12,15 +12,16 @@ import { useWorkspace } from '@/lib/workspace'
 import { driveConfigured, pickFromDrive, preloadDrive } from '@/lib/google-drive'
 import { dropboxConfigured, dropboxReady, pickFromDropbox, preloadDropbox } from '@/lib/dropbox'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { FileBadge, LogoMark } from '@/components/shared/brand'
+import { FileBadge } from '@/components/shared/brand'
+import { Cover, titleOf } from '@/components/documents/cover'
 import { AppIcon } from '@/components/connectors/app-icon'
 import { Rise } from '@/components/shared/rise'
 import { DotField } from './dot-field'
 
 /** Where the apps float around the greeting (percent of the stage), left side then right side. */
 const SPOTS = [
-  { x: 9, y: 20 }, { x: 6, y: 50 }, { x: 10, y: 79 }, { x: 22, y: 91 },
-  { x: 91, y: 18 }, { x: 94, y: 49 }, { x: 90, y: 78 }, { x: 78, y: 91 },
+  { x: 12, y: 16 }, { x: 6, y: 40 }, { x: 13, y: 62 },
+  { x: 88, y: 15 }, { x: 94, y: 39 }, { x: 87, y: 61 },
 ]
 const FLOATING = ['notion', 'drive', 'dropbox', 'linear', 'atlassian', 'extension', 'web', 'github']
 const LABEL: Record<string, string> = {
@@ -101,7 +102,7 @@ export function NewChatHome({
   }
 
   const chosen = scope.map((id) => documents.find((d) => d.id === id)).filter(Boolean) as DocumentItem[]
-  const recent = ready.filter((d) => !scope.includes(d.id)).slice(0, 4)
+  const recent = ready.filter((d) => !scope.includes(d.id)).slice(0, 7)
   const floating = FLOATING.filter((id) => byId[id]).slice(0, SPOTS.length)
 
   return (
@@ -133,27 +134,23 @@ export function NewChatHome({
         })}
       </div>
 
-      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-8 sm:px-6">
-        <div className="mb-6 text-center">
-          <span className="nc-mark mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl border border-border bg-card shadow-raised">
-            <LogoMark className="size-6" />
-          </span>
-          <h1 className="font-display text-[clamp(1.6rem,1.1rem+1.6vw,2.3rem)] tracking-tight"><Rise text="What would you like to *know?*" /></h1>
-          <p className="mt-2 text-[15px] text-muted-foreground">
-            Ask across your documents{appsOn.length ? ' and connected apps' : ''}, or add what this chat should focus on.
-          </p>
+      <div className={cn('relative z-10 mx-auto flex w-full max-w-[50rem] flex-1 flex-col justify-center px-4 pt-8 sm:px-6', recent.length ? 'pb-36' : 'pb-16')}>
+        <div className="mb-9 text-center">
+          <h1 className="page-title">
+            <Rise text={'What would you\nlike to *know?*'} />
+          </h1>
         </div>
 
         {/* what this chat covers */}
-        <div className="mb-2.5 flex flex-wrap items-center gap-1.5" aria-label="This chat covers">
+        <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5" aria-label="This chat covers">
           {chosen.length === 0 ? (
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium shadow-soft">
+            <span className="inline-flex h-8 items-center gap-2 px-2 text-[13.5px] text-muted-foreground">
               <Library className="size-3.5 text-muted-foreground" /> All your documents
               <span className="tabular-nums text-muted-foreground">{ready.length}</span>
             </span>
           ) : (
             chosen.map((d) => (
-              <span key={d.id} className="inline-flex h-8 max-w-[16rem] items-center gap-1.5 rounded-full border border-ink/25 bg-card pl-1.5 pr-1 text-xs font-medium shadow-soft">
+              <span key={d.id} className="inline-flex h-10 max-w-[18rem] items-center gap-2 rounded-full border border-border bg-card pl-2.5 pr-1.5 text-[13.5px] font-medium shadow-soft animate-in fade-in-0 slide-in-from-bottom-4">
                 {d.status === 'indexed' ? <FileBadge filename={d.filename} type={d.fileType} size="sm" /> : <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
                 <span className="truncate">{d.filename}</span>
                 <button onClick={() => onScope(scope.filter((x) => x !== d.id))} className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Remove ${d.filename}`}>
@@ -173,7 +170,7 @@ export function NewChatHome({
         {composer}
 
         {/* ways to add */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-1">
           <AddButton icon={<Paperclip className="size-3.5" />} label="Upload" onClick={() => fileRef.current?.click()} />
           {urlOn && <AddButton icon={<Link2 className="size-3.5" />} label="Link" onClick={() => setPicker('link')} />}
           {driveOn && <AddButton icon={<AppIcon id="drive" size="sm" className="size-4 border-0 bg-transparent shadow-none [&_svg]:size-3.5" />} label="Drive" onClick={fromDrive} />}
@@ -193,21 +190,19 @@ export function NewChatHome({
           />
         </div>
 
-        {recent.length > 0 && (
-          <div className="mt-6">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Recent documents</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {recent.map((d) => (
-                <button key={d.id} onClick={() => add(d.id)} className="group flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm shadow-soft transition-colors hover:border-ink/25 hover:bg-card">
-                  <FileBadge filename={d.filename} type={d.fileType} size="sm" />
-                  <span className="min-w-0 flex-1 truncate">{d.filename}</span>
-                  <Plus className="size-3.5 text-muted-foreground transition-transform group-hover:rotate-90 group-hover:text-foreground" />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* your documents, in hand: take one and this chat is about it */}
+      {recent.length > 0 && (
+        <div className="hand" role="group" aria-label="Your latest documents">
+          {recent.map((d, i) => (
+            <button key={d.id} onClick={() => add(d.id)} className="hand-card" style={{ ['--n' as string]: i - (recent.length - 1) / 2, ['--i' as string]: i }} aria-label={`Ask about ${d.filename}`}>
+              <span className="hand-name">{titleOf(d.filename)}</span>
+              <Cover doc={d} />
+            </button>
+          ))}
+        </div>
+      )}
 
       <AddDialog picker={picker} onClose={() => setPicker(null)} ready={ready} scope={scope} onScope={onScope} onAdded={added} />
     </div>
@@ -216,7 +211,7 @@ export function NewChatHome({
 
 function AddButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground shadow-soft transition-colors hover:border-ink/25 hover:text-foreground">
+    <button onClick={onClick} className="inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
       {icon} {label}
     </button>
   )
@@ -254,8 +249,8 @@ function AddDialog({
   return (
     <Dialog open={!!picker} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
-        <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
-        <DialogDescription className="text-xs">
+        <DialogTitle className="font-display text-[1.6rem]">{title}</DialogTitle>
+        <DialogDescription>
           {picker === 'notion' ? 'The page is imported, so answers can cite it.' : picker === 'link' ? 'DocuMind fetches it safely and adds it to this chat.' : 'Choose what this chat should answer from.'}
         </DialogDescription>
         {picker === 'link' ? (

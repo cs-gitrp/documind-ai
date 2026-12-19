@@ -1,10 +1,10 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ChartLine, Check, ChevronDown, Copy, ExternalLink, FileSearch, Info, ScanText, ShieldAlert, Table2, X } from 'lucide-react'
+import { ChartLine, Check, ChevronDown, Copy, ExternalLink, Info, ScanText, ShieldAlert, Table2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/lib/workspace'
-import { isDriveUrl, isNotionUrl } from '@/lib/format'
+import { isDriveUrl, isNotionUrl, wholeWords } from '@/lib/format'
 
 /** m:ss (or h:mm:ss) for a moment in a video. */
 export function clock(seconds: number): string {
@@ -87,7 +87,7 @@ export function SourceMap({
   totalChunks: number
   onPick: (n: number) => void
 }) {
-  if (!totalChunks || !sources.length) return null
+  if (totalChunks < 8 || !sources.length) return null // too short to need a map
   const cells = Math.min(totalChunks, 48)
   const perCell = totalChunks / cells
   const marks = new Map<number, number>() // cell -> first citation number
@@ -96,11 +96,7 @@ export function SourceMap({
     if (!marks.has(cell)) marks.set(cell, i + 1)
   })
   return (
-    <div className="mb-4 rounded-lg border border-border bg-card p-3 shadow-soft">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="label-mono">Where in the document</span>
-        <span className="font-mono text-[10px] text-muted-foreground">{totalChunks} passages</span>
-      </div>
+    <div className="mb-6">
       <div className="mt-5 flex h-7 items-end gap-[2px]" role="list" aria-label="Cited passage positions">
         {Array.from({ length: cells }).map((_, c) => {
           const n = marks.get(c)
@@ -120,9 +116,9 @@ export function SourceMap({
           )
         })}
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[9px] text-muted-foreground">
-        <span>start</span>
-        <span>end</span>
+      <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
+        <span>first page</span>
+        <span>last page</span>
       </div>
     </div>
   )
@@ -235,13 +231,11 @@ export function EvidenceList({
           refs.current[i] = el
         }}
         style={{ ['--i' as string]: i }}
-        className={cn(
-          'stagger-in rounded-xl border bg-card p-4 shadow-soft transition-[border-color,box-shadow] duration-300',
-          flash === i + 1 ? 'border-ink/50 shadow-raised' : 'border-border',
-        )}
+        data-slip={i + 1}
+        className={cn('sheet slip stagger-in', flash === i + 1 && 'slip-flash')}
       >
         <div className="flex items-center gap-2">
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-highlight px-1 font-mono text-[11px] font-semibold text-foreground">
+          <span className="slip-n shrink-0">
             {i + 1}
           </span>
           {(() => {
@@ -305,11 +299,11 @@ export function EvidenceList({
           {viewer?.canOpen(s.docId) && (
             <button
               onClick={() => viewer.open({ docId: s.docId, page: s.page, chunkId: s.chunkId, quotes: focusQuotes(i + 1, s.text, answer, claims) })}
-              className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={`View passage ${i + 1} on page ${s.page}`}
               title="See it highlighted on the original page"
             >
-              <ScanText className="size-3.5" /> View on page
+              <ScanText className="size-3.5" /> <span className="sr-only">View on page</span>
             </button>
           )}
           {(s.docId || viewer?.docId) && s.chunkId != null && (
@@ -328,22 +322,19 @@ export function EvidenceList({
             {copied === i ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           </button>
         </div>
+        <p className="mt-2.5 text-[13.5px] leading-[1.6]">
+          <Highlighted text={s.text.length >= 295 ? wholeWords(s.text) : s.text} terms={terms} />
+        </p>
         {s.origin === 'brief' ? (
           <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[10.5px] font-medium text-foreground/80"
              title="The document brief cites this passage for the sentence above; it was checked against the text when the brief was made, not found by a search.">
             <span className="size-1.5 rounded-full bg-evidence" /> Cited by the brief · chunk #{s.chunkId}
           </p>
         ) : (<>
-        <div className="mt-3 flex items-center gap-3">
-          <ScoreMeter value={m.value} className="flex-1" />
-          <span
-            className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-medium', m.tone)}
-            title="From the rerank score: 0.50 and up is strong, 0.15 and up is partial. It measures relevance, not whether the answer is true."
-          >
-            <span className={cn('size-1.5 rounded-full', m.dot)} />
-            {m.label}
-          </span>
-        </div>
+        <details className="mt-3">
+          <summary className="flex items-center gap-3 text-[12px] text-muted-foreground hover:text-foreground" title="From the rerank score: 0.50 and up is strong, 0.15 and up is partial. It measures relevance, not whether the answer is true.">
+            <ScoreMeter value={m.value} className="max-w-20" /> {m.label}
+          </summary>
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-surface-2/60 px-2 py-1 font-mono text-[10.5px]">
           <Stat label="rerank" value={s.rerankScore.toFixed(3)} hint="Cross-encoder relevance to the question, 0 to 1. The match label comes from this." />
           {s.rrfScore > 0 && (
@@ -355,11 +346,8 @@ export function EvidenceList({
           <span className="text-border">│</span>
           <Stat label="chunk" value={`#${s.chunkId}`} hint="Passage number in reading order (where it sits in the document)." />
         </div>
+        </details>
         </>)}
-        <p className="mt-3 text-[13px] leading-relaxed text-foreground/85">
-          <Highlighted text={s.text} terms={terms} />
-          {s.text.length >= 295 && <span className="text-muted-foreground">…</span>}
-        </p>
       </li>
     )
   }
@@ -377,15 +365,12 @@ export function EvidenceList({
       ) : null}
 
       <div className="flex items-center justify-between">
-        <span className="label-mono">{grouped && usedIdx.length ? `Used in the answer · ${usedIdx.length}` : `Passages searched · ${sources.length}`}</span>
-        <span className="font-mono text-[10px] text-muted-foreground" title="Hybrid search (BM25 + vectors, fused with RRF), then a cross-encoder rerank">
-          hybrid → rerank
-        </span>
+        <span className="text-[13px] text-muted-foreground" title="Hybrid search (BM25 + vectors, fused with RRF), then a cross-encoder rerank">{grouped && usedIdx.length ? `${usedIdx.length} used in the answer` : `${sources.length} passages searched`}</span>
       </div>
 
       {grouped ? (
         <>
-          {usedIdx.length > 0 && <ol className="space-y-3">{usedIdx.map(card)}</ol>}
+          {usedIdx.length > 0 && <ol className="space-y-4">{usedIdx.map(card)}</ol>}
           {otherIdx.length > 0 && (
             <>
               <button
@@ -394,7 +379,7 @@ export function EvidenceList({
                 aria-expanded={showOthers}
               >
                 <span>
-                  {usedIdx.length ? 'Also searched, not cited' : 'Nearest passages'} · {otherIdx.length}
+                  {usedIdx.length ? `${otherIdx.length} more were read, and not used` : `The ${otherIdx.length} nearest passages`}
                 </span>
                 <ChevronDown className={cn('size-3.5 transition-transform', showOthers && 'rotate-180')} />
               </button>
@@ -406,11 +391,12 @@ export function EvidenceList({
         <ol className="space-y-3">{sources.map((_, i) => card(i))}</ol>
       )}
 
-      <p className="px-1 pt-1 text-[11px] leading-relaxed text-muted-foreground">
-        <span className="font-mono">rerank</span> is the cross-encoder score the match label comes from (0.50+ strong, 0.15+
-        partial); <span className="font-mono">rrf</span> is the hybrid-search fusion score before reranking. Both measure
-        relevance, not truth: Agent mode’s self-check verifies each claim against these passages.
-      </p>
+      <details className="px-1 pt-1 text-[12px] leading-relaxed text-muted-foreground">
+        <summary className="cursor-pointer hover:text-foreground">How were these found?</summary>
+        <p className="mt-2">
+          Search by word and by meaning, put in order by a second model. <span className="font-mono">rerank</span> is that model’s score, where the match label comes from (0.50 and up strong, 0.15 and up partial); <span className="font-mono">rrf</span> is the score before it. Both measure relevance, not truth: Agent mode checks each claim against these passages.
+        </p>
+      </details>
     </div>
   )
 }
@@ -440,39 +426,26 @@ export function EvidencePanel({
 }) {
   return (
     <aside className={cn('flex min-h-0 flex-col', className)} aria-label="Evidence">
-      <div className="flex items-center gap-2 border-b border-border px-5 py-3.5">
-        <FileSearch className="size-4 text-muted-foreground" />
-        <h2 className="text-sm font-medium">Evidence</h2>
-        {sources.length > 0 && (
-          <span className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{sources.length}</span>
-        )}
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-5">
+        <h2 className="text-[14px] font-medium">Where it came from</h2>
         {onClose && (
           <button onClick={onClose} className="ml-auto rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Hide evidence">
             <X className="size-4" />
           </button>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 scrollbar-thin">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-5 scrollbar-thin">
         {sources.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <div className="w-40 space-y-2 rounded-lg border border-border bg-card p-3 shadow-soft" aria-hidden="true">
-              <span className="block h-1.5 w-full rounded-full bg-border" />
-              <span className="block h-1.5 w-11/12 rounded-full bg-highlight" />
-              <span className="block h-1.5 w-4/5 rounded-full bg-border" />
-              <span className="block h-1.5 w-2/3 rounded-full bg-border" />
+          <div className="pt-6">
+            <div className="rounded-[3px] border-[1.5px] border-dashed border-foreground/20 p-5" aria-hidden="true">
+              {[70, 100, 94, 58].map((w, i) => (
+                <span key={i} className={cn('mt-2.5 block h-1.5 rounded-full first:mt-0', i === 1 ? 'bg-highlight' : 'bg-border')} style={{ width: `${w}%` }} />
+              ))}
             </div>
-            <p className="text-sm font-medium">Passages appear here</p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              After each answer you’ll see exactly which parts of the document it used, ranked by relevance.
-            </p>
+            <p className="mt-5 text-[14px] leading-relaxed text-muted-foreground">The exact passages behind each answer are laid out here, so you can check them.</p>
           </div>
         ) : (
           <>
-            {question && (
-              <p className="mb-3 line-clamp-2 text-xs text-muted-foreground">
-                For: <span className="text-foreground">“{question}”</span>
-              </p>
-            )}
             {onPick && <SourceMap sources={sources.filter((s) => !s.docId || s.docId === docId)} totalChunks={totalChunks} onPick={onPick} />}
             <EvidenceList sources={sources} question={question} answer={answer} claims={claims} focus={focus} />
           </>

@@ -1,0 +1,63 @@
+/* ── Ask: the question is the headline, the answer is the article, the evidence is in the margin ── */
+
+/* the question */
+.ask-q { border-top: 1px solid var(--border); padding-top: 2.4rem; }
+.ask-turns > :first-child.ask-q, .ask-q-first { border-top: 0; padding-top: 0; }
+.ask-q h2 { font-weight: 600; letter-spacing: -0.03em; line-height: 1.12; text-wrap: pretty; overflow-wrap: anywhere; }
+
+/* the answer */
+.ask-a .prose-answer { font-size: 1.03rem; line-height: 1.72; }
+.ask-a .prose-answer > p:first-child { font-size: 1.14rem; line-height: 1.62; letter-spacing: -0.006em; }
+.ask-a .prose-answer .table-wrap { border-radius: 14px; }
+.ask-a .prose-answer table { font-size: 0.92rem; }
+.ask-a .prose-answer th { font-weight: 500; color: var(--muted-foreground); background: transparent; border-bottom-color: var(--foreground); }
+.ask-a .prose-answer .table-wrap:has(table) { border-inline: 0; border-radius: 0; border-block-color: var(--foreground); }
+
+/* while it looks: pages turning under the highlighter */
+.leafing { position: relative; width: 42px; height: 54px; perspective: 260px; flex: none; }
+.leafing i { position: absolute; inset: 0; border-radius: 2px 4px 4px 2px; background: var(--paper); box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 25%), var(--shadow-sm); transform-origin: 0 50%; overflow: hidden; }
+.leafing i::before { content: ''; position: absolute; inset: 20% 16%; background: repeating-linear-gradient(oklch(0.2 0.01 70 / 22%) 0 2px, transparent 2px 7px); }
+.leafing i::after { content: ''; position: absolute; left: 14%; right: 14%; top: calc(20% + 13px); height: 6px; background: var(--paper-mark); mix-blend-mode: multiply; transform-origin: 0 50%; animation: leaf-mark 1.6s ease-in-out infinite; }
+.leafing i:nth-child(n + 2) { animation: leaf 1.6s cubic-bezier(0.5, 0, 0.2, 1) infinite; backface-visibility: hidden; }
+.leafing i:nth-child(3) { animation-delay: 0.8s; }
+@keyframes leaf { 0%, 20% { transform: rotateY(0); } 70%, 100% { transform: rotateY(-170deg); } }
+@keyframes leaf-mark { 0%, 12% { transform: scaleX(0); } 60%, 100% { transform: scaleX(1); } }
+
+/* the margin: slips of paper */
+.slip { position: relative; padding: 1rem 1.05rem 0.9rem 1.25rem; border-radius: 3px; box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 12%), var(--shadow-md); transition: transform 420ms var(--ease-out-expo), box-shadow 320ms; }
+.slip::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: 3px 0 0 3px; background: var(--paper-mark); transition: width 320ms var(--ease-out-expo), background 320ms; }
+.slip:is([data-lit], .slip-flash) { transform: translateX(-8px); box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 12%), var(--shadow-lg); }
+.slip:is([data-lit], .slip-flash)::before { width: 6px; background: oklch(0.6 0.19 38); }
+.slip-n { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem; padding: 0 0.3rem; border-radius: 4px; background: var(--paper-mark); font: 600 11.5px/1 var(--font-mono); color: var(--paper-ink); }
+.slip details > summary { list-style: none; cursor: pointer; }
+.slip details > summary::-webkit-details-marker { display: none; }
+/* the slip itself answers the hover, so the floating copy would only be in the way */
+@media (min-width: 1280px) { [data-margin='open'] article[data-evidence] .cite-tip { display: none !important; } }
+
+.threads { transition: width 420ms var(--ease-out-expo); }
+
+/* ── the composer ── */
+.composer { border-radius: 24px; border: 1px solid var(--border); background: var(--card); box-shadow: var(--shadow-lg); transition: border-color 250ms, box-shadow 350ms; }
+.composer:focus-within { border-color: color-mix(in oklch, var(--brand) 60%, var(--border)); }
+.composer textarea { caret-color: var(--brand); }
+.mode-row { position: relative; display: flex; isolation: isolate; }
+
+/* ── a new chat: your documents, held like a hand of cards ── */
+.hand { position: absolute; inset: auto 0 0; height: 0; pointer-events: none; }
+.hand-card { --x: 122px; pointer-events: auto; position: absolute; left: 50%; bottom: 0; width: 156px; cursor: pointer; transform: translateX(calc(-50% + var(--n) * var(--x))) translateY(calc(60% + max(var(--n), -1 * var(--n)) * 11px)) rotate(calc(var(--n) * 3.6deg)); transform-origin: 50% 120%; transition: transform 520ms var(--ease-out-expo), opacity 300ms; animation: deal 900ms calc(var(--i) * 70ms + 260ms) linear(0, 0.4 14%, 0.9 30%, 1.04 44%, 1.01 64%, 1) backwards; }
+@keyframes deal { from { transform: translateX(-50%) translateY(150%) rotate(0deg); } }
+.hand-card:is(:hover, :focus-visible) { transform: translateX(calc(-50% + var(--n) * var(--x))) translateY(12%) rotate(0deg) scale(1.05); z-index: 10; }
+.hand-name { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 6px; max-width: 15rem; padding: 5px 12px; border-radius: 99px; background: var(--ink); color: var(--ink-foreground); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 200ms, translate 300ms var(--ease-out-expo); }
+.hand-card:is(:hover, :focus-visible) .hand-name { opacity: 1; translate: -50% 0; }
+@media (max-width: 767px) { .hand-card { --x: 58px; width: 108px; } }
+@media (max-height: 720px) { .hand { display: none; } }
+
+/* what's being asked, opened on the desk */
+.opening-line { display: flex; width: 100%; align-items: baseline; gap: 1rem; padding: 0.85rem 0; text-align: left; font-size: 1.05rem; line-height: 1.4; transition: color 200ms; }
+.opening-line > span:first-child { transition: transform 360ms var(--ease-out-expo); }
+.opening-line:hover { color: var(--brand); }
+.opening-line:hover > span:first-child { transform: translateX(6px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .leafing i, .leafing i::after, .hand-card { animation: none !important; }
+}

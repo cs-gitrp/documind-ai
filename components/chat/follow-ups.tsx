@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, CornerDownRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { getFollowups } from '@/lib/api'
 import { useFeature } from '@/lib/features'
 import type { FollowUps as FollowUpsData } from '@/lib/types'
@@ -65,22 +65,17 @@ export function FollowUps({
 
   return (
     <div ref={ref} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 scroll-mb-6">
-      <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <CornerDownRight className="size-3.5" />
-        {data.kind === 'recovery' ? 'The document doesn’t cover that. It does answer:' : 'Ask next'}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {data.questions.map((q) => (
-          <button
-            key={q}
-            onClick={() => onPick(q)}
-            className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-left text-[13px] text-foreground/85 shadow-soft transition-colors hover:border-ink/25 hover:text-foreground"
-          >
-            <span className="truncate">{q}</span>
-            <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-px group-hover:translate-x-px" />
-          </button>
+      <p className="mb-1 text-[13px] text-muted-foreground">{data.kind === 'recovery' ? 'The document doesn’t cover that. It does answer:' : 'You could ask next'}</p>
+      <ul>
+        {data.questions.map((q, i) => (
+          <li key={q} className="stagger-in border-b border-border last:border-0" style={{ ['--i' as string]: i }}>
+            <button onClick={() => onPick(q)} className="opening-line group !py-3">
+              <span className="min-w-0 flex-1">{q}</span>
+              <ArrowUpRight className="size-4 shrink-0 self-center text-muted-foreground transition-transform group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-brand" />
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }

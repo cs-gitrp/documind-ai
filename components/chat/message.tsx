@@ -9,6 +9,7 @@ import { removeFeedback, sendFeedback } from '@/lib/api'
 import { useFeature } from '@/lib/features'
 import { Speaker, canSpeak } from '@/lib/voice/speech'
 import type { ChatMessage, Feedback, FeedbackReason, GuardNotice } from '@/lib/types'
+import { Rise } from '@/components/shared/rise'
 import { Markdown } from './markdown'
 import { AgentTrace, SelfCheck } from './agent-trace'
 import { RouteChip } from './route-chip'
@@ -152,17 +153,19 @@ const TOOL_LABELS: Record<string, string> = {
   summarize_section: 'Read a page range',
 }
 
-export function UserMessage({ message }: { message: ChatMessage }) {
+/** What was asked, set as the headline of its answer. Long questions are set smaller. */
+export function UserMessage({ message, first }: { message: ChatMessage; first?: boolean }) {
+  const n = message.content.length
   return (
-    <div className="flex justify-end animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
-      <div className="max-w-[88%] rounded-2xl rounded-br-md bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed text-foreground sm:max-w-[78%]">
-        <p className="whitespace-pre-wrap break-words">{message.content}</p>
-        {message.spoken && (
-          <span className="mt-1 flex items-center justify-end gap-1 text-[10.5px] text-muted-foreground">
-            <Mic className="size-3" /> asked by voice
-          </span>
-        )}
-      </div>
+    <div className={cn('ask-q', first && 'ask-q-first')}>
+      <h2 className={cn('whitespace-pre-wrap', n < 70 ? 'text-[clamp(1.6rem,1.2rem+1.5vw,2.35rem)]' : n < 180 ? 'text-[clamp(1.35rem,1.1rem+0.9vw,1.75rem)]' : 'text-[1.12rem] !font-medium !leading-[1.45] !tracking-[-0.01em]')}>
+        {n < 180 ? <Rise text={message.content.replace(/\*/g, '')} /> : message.content}
+      </h2>
+      {message.spoken && (
+        <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <Mic className="size-3.5" /> asked out loud
+        </p>
+      )}
     </div>
   )
 }
@@ -173,14 +176,16 @@ function Working({ message }: { message: ChatMessage }) {
   const label = lastTool
     ? `${TOOL_LABELS[lastTool] || lastTool}…`
     : message.mode === 'agent'
-      ? 'Deciding which tools to use…'
-      : 'Searching the document…'
+      ? 'Working out what to look for…'
+      : 'Looking through the pages…'
   return (
-    <div className="flex items-center gap-3 py-1 text-sm text-muted-foreground" aria-live="polite">
-      <span className="relative h-3.5 w-14 overflow-hidden rounded-[3px] bg-border/60" aria-hidden="true">
-        <span className="absolute inset-y-0 w-1/2 rounded-[3px] bg-highlight animate-scan" />
+    <div className="flex items-center gap-5 py-2" aria-live="polite">
+      <span className="leafing" aria-hidden="true">
+        <i />
+        <i />
+        <i />
       </span>
-      <span>{label}</span>
+      <span className="pulse-text text-[16px] text-muted-foreground">{label}</span>
     </div>
   )
 }
@@ -188,6 +193,7 @@ function Working({ message }: { message: ChatMessage }) {
 export function AssistantMessage({
   message,
   selected,
+  evidence,
   onShowSources,
   onCite,
   onRegenerate,
@@ -198,6 +204,8 @@ export function AssistantMessage({
 }: {
   message: ChatMessage
   selected: boolean
+  /** its passages are the ones in the margin */
+  evidence?: boolean
   onShowSources: () => void
   onCite: (n: number) => void
   onRegenerate?: () => void
@@ -259,7 +267,7 @@ export function AssistantMessage({
   }
 
   return (
-    <article className="group animate-in fade-in-0 duration-300">
+    <article className="ask-a group animate-in fade-in-0 duration-300" data-evidence={evidence || undefined}>
       {saveTargets.length > 0 && <SaveAnswerDialog message={message} targets={saveTargets} open={saving} onOpenChange={setSaving} />}
       {message.route && <RouteChip route={message.route} onReask={message.status === 'streaming' ? undefined : onReask} />}
       {message.private && <PrivateBadge info={message.private} />}
@@ -358,19 +366,19 @@ export function AssistantMessage({
             <button
               onClick={onShowSources}
               className={cn(
-                'group/src mr-2 inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs transition-colors',
-                selected ? 'border-ink/30 bg-surface text-foreground' : 'border-border text-muted-foreground hover:border-ink/25 hover:text-foreground',
+                'group/src mr-2 inline-flex items-center gap-2.5 rounded-full border py-1.5 pl-2 pr-3 text-[13px] transition-colors',
+                selected ? 'border-foreground/25 text-foreground' : 'border-border text-muted-foreground hover:border-foreground/25 hover:text-foreground',
               )}
             >
               <span className="flex -space-x-1">
                 {sources.slice(0, 3).map((_, i) => (
-                  <span key={i} className="flex size-4 items-center justify-center rounded-[3px] bg-highlight font-mono text-[9px] font-semibold text-foreground ring-2 ring-background">
+                  <span key={i} className="slip-n !h-5 !min-w-5 !text-[10px] ring-2 ring-background">
                     {i + 1}
                   </span>
                 ))}
               </span>
               {sources.length} source{sources.length > 1 ? 's' : ''}
-              <span className="text-muted-foreground">· p.{pages.slice(0, 4).join(', ')}{pages.length > 4 ? '…' : ''}</span>
+              <span className="text-muted-foreground">page{pages.length > 1 ? 's' : ''} {pages.slice(0, 4).join(', ')}{pages.length > 4 ? '…' : ''}</span>
               <ChevronRight className="size-3 transition-transform group-hover/src:translate-x-0.5" />
             </button>
           )}
@@ -381,7 +389,7 @@ export function AssistantMessage({
                 (rating || asking) && 'sm:opacity-100',
               )}
             >
-              <button onClick={copy} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Copy answer" title="Copy">
+              <button onClick={copy} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-accent hover:text-foreground" aria-label="Copy answer" title="Copy">
                 {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
               </button>
               {message.serverId && message.status === 'done' && <PinButton target={{ kind: 'answer', messageId: message.serverId }} />}
@@ -389,7 +397,7 @@ export function AssistantMessage({
                 <>
                   <button
                     onClick={() => vote(1)}
-                    className={cn('inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', rating === 1 && 'bg-accent text-foreground')}
+                    className={cn('inline-flex size-8 items-center justify-center rounded-full hover:bg-accent hover:text-foreground', rating === 1 && 'bg-accent text-foreground')}
                     aria-label="Good answer"
                     aria-pressed={rating === 1}
                     title="Good answer"
@@ -398,7 +406,7 @@ export function AssistantMessage({
                   </button>
                   <button
                     onClick={() => vote(-1)}
-                    className={cn('inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', rating === -1 && 'bg-accent text-foreground')}
+                    className={cn('inline-flex size-8 items-center justify-center rounded-full hover:bg-accent hover:text-foreground', rating === -1 && 'bg-accent text-foreground')}
                     aria-label="Bad answer"
                     aria-pressed={rating === -1}
                     title="Bad answer"
@@ -415,7 +423,7 @@ export function AssistantMessage({
                     readerRef.current = sp
                     sp.feed(message.content, true)
                   }}
-                  className={cn('inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', reading && 'bg-accent text-foreground')}
+                  className={cn('inline-flex size-8 items-center justify-center rounded-full hover:bg-accent hover:text-foreground', reading && 'bg-accent text-foreground')}
                   aria-label={reading ? 'Stop reading aloud' : 'Read aloud'}
                   aria-pressed={reading}
                   title={reading ? 'Stop' : 'Read aloud'}
@@ -426,7 +434,7 @@ export function AssistantMessage({
               {saveTargets.length > 0 && !streaming && (
                 <button
                   onClick={() => setSaving(true)}
-                  className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground"
+                  className="inline-flex size-8 items-center justify-center rounded-full hover:bg-accent hover:text-foreground"
                   aria-label={saveLabel}
                   title={saveLabel}
                 >
@@ -434,7 +442,7 @@ export function AssistantMessage({
                 </button>
               )}
               {isLast && onRegenerate && (
-                <button onClick={onRegenerate} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground" aria-label="Regenerate" title="Regenerate">
+                <button onClick={onRegenerate} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-accent hover:text-foreground" aria-label="Regenerate" title="Regenerate">
                   <RotateCcw className="size-3.5" />
                 </button>
               )}
