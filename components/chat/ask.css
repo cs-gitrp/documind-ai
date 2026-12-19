@@ -33,7 +33,7 @@
 .mode-row { position: relative; display: flex; isolation: isolate; }
 
 /* ── a new chat: your documents, held like a hand of cards ── */
-.hand { position: absolute; inset: auto 0 0; height: 0; pointer-events: none; }
+.hand { position: absolute; inset: auto 0 0; z-index: 20; height: 0; pointer-events: none; } /* above the composer column (z-10), or its padding swallows the hover */
 .hand-card { --x: 122px; pointer-events: auto; position: absolute; left: 50%; bottom: 0; width: 156px; cursor: pointer; transform: translateX(calc(-50% + var(--n) * var(--x))) translateY(calc(60% + max(var(--n), -1 * var(--n)) * 11px)) rotate(calc(var(--n) * 3.6deg)); transform-origin: 50% 120%; transition: transform 520ms var(--ease-out-expo), opacity 300ms; animation: deal 900ms calc(var(--i) * 70ms + 260ms) linear(0, 0.4 14%, 0.9 30%, 1.04 44%, 1.01 64%, 1) backwards; }
 @keyframes deal { from { transform: translateX(-50%) translateY(150%) rotate(0deg); } }
 .hand-card:is(:hover, :focus-visible) { transform: translateX(calc(-50% + var(--n) * var(--x))) translateY(12%) rotate(0deg) scale(1.05); z-index: 10; }
