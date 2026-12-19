@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ArrowUpRight, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { GithubIcon } from '@/components/shared/brand'
-import { usePrefersReducedMotion } from '@/lib/motion'
+import { usePrefersReducedMotion, useReveal } from '@/lib/motion'
 import { ReportLink } from './news'
 
 /** The pages that end with the colophon: the ones you read, not the ones you work in. */
@@ -30,6 +30,7 @@ function LinkedinIcon({ className }: { className?: string }) {
  * crosses the paper, and ink stays written: scrolling back up doesn't take it away.
  */
 export function Colophon() {
+  const reveal = useReveal<HTMLParagraphElement>()
   return (
     <footer className="colophon" aria-labelledby="colophon-title">
       <div className="colophon-page">
@@ -38,7 +39,9 @@ export function Colophon() {
           <h2 id="colophon-title" className="colophon-title">
             Made by hand, <span className="accent-word">one page at a time.</span>
           </h2>
-          <p className="colophon-lede">Designed, written and built end to end by Chandan Singh.</p>
+          <p ref={reveal} className="colophon-lede">
+            Designed, written and built <span className="colophon-mark">end to end</span> by one person: <strong>Chandan Singh</strong>.
+          </p>
           <div className="colophon-ways" aria-label="Find Chandan">
             <a className="way" href={GITHUB} target="_blank" rel="noopener noreferrer me" aria-label="GitHub">
               <GithubIcon className="way-icon" />
@@ -53,9 +56,12 @@ export function Colophon() {
         </div>
 
         <div className="colophon-sign">
-          <p className="colophon-thanks">This is the last page. Thanks for reading.</p>
+          <p className="colophon-thanks">This page ends here. The curiosity doesn’t.</p>
           <Signature />
-          <p className="label-mono colophon-signed">Chandan Singh</p>
+          <p className="label-mono colophon-signed">
+            <span>Chandan Singh</span>
+            <span>Thanks for reading</span>
+          </p>
         </div>
       </div>
 
@@ -72,7 +78,9 @@ export function Colophon() {
             Report a problem <ArrowUpRight />
           </ReportLink>
         </nav>
-        <p className="colophon-type">Set in Geist and Newsreader, signed in Herr Von Muellerhoff.</p>
+        <p className="colophon-type">
+          Set in <span className="type-geist">Geist</span> and <span className="type-news">Newsreader</span>. Signed in <span className="type-sign">Herr Von Muellerhoff</span>.
+        </p>
       </div>
     </footer>
   )

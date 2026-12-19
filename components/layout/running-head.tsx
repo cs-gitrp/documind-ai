@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Popover } from '@base-ui/react/popover'
@@ -10,7 +10,6 @@ import { useWorkspace, type ServerState } from '@/lib/workspace'
 import { useTheme, type Theme } from '@/lib/theme'
 import { useFeatures } from '@/lib/features'
 import { useAccount } from '@/lib/account'
-import { getConnectors } from '@/lib/api'
 import { GithubIcon, Kbd, LogoMark, Wordmark, btn } from '@/components/shared/brand'
 import { MarkerRow } from '@/components/shared/marker'
 import { ReportLink, useNews } from './news'
@@ -42,38 +41,6 @@ function useNav() {
   return { main: of('main'), show: of('show'), more: of('more') }
 }
 
-/** How many apps are plugged in, for the little cord beside Connectors. Asked once the server is up, and again on leaving the page. */
-function useConnected(pathname: string) {
-  const on = useFeatures()?.features?.connectors
-  const { serverState } = useWorkspace()
-  const onPage = isActive(pathname, '/connectors')
-  const [count, setCount] = useState(0)
-  useEffect(() => {
-    if (!on || serverState !== 'ready' || onPage) return
-    let live = true
-    getConnectors().then((d) => live && setCount(d?.connectors.filter((c) => c.connected && !c.expired).length ?? 0))
-    return () => {
-      live = false
-    }
-  }, [on, serverState, onPage])
-  return count
-}
-
-/** A plugged-in cord from the patch board, with how many apps hang on it. Only there when something is connected. */
-function CordMark({ count }: { count: number }) {
-  return (
-    <span className="cord-mark" title={`${count} app${count === 1 ? '' : 's'} connected`}>
-      <svg viewBox="0 0 14 10" aria-hidden="true">
-        <path d="M1 8.5C4 8.5 4.5 3 8 3" />
-        <rect x="8" y="1" width="4" height="4" rx="1" />
-        <path d="M12 2.2h1.4M12 3.8h1.4" />
-      </svg>
-      <span className="tabular-nums">{count}</span>
-      <span className="sr-only"> connected</span>
-    </span>
-  )
-}
-
 export function useNewChat() {
   const router = useRouter()
   return () => {
@@ -88,7 +55,6 @@ export function useNewChat() {
 export function RunningHead({ onSearch }: { onSearch: () => void }) {
   const pathname = usePathname()
   const { main, show, more } = useNav()
-  const connected = useConnected(pathname)
   const newChat = useNewChat()
   const here = more.find((n) => isActive(pathname, n.href))
   const [menu, setMenu] = useState(false)
@@ -112,10 +78,9 @@ export function RunningHead({ onSearch }: { onSearch: () => void }) {
                 href={n.href}
                 transitionTypes={turnTo(pathname, n.href)}
                 aria-current={on ? 'page' : undefined}
-                className={cn('head-link inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[14px] transition-colors xl:px-3', on ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('head-link inline-flex items-center rounded-md px-2.5 py-1.5 text-[14px] transition-colors xl:px-3', on ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}
               >
                 {n.name}
-                {n.href === '/connectors' && connected > 0 && <CordMark count={connected} />}
               </Link>
             </span>
           )
