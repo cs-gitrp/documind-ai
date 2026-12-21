@@ -56,7 +56,7 @@ export function VoiceSetting() {
             onClick={() => choose(o.id)}
             aria-pressed={engine === o.id}
             className={cn(
-              'rounded-xl border bg-card p-4 text-left shadow-soft transition-all',
+              'rounded-2xl border bg-card p-4 text-left shadow-soft transition-all',
               engine === o.id ? 'border-ink/60 ring-3 ring-ink/8' : 'border-border hover:border-ink/25',
             )}
           >
@@ -64,11 +64,11 @@ export function VoiceSetting() {
               {o.label}
               {engine === o.id && <Check className="size-4" />}
             </span>
-            <span className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">{o.note}</span>
+            <span className="mt-1.5 block text-[13.5px] leading-relaxed text-muted-foreground">{o.note}</span>
           </button>
         ))}
       </div>
-      <div className="mt-3 flex min-h-8 items-center gap-3 text-xs text-muted-foreground" aria-live="polite">
+      <div className="mt-3 flex min-h-8 items-center gap-3 text-[13.5px] text-muted-foreground" aria-live="polite">
         {engine === 'natural' && status === 'loading' && (
           <>
             <Loader2 className="size-3.5 animate-spin" />
@@ -90,7 +90,7 @@ export function VoiceSetting() {
           </span>
         )}
         {engine === 'natural' && status === 'error' && <span className="text-destructive">Couldn’t load the natural voice ({error}). The system voice is used instead.</span>}
-        <button onClick={sample} className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-accent">
+        <button onClick={sample} className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-[13.5px] text-foreground hover:bg-accent">
           <Play className="size-3" /> Play a sample
         </button>
       </div>

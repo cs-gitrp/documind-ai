@@ -1,0 +1,69 @@
+/* DocuMind's cursor (site-cursor.tsx). While it's on screen the system one is hidden, except where you type. */
+html.dm-cursor,
+html.dm-cursor * { cursor: none !important; }
+html.dm-cursor :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"]), textarea, [contenteditable=""], [contenteditable="true"]) {
+  cursor: text !important;
+}
+
+.site-cursor {
+  /* the ink and its edge, opposite to the surface under the mouse (set from site-cursor.tsx) */
+  --cursor-ink: var(--foreground);
+  --cursor-edge: var(--background);
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483647;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+  contain: layout style;
+}
+.site-cursor .shape {
+  position: absolute;
+  overflow: visible;
+  opacity: 0;
+  scale: 0.6;
+  transition: opacity 110ms, scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1), translate 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* each shape is placed so its working point (the arrow's tip, the finger's tip, the palm) sits on the mouse */
+.site-cursor .arrow { width: 20px; height: 20px; left: -3.4px; top: -3.8px; transform-origin: 3.4px 3.8px; }
+.site-cursor .point { width: 17px; height: 21px; left: -6.75px; top: -1.3px; transform-origin: 6.75px 1.3px; }
+.site-cursor .grab,
+.site-cursor .grabbing { width: 17px; height: 21px; left: -9.5px; top: -12.6px; }
+
+.site-cursor[data-surface="light"] { --cursor-ink: oklch(0.22 0.01 70); --cursor-edge: oklch(0.99 0.004 85); }
+.site-cursor[data-surface="dark"] { --cursor-ink: oklch(0.96 0.008 85); --cursor-edge: oklch(0.17 0.006 70); }
+.site-cursor .arrow-body {
+  fill: var(--cursor-ink);
+  stroke: var(--cursor-edge);
+  stroke-width: 1.6px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.site-cursor .hand-body {
+  fill: var(--cursor-ink);
+  stroke: var(--cursor-edge);
+  stroke-width: 1.7px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  transition: fill 120ms, stroke 120ms;
+}
+.site-cursor .hand-crease { fill: none; stroke: var(--cursor-edge); stroke-width: 0.7px; stroke-linecap: round; }
+
+.site-cursor[data-shown="true"][data-kind="arrow"] .arrow,
+.site-cursor[data-shown="true"][data-kind="no"] .arrow,
+.site-cursor[data-shown="true"][data-kind="point"] .point,
+.site-cursor[data-shown="true"][data-kind="grab"] .grab,
+.site-cursor[data-shown="true"][data-kind="grabbing"] .grabbing { opacity: 1; scale: 1; }
+.site-cursor[data-kind="no"] .arrow { opacity: 0.4 !important; }
+
+/* a press: it dips. (No colour change: a vermilion hand vanished on a vermilion button.) */
+.site-cursor[data-down="true"] .shape { scale: 0.86 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-cursor .shape { transition: opacity 80ms; }
+}
+@media (pointer: coarse), (hover: none) {
+  .site-cursor { display: none; }
+}

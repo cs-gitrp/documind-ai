@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, CircleSlash, Search, SplitSquareHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CONFIG_META, CONFIG_ORDER, TYPE_LABELS, type AnswerReport, type Benchmark } from '@/lib/benchmark'
@@ -10,13 +10,24 @@ import { useReveal } from '@/lib/motion'
  * Every benchmark question with one mark per configuration: filled when that
  * configuration's top 5 held the evidence (number = rank), hollow when it missed.
  */
-export function QuestionExplorer({ data }: { data: Benchmark }) {
+export function QuestionExplorer({ data, show }: { data: Benchmark; /** open this one (pressed somewhere else on the page) */ show?: { id: string; nonce: number } | null }) {
   const ref = useReveal<HTMLElement>()
   const keys = CONFIG_ORDER.filter((k) => data.configs[k])
   const [type, setType] = useState('all')
   const [onlySplit, setOnlySplit] = useState(false)
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  useEffect(() => {
+    if (!show) return
+    setType('all')
+    setQ('')
+    setOnlySplit(false)
+    setAll(true)
+    setOpen(show.id)
+    const t = setTimeout(() => document.getElementById(`q-${show.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
+    return () => clearTimeout(t)
+  }, [show])
   const answers = useMemo(() => Object.fromEntries((data.answers?.details ?? []).map((d) => [d.id, d])), [data.answers])
 
   const scores = useMemo(() => {
@@ -43,21 +54,20 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
   })
 
   return (
-    <section ref={ref} className="reveal rounded-xl border border-border bg-card shadow-soft">
-      <header className="border-b border-border px-5 py-4">
-        <p className="label-mono">The questions</p>
-        <h3 className="mt-1.5 text-[15px] font-medium">Every question, and which configuration found its evidence</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          One mark per configuration, in pipeline order. Filled means the evidence was in the top 5 (the number is its rank); hollow means it was missed.
+    <section ref={ref} className="reveal">
+      <header className="pb-4">
+        <h3 className="font-display text-[clamp(1.5rem,1.15rem+1.1vw,2.05rem)]">Every question, and which way found it</h3>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          A filled mark means the right line was in the first five, and its number is where. A hollow one is a miss. Press a question for the line itself.
         </p>
         <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Filter questions…"
-              className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-2 text-sm outline-none focus:border-ink/40"
+              className="h-10 w-full rounded-full border border-border bg-card pl-9 pr-4 text-sm outline-none focus:border-foreground/30"
               aria-label="Filter questions"
             />
           </div>
@@ -67,17 +77,17 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
                 key={t}
                 onClick={() => setType(t)}
                 className={cn(
-                  'rounded-md px-2 py-1 text-xs transition-colors',
-                  type === t ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                  'rounded-full px-3 py-1 text-[13px] transition-colors',
+                  type === t ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                 )}
               >
                 {t === 'all' ? 'All' : TYPE_LABELS[t] || t}
               </button>
             ))}
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
             <input type="checkbox" checked={onlySplit} onChange={(e) => setOnlySplit(e.target.checked)} className="accent-[var(--ink)]" />
-            Only where configurations disagree
+            Only where they disagree
           </label>
         </div>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
@@ -89,17 +99,16 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
         </div>
       </header>
 
-      <ul className="max-h-[560px] divide-y divide-border overflow-y-auto scrollbar-thin">
-        {list.map((x) => {
+      <ul className="divide-y divide-border border-y border-border">
+        {(all || q || type !== 'all' || onlySplit ? list : list.slice(0, 10)).map((x) => {
           const s = scores[x.id]
           const isOpen = open === x.id
           return (
-            <li key={x.id}>
-              <button onClick={() => setOpen(isOpen ? null : x.id)} className="flex w-full items-start gap-3 px-5 py-3 text-left transition-colors hover:bg-surface" aria-expanded={isOpen}>
-                <span className="mt-0.5 w-9 shrink-0 font-mono text-[11px] text-muted-foreground">{x.id}</span>
+            <li key={x.id} id={`q-${x.id}`}>
+              <button onClick={() => setOpen(isOpen ? null : x.id)} className="flex w-full cursor-pointer items-start gap-4 py-3.5 text-left transition-colors hover:text-brand" aria-expanded={isOpen}>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm">{x.question}</span>
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                  <span className="block text-[15.5px] leading-snug">{x.question}</span>
+                  <span className="mt-1 block text-[13px] text-muted-foreground">
                     {TYPE_LABELS[x.type] || x.type} · {x.doc.replace(/\.(pdf|txt|docx)$/, '')}
                   </span>
                 </span>
@@ -127,9 +136,9 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
                 <ChevronDown className={cn('mt-1 size-3.5 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
               </button>
               {isOpen && (
-                <div className="space-y-2 px-5 pb-4 pl-[4.25rem] text-sm animate-in fade-in-0 slide-in-from-top-1">
+                <div className="max-w-3xl space-y-3 pb-6 text-[15px] animate-in fade-in-0 slide-in-from-top-1">
                   <p>
-                    <span className="label-mono mr-2">Reference</span>
+                    <span className="mr-2 text-muted-foreground">The answer:</span>
                     {x.answer}
                   </p>
                   {x.evidence.length > 0 ? (
@@ -147,8 +156,13 @@ export function QuestionExplorer({ data }: { data: Benchmark }) {
             </li>
           )
         })}
-        {list.length === 0 && <li className="px-5 py-10 text-center text-sm text-muted-foreground">No questions match.</li>}
+        {list.length === 0 && <li className="py-10 text-[15px] text-muted-foreground">No question matches.</li>}
       </ul>
+      {!all && !q && type === 'all' && !onlySplit && list.length > 10 && (
+        <button onClick={() => setAll(true)} className="mt-5 text-[15px] font-medium underline-offset-4 hover:text-brand hover:underline">
+          Show all {list.length}
+        </button>
+      )}
     </section>
   )
 }

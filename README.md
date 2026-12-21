@@ -9,9 +9,9 @@
 [![CI](https://github.com/cs-gitrp/documind-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/cs-gitrp/documind-backend/actions/workflows/ci.yml)
 [![Case study](https://img.shields.io/badge/read-the_case_study-e2552b?style=flat-square)](https://github.com/cs-gitrp/documind-backend/blob/main/docs/CASE_STUDY.md)
 
-<img src="docs/media/demo.gif" alt="DocuMind tour: home, library, a cited answer with evidence, the agent verifying its claims, history, benchmarks and MCP setup" width="900">
+<img src="docs/media/demo.gif" alt="A tour of DocuMind: home, the library, a cited answer, collections, connectors, the notebook and the benchmarks" width="900">
 
-<sub>A live tour of every page: a cited answer with its evidence, the agent splitting a two-part question and verifying each claim, history, the benchmarks, and MCP setup.</sub>
+<sub>Home, the library, a cited answer, collections, connectors, the notebook and the benchmarks.</sub>
 
 </div>
 
@@ -42,24 +42,20 @@ benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/chat-rag.png" alt="Cited answer with the evidence rail: where each passage sits in the document"><br><sub>Cited answer with the evidence rail: where each passage sits in the document</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/chat-agent.png" alt="Agent mode: live plan and searches, then a claim-by-claim self-check with quotes"><br><sub>Agent mode: live plan and searches, then a claim-by-claim self-check with quotes</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/answer.png" alt="An answer, with a line from the sentence to the passage it came from"><br><sub>An answer, with a line from the sentence to the passage it came from</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/library.png" alt="The library as a shelf: each book opens to its real first page"><br><sub>The library as a shelf: each book opens to its real first page</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/chat-guard.png" alt="Prompt-injection guard: a poisoned document's link disabled, the passage flagged"><br><sub>Prompt-injection guard: a poisoned document's link disabled, the passage flagged</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/settings-mcp.png" alt="Connect Claude, Cursor or VS Code over MCP with copy-ready setup"><br><sub>Connect Claude, Cursor or VS Code over MCP with copy-ready setup</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/collections.png" alt="Folders you can ask as one, and share with a team"><br><sub>Folders you can ask as one, and share with a team</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/notebook.png" alt="Pin what matters, then have it written up as a cited report"><br><sub>Pin what matters, then have it written up as a cited report</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/bench-agent-vs-rag.png" alt="Agent vs RAG with 95% intervals: only the multi-hop gain is real"><br><sub>Agent vs RAG with 95% intervals: only the multi-hop gain is real</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/bench-significance.png" alt="Which pipeline steps survive a significance test"><br><sub>Which pipeline steps survive a significance test</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/connectors.png" alt="Plug your apps in by their cords"><br><sub>Plug your apps in by their cords</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/benchmarks.png" alt="Every benchmark question is a page; the yellow line is where the right passage came"><br><sub>Every benchmark question is a page; the yellow line is where the right passage came</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/library.png" alt="Library with shared sample documents, ready to try"><br><sub>Library with shared sample documents, ready to try</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/history.png" alt="Every conversation kept and searchable, per document"><br><sub>Every conversation kept and searchable, per document</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/media/bench-answers.png" alt="Answer quality: correctness, grounding and citations per question type"><br><sub>Answer quality: correctness, grounding and citations per question type</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/wake-up.png" alt="Free hosting sleeps when idle: the app explains the one-minute wake-up"><br><sub>Free hosting sleeps when idle: the app explains the one-minute wake-up</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/models.png" alt="The small models DocuMind trained, against what they replaced"><br><sub>The small models DocuMind trained, against what they replaced</sub></td>
+    <td width="50%" valign="top"><img src="docs/media/history.png" alt="Every conversation by day"><br><sub>Every conversation by day</sub></td>
   </tr>
 </table>
 
@@ -71,18 +67,15 @@ benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
 
 ## What it does
 
-- Upload PDF, DOCX, or TXT files and track indexing status (processing / indexed / failed)
-- Chat over a document in **RAG mode**: hybrid BM25 + dense retrieval with cross-encoder reranking, with streamed responses and source citations
-- **Agent mode** (LangGraph): splits multi-part questions, retries weak searches and self-checks every claim; the chat shows each step live and a claim-by-claim check under the answer
-- Streamed responses with exact source citations per answer — document name, page number, retrieval score (`rrf_score` and `rerank_score` from the hybrid pipeline)
-- Click any cited source to preview the exact retrieved passage
-- Tune retrieval behavior from the Settings page: chunk size, overlap, response temperature and response mode. HyDE and multi-query expansion are request flags on the chat API (both off by default) with no UI toggle yet
-- Manage documents: rename, download, delete, inspect metadata (pages, chunks, size, status)
-- Browse conversation history and storage usage from the dashboard
-- Global search across documents and conversations
-- **Connect an AI assistant** (Settings): copy-ready MCP setup for Claude Code, Cursor, VS Code and Claude Desktop, so an assistant can search, cite and fact-check against your library
-- **Browser extension** (Chrome, Edge, Brave, Firefox): add the page, PDF or YouTube video you're on and ask about it; citations highlight the passage on the page or play the video from that moment. Pair it with the web app (Settings) to share one library. See [extension/README.md](extension/README.md)
-- A **Benchmarks** page with the retrieval ablation study: what each pipeline stage adds, the quality/latency trade-off, results by question type, and every benchmark question with which configuration found its evidence
+- **Ask** one document, a few, a collection or everything you have. Each sentence of an answer cites the passage it came
+  from, and the passage opens on its page. What your files don't cover is looked up on the web, and labelled as that.
+- **Collect:** group files into collections, ask them as one, compare versions, and share them with people by link, with comments.
+- **Make something of it:** explainers, infographics, mind maps, quizzes, flashcards, a two-voice audio overview, cited reports.
+- **Act on it:** deadlines into your calendar, to-dos into Linear, Jira or GitHub, always after you say yes.
+- **Ask from anywhere:** a [browser extension](extension/README.md) for any page, PDF or YouTube video; Telegram; and Claude,
+  Cursor or VS Code over MCP.
+- **By voice**, in English and Hindi, or with a model that runs **in your own browser** (private mode).
+- **In the open:** the Benchmarks and Models pages show how often it's right, and where it isn't.
 
 ---
 
@@ -91,56 +84,21 @@ benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
 | Layer | Technology |
 |---|---|
 | Framework | Next.js (App Router) + TypeScript |
-| Styling | Tailwind CSS + shadcn/ui |
+| Styling | Tailwind CSS + Base UI |
+| Motion | GSAP, three.js, React view transitions |
 | Deployment | Vercel |
 
 ---
 
-## Chat Modes
+## How an answer is made
 
-The chat request sends a `mode` field to the backend:
-
-```ts
-// lib/api.ts
-{
-  query: string,
-  document_id: string,
-  mode: "rag" | "agent",       // switch between retrieval and agentic loop
-  use_hyde: boolean,            // HyDE query rewriting (default: true)
-  use_multi_query: boolean      // multi-query expansion (default: false)
-}
+```
+question -> hybrid search (BM25 + vectors, fused) -> a second model re-reads the best passages -> cited answer -> checks
 ```
 
-**RAG mode** runs the 4-stage hybrid retrieval pipeline:
-```
-HyDE rewrite → BM25 + FAISS → RRF fusion → FlashRank reranker → grounded answer
-```
-
-**Agent mode** runs a tool-calling loop where the LLM decides what to search and compute:
-```
-Question → LLM + tools → tool executes → result in context → repeat → final answer
-```
-
-In agent mode the backend streams answer tokens live and inserts tool markers (`[🔧 Used tool: search_document]`) between them so a UI can show which tools fired. Markers are not saved in history, and agent answers return the passages the search tools retrieved as sources.
-
----
-
-## Source Citations
-
-Every RAG response returns sources with full retrieval scores:
-
-```json
-{
-  "chunk_id": 12,
-  "page": 4,
-  "score": 0.874,
-  "rrf_score": 0.0312,
-  "rerank_score": 0.874,
-  "text": "..."
-}
-```
-
-`rerank_score` is the final cross-encoder score from FlashRank. `rrf_score` is the Reciprocal Rank Fusion score before reranking. Both are shown in the source preview so retrieval quality is transparent, not a black box.
+**Auto** picks the way for you: a fast answer, or the **research agent** (plan, search, grade, rewrite, answer, check every
+claim) for questions with several parts. The answer arrives as a stream; markers in it carry the route, the steps, the
+checks and the sources, and `lib/chat-stream.ts` reads them.
 
 ---
 
@@ -155,7 +113,7 @@ Every RAG response returns sources with full retrieval scores:
 
 ```bash
 git clone https://github.com/cs-gitrp/documind-ai.git
-cd documind-ai
+cd documind-AI
 npm install
 ```
 
@@ -188,10 +146,12 @@ OAuth callbacks are `<site>/api/auth/callback/google` and `<site>/api/auth/callb
 ### Run locally
 
 ```bash
-npm run dev
+npm run dev          # http://localhost:3000, while you work on it
+npm run build        # always this, not `next build`: it copies the PDF viewer's files first
+npm start
 ```
 
-App available at `http://localhost:3000`. Backend must be running separately (see backend repo).
+The backend runs separately (see its repo).
 
 ### Run with full stack (Docker)
 
@@ -209,22 +169,18 @@ Frontend at `http://localhost:3000`, backend at `http://localhost:8000`.
 ## Project Structure
 
 ```
-documind-ai/
-├── app/                  # Next.js App Router pages
-│   ├── page.tsx          # Dashboard — document list, storage stats
-│   ├── chat/             # Chat interface — RAG and agent modes
-│   ├── history/          # Conversation history browser
-│   └── settings/         # RAG tuning, MCP connection panel
-├── components/           # Reusable UI components (shadcn/ui based)
-│   ├── chat/             # Message bubbles, source citations, tool call display
-│   ├── documents/        # Upload, status, metadata cards
-│   ├── settings/         # Connect-an-AI-assistant (MCP) panel
-│   └── ui/               # Base shadcn/ui primitives
-├── lib/
-│   └── api.ts            # API client — all backend communication centralised here
-├── extension/            # Browser extension (Chromium + Firefox builds), see extension/README.md
-├── public/
-└── ...
+documind-AI/
+├── app/                  # pages: home, documents, chat, collections, notebook, history, connectors, benchmarks, models, settings ...
+├── components/
+│   ├── home/             # the opening film and the 3D tour (GSAP, three.js)
+│   ├── chat/             # answers, the evidence beside them, voice, the new chat screen
+│   ├── documents/        # the library: shelf, covers, list
+│   ├── connectors/       # the switchboard and its cords
+│   ├── shared/           # headlines, the highlighter, the cord that came loose (404)
+│   └── ui/               # base pieces (menus, dialogs, sheets)
+├── lib/                  # api.ts is every call to the backend; chat-stream.ts reads an answer as it arrives
+├── extension/            # the browser extension (Chromium and Firefox), see extension/README.md
+└── public/
 ```
 
 ---
@@ -247,7 +203,10 @@ The streaming chat response is consumed as a `ReadableStream` — tokens are app
 
 ## License
 
-This project is for educational and portfolio purposes.
+© 2026 Chandan Singh. All rights reserved.
+
+The code is public to be read, not reused: copying, redeploying or presenting any part of DocuMind as
+your own needs written permission. See [LICENSE](LICENSE).
 
 ## Author
 

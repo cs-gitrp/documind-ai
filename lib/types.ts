@@ -227,6 +227,8 @@ export interface FeatureInfo {
   features: Record<string, boolean>
   quota: Record<string, { used: number; budget: number | null; left_pct: number | null }>
   gpu: { zerogpu: boolean; enabled: boolean }
+  /** days a document is kept; null or missing where nothing is deleted */
+  retention_days?: number | null
 }
 
 export interface SessionItem {
@@ -614,6 +616,8 @@ export interface CompareSide {
   text: string
   support: 'yes' | 'partial' | null
   cites: CompareCite[]
+  /** true: the document's own words; false: the model's description of them (no sentence matched); absent: older results */
+  quoted?: boolean
 }
 
 export interface CompareRow {
@@ -632,7 +636,10 @@ export interface CompareData {
   b: { id: string; filename: string; file_type: string; pages: number | null }
   rows: CompareRow[]
   topic: string | null
-  stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean }
+  stats: { mode: 'near_copy' | 'topics'; rows: number; pairs?: number; shared_sentences?: number; verified?: boolean; batches?: number; /** parts the busy models couldn't compare */ batches_failed?: number
+    /** long documents: pairs of passages past the free models' budget, never compared */ pairs_left_out?: number
+    /** very long documents: passages never read (the rest is read at even intervals) */ passages_left_out?: number
+    /** differences the busy models couldn't double-check against both documents */ rows_unchecked?: number }
 }
 
 /** 2.1 notebook: an answer or a passage kept for later (the text is a copy). */

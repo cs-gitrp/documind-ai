@@ -63,6 +63,13 @@ function TelegramConnect({ onChanged }: { onChanged: () => void }) {
   return status?.enabled ? <TelegramLink status={status} refresh={refresh} /> : null
 }
 
+/** What already does the job, for an app that's planned: nobody leaves with nothing. */
+const TODAY: Record<string, { text: string; do: string; href: string }> = {
+  claude: { text: 'Signing in from inside Claude is being set up. Claude Code and Claude Desktop can use your library today, with a key.', do: 'Use it with a key', href: '/connectors?connector=assistants' },
+  chatgpt: { text: 'Signing in from inside ChatGPT is being set up. Claude, Cursor and VS Code can use your library today, with a key.', do: 'See those', href: '/connectors?connector=assistants' },
+  slack: { text: 'Posting to a channel is on the way. Today, every conversation has a link you can paste into one.', do: 'Ask something', href: '/chat?new' },
+}
+
 export const KIND_LABEL: Record<ConnectorTool['kind'], string> = { read: 'Read', import: 'Import', act: 'Acts' }
 const MODE_LABEL = { on: 'Allowed', ask: 'Ask first', off: 'Off' } as const
 
@@ -75,7 +82,7 @@ export function StatusPill({ c }: { c: ConnectorInfo }) {
         ? ['Ready to connect', 'bg-brand/10 text-brand']
         : c.status === 'builtin'
           ? ['In DocuMind', 'bg-surface text-muted-foreground border border-border']
-          : ['Coming', 'bg-transparent text-muted-foreground border border-dashed border-border']
+          : ['Planned', 'bg-transparent text-muted-foreground border border-dashed border-border']
   return <span className={cn('inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-medium', tone)}>
     {c.connected && <span className="size-1.5 rounded-full bg-success" />}
     {label}
@@ -421,7 +428,7 @@ export function ConnectorSheet({
           <div className="relative flex items-start gap-4 pr-8">
             <AppIcon id={c.id} size="lg" />
             <div className="min-w-0 flex-1">
-              <SheetTitle className="text-xl">{c.name}</SheetTitle>
+              <SheetTitle className="font-display text-[1.7rem]">{c.name}</SheetTitle>
               <div className="mt-1.5">
                 <StatusPill c={c} />
               </div>
@@ -483,9 +490,9 @@ export function ConnectorSheet({
                     <span className="absolute -inset-1 animate-ping rounded-full border border-brand/40 motion-reduce:hidden" />
                   </span>
                   <p className="text-sm leading-relaxed text-muted-foreground">
-                    Want DocuMind right on your Notion pages? With the <b className="text-foreground">DocuMind browser extension</b>, open its
-                    Settings and switch on <b className="text-foreground">DocuMind bubble</b>. A small button appears at the bottom of every
-                    Notion page; one click opens a chat about that page.
+                    Want DocuMind right on your Notion pages? With the <Link href="/extension" className="font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-brand">DocuMind browser extension</Link>, open its
+                    Settings and switch on <b className="text-foreground">Notion</b> under “On the sites you use”. A small tile appears on your
+                    Notion pages; press it to ask about the one you’re on.
                   </p>
                 </div>
               </Section>
@@ -536,13 +543,18 @@ export function ConnectorSheet({
             </dl>
             {(c.id === 'gmail' || c.id === 'docs') && (
               <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
-                <li>Install the DocuMind extension and link it to this library (below).</li>
-                <li>In the extension’s settings, switch the bubble on for <b className="text-foreground">{c.id === 'gmail' ? 'Gmail' : 'Google Docs'}</b>.</li>
+                <li><Link href="/extension#get" className="font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-brand">Get the DocuMind extension</Link> and link it to this library (below).</li>
+                <li>In the extension’s settings, switch the tile on for <b className="text-foreground">{c.id === 'gmail' ? 'Gmail' : 'Google Docs'}</b>.</li>
                 <li>
-                  On {c.id === 'gmail' ? 'an email' : 'a document'}, click the bubble, then <b className="text-foreground">Check against my documents</b>
+                  On {c.id === 'gmail' ? 'an email' : 'a document'}, press the tile, then <b className="text-foreground">Fact-check</b>
                   {c.id === 'gmail' ? ' or Add this page.' : '. Select a passage first to check just that part.'}
                 </li>
               </ol>
+            )}
+            {c.id === 'extension' && (
+              <Link href="/extension" className={cn(btn.accent, 'mb-4 h-10 w-full')}>
+                Get the extension, or try it first <ArrowUpRight />
+              </Link>
             )}
             {(c.id === 'extension' || c.id === 'gmail' || c.id === 'docs') && <ExtensionPairing />}
             {c.id === 'assistants' && <ConnectAssistant />}
@@ -556,9 +568,16 @@ export function ConnectorSheet({
         )}
 
         {c.status === 'planned' && (
-          <Section title="Coming next" icon={PenLine}>
+          <Section title={c.phase === 'Next' ? 'Almost here' : 'On our list'} icon={PenLine}>
+            {TODAY[c.id] && (
+              <div className="mb-5 rounded-xl border border-border bg-card p-4">
+                <p className="text-sm leading-relaxed">{TODAY[c.id].text}</p>
+                <a href={TODAY[c.id].href} className={cn(btn.accent, 'mt-3.5')}>
+                  {TODAY[c.id].do}
+                </a>
+              </div>
+            )}
             <dl className="grid gap-3 text-sm">
-              <div><dt className="text-xs text-muted-foreground">Planned step</dt><dd>{c.phase}</dd></div>
               <div><dt className="text-xs text-muted-foreground">How it will connect</dt><dd>{c.how}</dd></div>
               <div><dt className="text-xs text-muted-foreground">What DocuMind will see</dt><dd>{c.sees}</dd></div>
             </dl>

@@ -96,7 +96,7 @@ export const NODES: NodeSpec[] = [
   { id: 'linear', shape: 'app', at: [9.6, 2.3], label: 'Linear and Jira', tone: 'outside', href: '/connectors', outside: true },
   { id: 'calendar', shape: 'app', at: [9.6, 4.0], label: 'Calendar', tone: 'outside', href: '/connectors', outside: true },
   { id: 'github', shape: 'app', at: [9.6, 5.7], label: 'GitHub', tone: 'outside', href: '/connectors', outside: true },
-  { id: 'ext', shape: 'panel', at: [1.6, -10.6], label: 'Browser extension', tone: 'outside', href: '/connectors', outside: true },
+  { id: 'ext', shape: 'panel', at: [1.6, -10.6], label: 'Browser extension', tone: 'outside', href: '/extension', outside: true },
   { id: 'phone', shape: 'phone', at: [4.8, -10.6], label: 'Telegram', tone: 'outside', href: '/connectors', outside: true },
   { id: 'claude', shape: 'app', at: [7.9, -10.6], label: 'Claude, Cursor, VS Code', tone: 'outside', href: '/connectors', outside: true },
 ]

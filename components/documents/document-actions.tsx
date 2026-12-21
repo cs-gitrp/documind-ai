@@ -72,7 +72,7 @@ export function RenameDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <form onSubmit={save} className="space-y-4">
-          <DialogTitle className="text-base font-semibold">Rename document</DialogTitle>
+          <DialogTitle className="font-display text-[1.45rem]">Rename document</DialogTitle>
           <div className="flex items-center overflow-hidden rounded-lg border border-input bg-background focus-within:border-ink/40">
             <input
               autoFocus

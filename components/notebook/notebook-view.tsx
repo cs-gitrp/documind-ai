@@ -1,14 +1,18 @@
 'use client'
 
+import './notebook.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowUpRight, Check, Copy, Download, FileText, FolderInput, Loader2, MessageSquare, MoreHorizontal, Pin, Printer, Quote, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, Check, Copy, Download, FolderInput, MoreHorizontal, Printer, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { deletePin, listCollections, updatePin, writeNotebookReport } from '@/lib/api'
 import { plural, timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { PageHeader, Panel, btn } from '@/components/shared/brand'
+import { btn } from '@/components/shared/brand'
+import { MarkerRow } from '@/components/shared/marker'
+import { Page, PageTitle } from '@/components/shared/page'
+import { Rise } from '@/components/shared/rise'
 import { Markdown } from '@/components/chat/markdown'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { notebookStore, usePins } from './pin-button'
@@ -66,118 +70,184 @@ export function NotebookView() {
     setTimeout(() => setFlash(null), 1600)
   }
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-10">
-      <PageHeader
-        eyebrow={current ? 'Collection notebook' : 'Workspace'}
-        title={current ? <>{current.name}</> : 'Notebook'}
-        description="Answers and passages you pinned, kept as copies. Pick what belongs together and turn it into a short report where every sentence cites a pin."
-        actions={
-          shown.length > 0 ? (
-            <button onClick={write} disabled={writing || chosen.length < 2} className={cn(btn.primary, 'disabled:pointer-events-none disabled:opacity-50')}>
-              {writing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-              {writing ? 'Writing…' : `Write a report from ${plural(chosen.length, 'pin')}`}
-            </button>
-          ) : null
-        }
-      />
+  // hovering a number in the report draws a line to the clipping it came from
+  const [thread, setThread] = useState<string | null>(null)
+  const trace = (pinId: string | null, from?: HTMLElement) => {
+    const el = pinId ? cards.current.get(pinId) : null
+    if (!el || !from) return setThread(null)
+    const f = from.getBoundingClientRect()
+    const t = el.getBoundingClientRect()
+    if (t.bottom < 80 || t.top > innerHeight || t.right > f.left) return setThread(null)
+    const [x1, y1, x2, y2] = [f.left, f.top + f.height / 2, t.right - 12, Math.min(Math.max(t.top + 24, 90), innerHeight - 30)]
+    setThread(`M${x1} ${y1} C ${x1 - 120} ${y1}, ${x2 + 140} ${y2}, ${x2} ${y2}`)
+  }
+  const tabs = [
+    ['all', 'Everything', pins?.length ?? 0] as const,
+    ...(byCollection.get(null) ? [['general', 'Loose', byCollection.get(null)!] as const] : []),
+    ...collections.filter((c) => byCollection.get(c.id)).map((c) => [c.id, c.name, byCollection.get(c.id)!] as const),
+  ]
 
-      {/* ── Scopes ── */}
-      {(pins?.length ?? 0) > 0 && (
-        <nav className="flex flex-wrap gap-1.5" aria-label="Notebooks">
-          {[
-            ['all', 'All pins', pins?.length ?? 0] as const,
-            ...(byCollection.get(null) ? [['general', 'General', byCollection.get(null)!] as const] : []),
-            ...collections.filter((c) => byCollection.get(c.id)).map((c) => [c.id, c.name, byCollection.get(c.id)!] as const),
-          ].map(([key, label, n]) => (
+  return (
+    <Page>
+      <PageTitle title={current ? `Kept from\n*${current.name.replace(/[*\n]/g, '')}*` : 'What you *kept*'}>
+        Answers and passages you pinned. Choose what belongs together and have it written up, every sentence tied to a clipping.
+      </PageTitle>
+
+      {(pins?.length ?? 0) > 0 && tabs.length > 1 && (
+        <MarkerRow as="nav" aria-label="Notebooks" className="-mx-3 mt-8 flex flex-wrap">
+          {tabs.map(([key, label, n]) => (
             <button
               key={key}
               onClick={() => go(key)}
+              data-marked={scope === key ? 'true' : undefined}
               aria-pressed={scope === key}
-              className={cn(
-                'inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors',
-                scope === key ? 'border-ink bg-ink text-ink-foreground' : 'border-border text-muted-foreground hover:bg-surface hover:text-foreground',
-              )}
+              className={cn('inline-flex max-w-[16rem] items-baseline gap-1.5 rounded-md px-3 py-1 text-[15px] transition-colors', scope === key ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground')}
             >
               <span className="truncate">{label}</span>
-              <span className="font-mono tabular-nums opacity-70">{n}</span>
+              <span className="text-[12px] tabular-nums opacity-60">{n}</span>
             </button>
           ))}
-        </nav>
+        </MarkerRow>
       )}
 
       {pins === null ? (
-        <div className="space-y-3">
+        <div className="mt-12 grid gap-6 lg:grid-cols-3" aria-busy="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-32 animate-pulse rounded-xl bg-muted/70" />
+            <div key={i} className="h-52 animate-pulse rounded-md border-[1.5px] border-dashed border-border" style={{ animationDelay: `${i * 130}ms` }} />
           ))}
         </div>
       ) : shown.length === 0 ? (
         <Empty inCollection={!!current} />
       ) : (
-        <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-6', (report || writing) && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]')}>
-          <ul className={cn("min-w-0 space-y-3", !report && !writing && "max-w-3xl")} aria-label="Pins">
-            {shown.length > REPORT_MAX && (
-              <li className="text-xs text-muted-foreground">A report uses up to {REPORT_MAX} pins: the newest {REPORT_MAX} that are ticked.</li>
-            )}
-            {shown.map((p, i) => (
-              <li
-                key={p.id}
-                ref={(el) => {
-                  if (el) cards.current.set(p.id, el)
-                }}
-                className="animate-in fade-in-0 fill-mode-both"
-                style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}
-              >
-                <PinCard
-                  pin={p}
-                  number={report ? report.sources.find((s) => s.pin_id === p.id)?.n : undefined}
-                  included={!excluded.has(p.id)}
-                  onInclude={(on) =>
-                    setExcluded((prev) => {
-                      const next = new Set(prev)
-                      if (on) next.delete(p.id)
-                      else next.add(p.id)
-                      return next
-                    })
-                  }
-                  collections={collections}
-                  flash={flash === p.id}
-                />
-              </li>
-            ))}
-          </ul>
-          {(report || writing) && (
-            <div className="lg:sticky lg:top-6 lg:self-start">
-              {writing && !report ? <ReportSkeleton count={chosen.length} /> : report && <ReportPanel report={report} onCite={jump} onClose={() => setReport(null)} />}
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
+            {shown.length > REPORT_MAX && <p className="mb-4 text-[13px] text-muted-foreground">A report uses up to {REPORT_MAX} clippings: the newest {REPORT_MAX} that are pinned.</p>}
+            <a href="#report" className={cn(btn.accent, 'mb-6 !h-11 !px-5 lg:hidden')}>
+              {report ? 'See the report' : `Write up ${plural(chosen.length, 'clipping')}`} <ArrowDown />
+            </a>
+            <ul className="clippings" aria-label="Clippings">
+              {shown.map((p, i) => (
+                <li
+                  key={p.id}
+                  ref={(el) => {
+                    if (el) cards.current.set(p.id, el)
+                  }}
+                  className="drop-in"
+                  style={{ ['--i' as string]: i }}
+                >
+                  <PinCard
+                    pin={p}
+                    tilt={[-0.7, 0.5, -0.3, 0.8, -0.5][i % 5]}
+                    number={report ? report.sources.find((s) => s.pin_id === p.id)?.n : undefined}
+                    included={!excluded.has(p.id)}
+                    onInclude={(on) =>
+                      setExcluded((prev) => {
+                        const next = new Set(prev)
+                        if (on) next.delete(p.id)
+                        else next.add(p.id)
+                        return next
+                      })
+                    }
+                    collections={collections}
+                    flash={flash === p.id}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div id="report" className="scroll-mt-20 lg:sticky lg:top-8">
+            <div className="sheet manuscript">
+              {report ? (
+                <ReportPanel report={report} onCite={jump} onTrace={trace} onClose={() => setReport(null)} />
+              ) : (
+                <Draft pins={chosen} writing={writing} onWrite={write} onPick={jump} title={current?.name} />
+              )}
             </div>
-          )}
+          </div>
         </div>
       )}
+      {thread && (
+        <svg className="pointer-events-none fixed inset-0 z-40 size-full" aria-hidden="true">
+          <path key={thread} d={thread} pathLength={1} className="draw-line fill-none" stroke="var(--brand)" strokeWidth="2" />
+        </svg>
+      )}
+    </Page>
+  )
+}
+
+const firstWords = (p: PinItem) => (p.kind === 'answer' && p.question ? p.question : unwrap(p.text).replace(/[#*_`>|]/g, '')).replace(/\s+/g, ' ').slice(0, 90)
+
+/** The report before it's written: the clippings it will use, one to a line, waiting for ink. */
+function Draft({ pins, writing, onWrite, onPick, title }: { pins: PinItem[]; writing: boolean; onWrite: () => void; onPick: (id: string) => void; title?: string }) {
+  return (
+    <div className="flex min-h-[27rem] flex-col">
+      <p className="label-mono">{writing ? 'Being written' : 'Your report'}</p>
+      <p className="mt-3 font-display text-[clamp(1.7rem,1.2rem+1.4vw,2.4rem)]">
+        {title ?? 'Untitled'}, <span className="accent-word">from {plural(pins.length, 'clipping')}</span>
+      </p>
+      <ol className="mt-6 flex-1" aria-busy={writing}>
+        {pins.slice(0, 9).map((p, i) => (
+          <li key={p.id} className="ruled-row">
+            <button onClick={() => onPick(p.id)} className="group flex w-full items-baseline gap-4 text-left">
+              <span className="w-5 shrink-0 text-right font-mono text-[11px] tabular-nums text-muted-foreground">{i + 1}</span>
+              {writing ? (
+                <span className="scribble" style={{ ['--i' as string]: i, width: `${[92, 78, 96, 64, 88][i % 5]}%` }} />
+              ) : (
+                <span className="truncate text-[15px] group-hover:text-brand">{firstWords(p)}</span>
+              )}
+            </button>
+          </li>
+        ))}
+        {pins.length > 9 && <li className="ruled-row pl-9 text-[13px] text-muted-foreground">and {pins.length - 9} more</li>}
+        {pins.length === 0 && <li className="ruled-row text-[15px] text-muted-foreground">Press a clipping’s pin to put it in.</li>}
+      </ol>
+      <div className="mt-6">
+        {writing ? (
+          <p className="pulse-text text-[14px]">Writing, then checking every sentence against its clipping…</p>
+        ) : (
+          <>
+            <button onClick={onWrite} disabled={pins.length < 2} className={cn(btn.accent, '!h-12 !px-6 text-[15px]')}>
+              Write the report
+            </button>
+            {pins.length < 2 && <p className="mt-2.5 text-[13px] text-muted-foreground">It takes at least two clippings.</p>}
+          </>
+        )}
+      </div>
     </div>
   )
 }
 
 function Empty({ inCollection }: { inCollection: boolean }) {
   return (
-    <Panel className="px-6 py-16 text-center">
-      <span className="mx-auto flex size-11 items-center justify-center rounded-full border border-border bg-surface">
-        <Pin className="size-4 text-muted-foreground" />
-      </span>
-      <h2 className="mt-4 font-display text-2xl">Nothing pinned {inCollection ? 'here ' : ''}yet</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-        Use the pin under any answer, or next to a passage in the evidence panel, search results or a comparison. Pins keep a copy
-        of the text, so they stay even if the chat or document goes.
-      </p>
-      <Link href="/chat?new" className={cn(btn.secondary, 'mt-6')}>
-        Ask something
-      </Link>
-    </Panel>
+    <div className="mt-14 grid items-center gap-12 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <div className="relative h-72" aria-hidden="true">
+        {[
+          ['The notice is 45 days in the new lease, not 30.', -5, 0],
+          ['Above 40 °C the rate falls, because the enzyme stops working well.', 4, 92],
+        ].map(([t, r, y], i) => (
+          <div key={i} className="sheet drop-in absolute left-[8%] w-64 rounded-[3px] p-5 pt-7 text-[15px] leading-relaxed shadow-float" style={{ rotate: `${r}deg`, top: y as number, marginLeft: i * 70, ['--i' as string]: i * 4 }}>
+            <span className="pinhead absolute left-1/2 top-2" data-in="true" />
+            {t}
+          </div>
+        ))}
+      </div>
+      <div className="max-w-md">
+        <h2 className="font-display text-[clamp(1.6rem,1.2rem+1.2vw,2.2rem)]">Nothing pinned {inCollection ? 'here ' : ''}yet</h2>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted-foreground">
+          Press the pin under any answer, or beside a passage. It keeps a copy, so it stays even if the chat or the document goes. Collect a few and they can be written up as a report.
+        </p>
+        <Link href="/chat?new" className={cn(btn.accent, 'mt-6 !h-12 !px-6 text-[15px]')}>
+          Ask something
+        </Link>
+      </div>
+    </div>
   )
 }
 
 function PinCard({
   pin,
+  tilt,
   number,
   included,
   onInclude,
@@ -185,6 +255,7 @@ function PinCard({
   flash,
 }: {
   pin: PinItem
+  tilt: number
   number?: number
   included: boolean
   onInclude: (on: boolean) => void
@@ -229,37 +300,27 @@ function PinCard({
   }
 
   return (
-    <Panel className={cn('group overflow-hidden transition-[box-shadow,opacity]', !included && 'opacity-55', flash && 'ring-2 ring-evidence shadow-raised')}>
-      <div className="flex items-center gap-2 px-4 pt-3 text-xs text-muted-foreground sm:px-5">
-        <button
-          onClick={() => onInclude(!included)}
-          className={cn(
-            'flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors',
-            included ? 'border-ink bg-ink text-ink-foreground' : 'border-border bg-card',
+    <article className={cn('sheet clipping group', answer ? 'clipping-answer' : 'clipping-passage', !included && 'clipping-out', flash && 'clipping-lit')} style={{ rotate: `${tilt}deg` }}>
+      <button
+        onClick={() => onInclude(!included)}
+        className="absolute left-1/2 top-0 z-[2] flex size-10 -translate-x-1/2 -translate-y-1/3 cursor-pointer items-center justify-center"
+        aria-pressed={included}
+        aria-label={included ? 'Leave out of the report' : 'Include in the report'}
+        title={included ? 'In the report. Press to leave it out' : 'Left out. Press to put it in'}
+      >
+        <span className="pinhead" data-in={included} />
+      </button>
+      <div className="flex items-start gap-2">
+        <p className={cn('min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground', answer && 'line-clamp-1')}>
+          {number != null && (
+            <span className="mr-1.5 rounded-[3px] bg-highlight px-1.5 font-mono text-[11px] font-semibold tabular-nums text-foreground" title="Its number in the report">
+              {number}
+            </span>
           )}
-          aria-pressed={included}
-          aria-label={included ? 'Leave out of the report' : 'Include in the report'}
-          title={included ? 'In the report' : 'Left out of the report'}
-        >
-          {included && <Check className="size-3" strokeWidth={3} />}
-        </button>
-        {number != null && (
-          <span className="rounded bg-ink px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-ink-foreground" title="Cited in the report as">
-            {number}
-          </span>
-        )}
-        <span className="inline-flex items-center gap-1 font-medium text-foreground/80">
-          {answer ? <MessageSquare className="size-3" /> : <Quote className="size-3" />}
-          {answer ? 'Answer' : 'Passage'}
-        </span>
-        <span className="min-w-0 truncate">
-          {answer ? (docs.length ? `from ${docs.slice(0, 2).join(', ')}${docs.length > 2 ? '…' : ''}` : '') : `${pin.docName ?? 'Document'}${pin.page ? ` · p. ${pin.page}` : ''}`}
-        </span>
-        <span className="ml-auto shrink-0 tabular-nums" title={pin.createdAt.toLocaleString()}>
-          {timeAgo(pin.createdAt)}
-        </span>
+          {answer ? (docs.length ? `${docs.slice(0, 2).join(', ')}${docs.length > 2 ? '…' : ''}` : 'An answer') : `${pin.docName ?? 'A document'}${pin.page ? `, page ${pin.page}` : ''}`}
+        </p>
         <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground" aria-label="Pin actions">
+          <DropdownMenuTrigger className="-mr-2 -mt-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground" aria-label="Pin actions">
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
@@ -290,53 +351,37 @@ function PinCard({
         </DropdownMenu>
       </div>
 
-      <div className="px-4 pb-3 pt-2 sm:px-5">
-        {answer && pin.question && <p className="mb-1.5 text-sm font-medium leading-snug">{pin.question}</p>}
-        <div
-          className={cn(
-            'relative text-[13.5px] leading-relaxed text-foreground/85',
-            !answer && 'border-l-2 border-evidence pl-3',
-            !open && 'max-h-36 overflow-hidden',
-          )}
-        >
-          {answer ? <Markdown content={pin.text} /> : <p className="whitespace-pre-line [overflow-wrap:anywhere]">{unwrap(pin.text)}</p>}
-          {!open && <span className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-card to-transparent" />}
-        </div>
-        <button onClick={() => setOpen((o) => !o)} className="mt-1 text-xs font-medium text-muted-foreground hover:text-foreground">
-          {open ? 'Show less' : 'Show all'}
+      {answer && pin.question && <h3 className="mt-2 font-[family-name:var(--font-newsreader)] text-[1.32rem] italic leading-[1.2] tracking-[-0.015em]">{pin.question}</h3>}
+      <div className={cn('relative mt-3 text-[14px] leading-relaxed', !open && 'max-h-40 overflow-hidden [mask-image:linear-gradient(#000_62%,transparent)]')}>
+        {answer ? (
+          <Markdown content={pin.text} />
+        ) : (
+          <p className="whitespace-pre-line [overflow-wrap:anywhere]">
+            <span className="bg-highlight [box-decoration-break:clone] [-webkit-box-decoration-break:clone]">{unwrap(pin.text)}</span>
+          </p>
+        )}
+      </div>
+      <div className="mt-2 flex items-center justify-between text-[12px] text-muted-foreground">
+        <button onClick={() => setOpen((o) => !o)} className="underline-offset-4 hover:text-foreground hover:underline">
+          {open ? 'Fold it up' : 'Read it all'}
         </button>
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          onBlur={saveNote}
-          maxLength={2000}
-          rows={note ? Math.min(4, note.split('\n').length + 1) : 1}
-          placeholder="Add a note: why it matters, what to check…"
-          aria-label="Note"
-          className="mt-2 block w-full resize-none rounded-lg border border-transparent bg-surface/70 px-3 py-2 text-[13px] leading-relaxed outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus:border-ink/30 focus:bg-card"
-        />
+        <span title={pin.createdAt.toLocaleString()}>{timeAgo(pin.createdAt)}</span>
       </div>
-    </Panel>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={saveNote}
+        maxLength={2000}
+        rows={note ? Math.min(6, Math.ceil(note.length / 38) + note.split('\n').length - 1) : 1}
+        placeholder="Write in the margin…"
+        aria-label="Note"
+        className="margin-note"
+      />
+    </article>
   )
 }
 
-function ReportSkeleton({ count }: { count: number }) {
-  return (
-    <Panel className="p-6" aria-busy="true">
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Writing from {plural(count, 'pin')}, then checking every sentence against them
-      </p>
-      <div className="mt-5 space-y-3">
-        <div className="h-7 w-2/3 animate-pulse rounded bg-muted" />
-        {[100, 96, 90, 98, 60].map((w, i) => (
-          <div key={i} className="h-3 animate-pulse rounded bg-muted" style={{ width: `${w}%`, animationDelay: `${i * 80}ms` }} />
-        ))}
-      </div>
-    </Panel>
-  )
-}
-
-function ReportPanel({ report, onCite, onClose }: { report: NotebookReport; onCite: (pinId: string) => void; onClose: () => void }) {
+function ReportPanel({ report, onCite, onTrace, onClose }: { report: NotebookReport; onCite: (pinId: string) => void; onTrace: (pinId: string | null, from?: HTMLElement) => void; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const pinOf = (n: number) => report.sources.find((s) => s.n === n)?.pin_id
   const slug = report.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'notebook-report'
@@ -373,10 +418,9 @@ function ReportPanel({ report, onCite, onClose }: { report: NotebookReport; onCi
   }
 
   return (
-    <Panel className="overflow-hidden animate-in fade-in-0 slide-in-from-bottom-2">
-      <div className="flex items-center gap-1 border-b border-border px-4 py-2.5">
-        <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
-        <span className="label-mono ml-1">Report</span>
+    <div>
+      <div className="-mr-2 -mt-1 flex items-center gap-1">
+        <span className="label-mono">Report</span>
         <span className="ml-auto flex items-center gap-0.5">
           <button onClick={copy} className={btn.iconSm} aria-label="Copy as Markdown" title="Copy as Markdown">
             {copied ? <Check /> : <Copy />}
@@ -392,12 +436,14 @@ function ReportPanel({ report, onCite, onClose }: { report: NotebookReport; onCi
           </button>
         </span>
       </div>
-      <article className="max-h-[calc(100dvh-10rem)] overflow-y-auto px-6 py-6 sm:px-8">
-        <h2 className="font-display text-[clamp(1.4rem,1.1rem+1vw,1.9rem)] leading-tight">{report.title}</h2>
+      <article className="-mr-3 max-h-[calc(100dvh-var(--bar)-9.5rem)] overflow-y-auto pr-3 scrollbar-thin">
+        <h2 className="mt-3 font-display text-[clamp(1.7rem,1.2rem+1.4vw,2.4rem)]">
+          <Rise text={report.title.replace(/\*/g, '')} />
+        </h2>
         {report.sections.map((s, i) => (
-          <section key={i} className="mt-6">
+          <section key={i} className="stagger-in mt-7" style={{ ['--i' as string]: i * 3 }}>
             <h3 className="text-[15px] font-semibold">{s.heading}</h3>
-            <p className="mt-1.5 text-[14.5px] leading-[1.75] text-foreground/90">
+            <p className="mt-1.5 text-[15.5px] leading-[1.75]">
               {s.sentences.map((x, j) => (
                 <span key={j}>
                   {x.text}
@@ -408,9 +454,11 @@ function ReportPanel({ report, onCite, onClose }: { report: NotebookReport; onCi
                         const id = pinOf(n)
                         if (id) onCite(id)
                       }}
+                      onMouseEnter={(e) => onTrace(pinOf(n) ?? null, e.currentTarget)}
+                      onMouseLeave={() => onTrace(null)}
                       className={cn(
                         'mx-0.5 inline-flex h-4 min-w-4 -translate-y-1 items-center justify-center rounded px-1 align-baseline font-mono text-[9.5px] font-semibold tabular-nums transition-colors',
-                        x.support === 'partial' ? 'bg-warning/15 text-warning' : 'bg-evidence-soft text-foreground/80 hover:bg-evidence/30',
+                        x.support === 'partial' ? 'bg-warning/15 text-warning' : 'bg-highlight text-foreground hover:bg-brand hover:text-brand-foreground',
                       )}
                       title={x.support === 'partial' ? 'Partly supported by this pin' : 'Show the pin'}
                     >
@@ -429,7 +477,7 @@ function ReportPanel({ report, onCite, onClose }: { report: NotebookReport; onCi
           {!report.stats.verified && ' The checker was unavailable, so sentences weren’t verified against their pins this time.'}
         </p>
       </article>
-    </Panel>
+    </div>
   )
 }
 

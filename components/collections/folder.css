@@ -1,0 +1,27 @@
+/* ── A collection is a folder ── */
+.folder { --f1: oklch(0.82 0.03 80); --f2: oklch(0.76 0.035 78); --ft: oklch(0.24 0.01 70); position: relative; aspect-ratio: 4 / 3.15; perspective: 1100px; }
+.folder[data-tone='clay'] { --f1: oklch(0.62 0.17 38); --f2: oklch(0.5 0.15 37); --ft: oklch(0.99 0.01 85); }
+.folder[data-tone='ochre'] { --f1: oklch(0.82 0.13 88); --f2: oklch(0.7 0.13 82); --ft: oklch(0.25 0.03 80); }
+.folder[data-tone='slate'] { --f1: oklch(0.47 0.065 255); --f2: oklch(0.36 0.06 256); --ft: oklch(0.97 0.01 250); }
+.folder[data-tone='linen'] { --f1: oklch(0.86 0.02 84); --f2: oklch(0.75 0.025 80); --ft: oklch(0.24 0.01 70); }
+.folder[data-tone='moss'] { --f1: oklch(0.46 0.055 155); --f2: oklch(0.36 0.05 156); --ft: oklch(0.96 0.02 85); }
+.dark .folder { filter: brightness(0.94); }
+.folder-back { position: absolute; inset: 16% 0 0; border-radius: 4px 16px 18px 18px; background: var(--f2); box-shadow: var(--shadow-md); }
+.folder-back::before { content: ''; position: absolute; left: 0; bottom: calc(100% - 1px); width: 40%; height: 26px; background: inherit; border-radius: 14px 0 0 0; clip-path: polygon(0 0, 82% 0, 100% 100%, 0 100%); }
+.folder-sheets { position: absolute; inset: 0 8% 8%; }
+.folder-sheet { position: absolute; left: 50%; top: 5%; width: 40%; transform: translateX(-50%) translateX(calc(var(--n) * 46%)) translateY(calc(8% + max(var(--n), -1 * var(--n)) * 5%)) rotate(calc(var(--n) * 5deg)); transition: transform 640ms var(--ease-out-expo); }
+.folder-front { position: absolute; inset: 47% 0 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 1.35rem 1.15rem; border-radius: 10px 10px 18px 18px; background: linear-gradient(var(--f1), color-mix(in oklch, var(--f1) 78%, var(--f2))); color: var(--ft); transform-origin: 50% 100%; transition: transform 640ms var(--ease-out-expo), box-shadow 640ms; box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2), 0 -8px 18px -10px oklch(0 0 0 / 0.4); }
+.group:is(:hover, :focus-within) .folder:not(.folder-blank) .folder-front { transform: rotateX(-24deg); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.25), 0 -16px 30px -12px oklch(0 0 0 / 0.5); }
+.group:is(:hover, :focus-within) .folder-sheet { transform: translateX(-50%) translateX(calc(var(--n) * 66%)) translateY(calc(-9% + max(var(--n), -1 * var(--n)) * 7%)) rotate(calc(var(--n) * 9deg)); transition-delay: calc((var(--n) + 1) * 40ms); }
+.folder-blank { --ft: var(--muted-foreground); }
+.folder-blank .folder-back, .folder-blank .folder-front { background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in oklch, var(--muted-foreground) 45%, transparent); transition: border-color 300ms; }
+.folder-blank .folder-front { border: 0; align-items: flex-start; }
+.folder-blank .folder-back::before { border: 1.5px dashed color-mix(in oklch, var(--muted-foreground) 45%, transparent); border-bottom: 0; background: transparent; clip-path: none; border-radius: 12px 14px 0 0; left: -1.5px; }
+.group:is(:hover, :focus-visible) .folder-blank { --ft: var(--foreground); }
+.group:is(:hover, :focus-visible) .folder-blank .folder-back { border-color: var(--brand); }
+
+/* what's in it, laid out on the desk */
+.spread-sheet { rotate: var(--r, 0deg); transition: rotate 500ms var(--ease-out-expo), translate 500ms var(--ease-out-expo); }
+.group:is(:hover, :focus-within) .spread-sheet { rotate: 0deg; translate: 0 -8px; }
+.desk-mat { background: radial-gradient(70% 90% at 30% 10%, color-mix(in srgb, var(--mat, var(--brand)) 9%, var(--surface)), var(--surface) 80%); border: 1px solid var(--border); }
+@media (prefers-reduced-motion: reduce) { .folder-front, .folder-sheet { transition: none; } }

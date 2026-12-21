@@ -174,7 +174,7 @@ export function SaveAnswerDialog({
         <div className="flex items-center gap-3">
           <AppIcon id={app} size="sm" />
           <div>
-            <DialogTitle className="text-base font-semibold">Save to {SAVE_NAME[app]}</DialogTitle>
+            <DialogTitle>Save to {SAVE_NAME[app]}</DialogTitle>
             <DialogDescription className="text-xs">
               As {SAVE_AS[app]}{app === 'notion' ? ', private in your workspace' : ''}. Check it before it’s sent.
             </DialogDescription>

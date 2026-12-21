@@ -1,9 +1,10 @@
 'use client'
 
+import '@/components/collections/folder.css'
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, ChevronLeft, Columns2, FilePlus2, Network, Loader2, MessageSquare, MoreHorizontal, Search, Sparkles, Trash2, LogOut, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, Columns2, FilePlus2, Network, Loader2, MoreHorizontal, Search, Trash2, LogOut, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { addToCollection, deleteCollection, getCollection, removeFromCollection, searchPassages, updateCollection } from '@/lib/api'
 import { plural, timeAgo } from '@/lib/format'
@@ -18,11 +19,17 @@ import { Avatar, ShareButton, ShareDialog } from '@/components/collections/share
 import { CommentButton, CommentScope, Discussion, type CommentPlace } from '@/components/collections/comments'
 import { DocumentViewerSheet, type SourceTarget } from '@/components/chat/source-viewer'
 import { useConfirm } from '@/components/shared/confirm'
-import { FileBadge, Kbd, Panel, StatusPill, btn } from '@/components/shared/brand'
-import { DocumentPicker, FileStack } from '@/components/collections/document-picker'
+import { FileBadge, Kbd, StatusPill, btn } from '@/components/shared/brand'
+import { Page } from '@/components/shared/page'
+import { Cover, titleOf } from '@/components/documents/cover'
+import { DocumentPicker } from '@/components/collections/document-picker'
+import { toneOf } from '@/components/collections/folder'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { CollectionDetail, DocumentItem, PassageHit } from '@/lib/types'
+
+/** the folder's colour, as light on the desk */
+const MAT = { clay: '#d4552b', ochre: '#d9b13b', slate: '#4a6a9a', linen: '#c9b994', moss: '#5f8a6c' }
 
 type Doc = CollectionDetail['documentList'][number]
 
@@ -171,25 +178,15 @@ function Collection({ id }: { id: string }) {
   return (
     <PinScope collectionId={id}>
     <CommentScope collectionId={shared ? id : null}>
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-      <Link href="/collections" className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
-        <ChevronLeft className="size-3.5" /> Collections
-      </Link>
-
-      {/* ── Header ── */}
-      <header className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        {c ? (
-          <div className="flex min-w-0 items-start gap-4">
-            <FileStack docs={c.documentList} max={3} className="group mt-1 hidden shrink-0 sm:flex" />
-            <div className="min-w-0 flex-1">
-              <InlineText
-                readOnly={!owner}
-                value={c.name}
-                onSave={(name) => name && save({ name })}
-                maxLength={80}
-                ariaLabel="Collection name"
-                className="font-display text-[clamp(1.6rem,1.15rem+1.6vw,2.3rem)] leading-tight text-foreground"
-              />
+    <Page>
+      <header className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div className="min-w-0">
+          <Link href="/collections" transitionTypes={['turn-back']} className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+            <ChevronLeft className="size-3.5" /> Collections
+          </Link>
+          {c ? (
+            <div className="mt-3 tour-fade">
+              <InlineText readOnly={!owner} value={c.name} onSave={(name) => name && save({ name })} maxLength={80} ariaLabel="Collection name" className="page-title !leading-[1.15] text-foreground" />
               <InlineText
                 readOnly={!owner}
                 value={c.description}
@@ -197,42 +194,42 @@ function Collection({ id }: { id: string }) {
                 maxLength={280}
                 ariaLabel="Description"
                 placeholder="Add a line about what this collection is for"
-                className="mt-1 text-[15px] text-muted-foreground"
+                className="mt-2 max-w-[40rem] text-[16px] text-muted-foreground"
               />
               {shared && team && (
-                <div className="mt-3 flex items-center gap-2.5" title={team.members.map((m) => (m.you ? `${m.name} (you)` : m.name)).join(', ')}>
+                <div className="mt-4 flex items-center gap-2.5" title={team.members.map((m) => (m.you ? `${m.name} (you)` : m.name)).join(', ')}>
                   <span className="flex -space-x-1.5">
                     {team.members.slice(0, 5).map((m, i) => (
                       <span key={m.id ?? i} className="rounded-full bg-background ring-2 ring-background">
-                        <Avatar name={m.name} className="size-6 text-[10px]" />
+                        <Avatar name={m.name} className="size-7 text-[11px]" />
                       </span>
                     ))}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {owner ? `Shared with ${plural(c.people, 'person', 'people')}` : `Shared by ${team.members[0]?.name ?? 'its owner'} · you can ${c.role === 'editor' ? 'edit' : 'view'}`}
+                  <span className="text-[13px] text-muted-foreground">
+                    {owner ? `Shared with ${plural(c.people, 'person', 'people')}` : `Shared by ${team.members[0]?.name ?? 'its owner'}. You can ${c.role === 'editor' ? 'edit' : 'view'}`}
                   </span>
                 </div>
               )}
             </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="h-9 w-64 animate-pulse rounded-lg bg-muted" />
-            <div className="h-4 w-80 max-w-full animate-pulse rounded bg-muted" />
-          </div>
-        )}
+          ) : (
+            <div className="mt-4 space-y-4">
+              <div className="h-14 w-[min(26rem,80vw)] animate-pulse rounded-xl border-[1.5px] border-dashed border-border" />
+              <div className="h-5 w-64 max-w-full animate-pulse rounded border border-dashed border-border" />
+            </div>
+          )}
+        </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {mapOn && c && c.documents > 0 && (
-            <Link href={`${collectionHref(c)}/map`} className={btn.secondary} title="One concept map across these documents">
+            <Link href={`${collectionHref(c)}/map`} className={cn(btn.secondary, '!h-11')} title="One concept map across these documents">
               <Network className="size-4" /> Map
             </Link>
           )}
           {teamOn && c && <ShareButton role={c.role} people={c.people} onClick={() => setSharing(true)} />}
-          <Link href={ask} className={cn(btn.primary, !c?.documents && 'pointer-events-none opacity-50')} aria-disabled={!c?.documents}>
-            <Sparkles className="size-4" /> Ask this collection
+          <Link href={ask} className={cn(btn.accent, '!h-11 !px-5', !c?.documents && 'pointer-events-none opacity-50')} aria-disabled={!c?.documents}>
+            Ask this collection <ArrowRight className="size-4" />
           </Link>
           {c && (c.role !== 'viewer' || shared) && <DropdownMenu>
-            <DropdownMenuTrigger className={btn.icon} aria-label="Collection actions">
+            <DropdownMenuTrigger className={cn(btn.icon, 'size-11 rounded-full')} aria-label="Collection actions">
               <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
@@ -258,127 +255,125 @@ function Collection({ id }: { id: string }) {
       {/* ── Search across the collection ── */}
       <PassageSearch collectionId={id} theirs={(docId) => !!c?.documentList.find((d) => d.id === docId)?.addedBy} onView={(h) => view(h.docId, { page: h.page ?? 1, chunkId: h.chunkId })} disabled={!c?.documents} empty={c?.documents === 0} askHref={(q) => `/chat?collection=${id}&new&q=${encodeURIComponent(q)}`} />
 
-      {/* ── Documents + chats ── */}
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <section aria-labelledby="docs-h" className="min-w-0">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 id="docs-h" className="label-mono">
-              Documents{c ? ` · ${c.documents}` : ''}
-            </h2>
-            {c && c.documents > 0 && (
-              <span className="flex items-center gap-1">
-                {compareOn && comparable.length >= 2 && (
-                  <Link
-                    href={compareHref(comparable[0].id, comparable[1].id)}
-                    className={cn(btn.ghost, 'h-8 text-xs')}
-                    title="Compare two of these documents side by side"
-                  >
-                    <Columns2 className="size-3.5" /> Compare
-                  </Link>
-                )}
-                {c.role !== 'viewer' && (
-                  <button onClick={() => setAdding(true)} className={cn(btn.ghost, 'h-8 text-xs')}>
-                    <FilePlus2 className="size-3.5" /> Add
-                  </button>
-                )}
-              </span>
-            )}
+      {/* ── What's in it, laid out on the desk ── */}
+      <section aria-labelledby="docs-h" className="desk-mat mt-12 rounded-[28px] px-5 pb-9 pt-6 sm:px-9" style={{ ['--mat' as string]: MAT[toneOf(id)] }}>
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="docs-h" className="text-[17px] font-medium">
+            {c ? plural(c.documents, 'document') : 'Documents'}
+          </h2>
+          {c && c.documents > 0 && (
+            <span className="flex items-center gap-1">
+              {compareOn && comparable.length >= 2 && (
+                <Link href={compareHref(comparable[0].id, comparable[1].id)} className={cn(btn.ghost, 'rounded-full')} title="Compare two of these documents side by side">
+                  <Columns2 className="size-4" /> Compare two
+                </Link>
+              )}
+              {c.role !== 'viewer' && (
+                <button onClick={() => setAdding(true)} className={cn(btn.ghost, 'rounded-full')}>
+                  <FilePlus2 className="size-4" /> Add
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+        {!c ? (
+          <div className="flex gap-8">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-48 w-36 animate-pulse rounded-md border-[1.5px] border-dashed border-border" style={{ animationDelay: `${i * 120}ms` }} />
+            ))}
           </div>
-          {!c ? (
-            <div className="space-y-2">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-14 animate-pulse rounded-xl bg-muted" />
-              ))}
-            </div>
-          ) : c.documentList.length === 0 && c.role === 'viewer' ? (
-            <p className="rounded-xl border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">No documents here yet.</p>
-          ) : c.documentList.length === 0 ? (
-            <button
-              onClick={() => setAdding(true)}
-              className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-12 text-center transition-colors hover:border-ink/30 hover:bg-surface"
-            >
-              <FilePlus2 className="size-5 text-muted-foreground" aria-hidden="true" />
-              <span className="text-sm font-medium">Add the first documents</span>
-              <span className="max-w-xs text-sm text-muted-foreground">Pick from your library. Search and questions here cover only what this collection holds.</span>
-            </button>
+        ) : c.documentList.length === 0 ? (
+          c.role === 'viewer' ? (
+            <p className="py-10 text-[15px] text-muted-foreground">No documents here yet.</p>
           ) : (
-            <Panel className="divide-y divide-border overflow-hidden">
-              {c.documentList.map((d) => (
-                <div key={d.id} className="group relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface/70">
-                  {d.addedBy ? (
-                    <button onClick={() => view(d.id, { page: 1 })} className="absolute inset-0" aria-label={`Open ${d.filename}`} />
-                  ) : (
-                    <Link href={`/chat?docId=${d.id}&new`} className="absolute inset-0" aria-label={`Ask about ${d.filename}`} />
-                  )}
-                  <FileBadge filename={d.filename} type={d.fileType} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium" title={d.filename}>
-                      {d.filename}
+            <button onClick={() => setAdding(true)} className="flex w-full flex-col items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-foreground/20 px-6 py-14 text-center transition-colors hover:border-brand">
+              <FilePlus2 className="size-6 text-muted-foreground" aria-hidden="true" />
+              <span className="font-display text-2xl">Put the first document in</span>
+              <span className="max-w-xs text-sm text-muted-foreground">Pick from your library. Search and questions here cover only what this folder holds.</span>
+            </button>
+          )
+        ) : (
+          <ul className="flex flex-wrap gap-x-[clamp(1.2rem,2.6vw,2.6rem)] gap-y-9">
+            {c.documentList.map((d, i) => {
+              const full = documents.find((x) => x.id === d.id) ?? ({ ...d, sizeBytes: 0, pages: d.pages ?? 1, chunks: 0, summary: '', demo: false, uploadedAt: new Date(0) } as unknown as DocumentItem)
+              return (
+                <li key={d.id} className="drop-in w-[clamp(7.6rem,38vw,10rem)]" style={{ ['--i' as string]: i }}>
+                  <div className="group relative">
+                    <div className="spread-sheet relative" style={{ ['--r' as string]: `${[-2.4, 1.4, -0.8, 2.2, -1.6][i % 5]}deg` }}>
+                      <Cover doc={full} />
+                    </div>
+                    {d.addedBy ? (
+                      <button onClick={() => view(d.id, { page: 1 })} className="absolute inset-0 z-[1] cursor-pointer rounded-md" aria-label={`Open ${d.filename}`} />
+                    ) : (
+                      <Link href={`/chat?docId=${d.id}&new`} className="absolute inset-0 z-[1] rounded-md" aria-label={`Ask about ${d.filename}`} />
+                    )}
+                    {(owner || d.mine) && (
+                      <button
+                        onClick={() => remove(d)}
+                        className="absolute -right-2.5 -top-2.5 z-[2] flex size-7 items-center justify-center rounded-full bg-ink text-ink-foreground shadow-raised transition hover:bg-destructive hover:text-white focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+                        aria-label={`Remove ${d.filename} from this collection`}
+                        title="Take it out of this collection"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                    <p className="mt-4 line-clamp-2 text-[13.5px] font-medium leading-snug group-hover:text-brand" title={d.filename}>
+                      {titleOf(d.filename)}
                     </p>
-                    <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                      {d.status === 'indexed' ? <span className="tabular-nums">{plural(d.pages ?? 0, 'page')}</span> : <StatusPill status={d.status} />}
-                      {d.addedBy && <span className="truncate">· from {d.addedBy}</span>}
+                    <p className="mt-0.5 text-[12px] text-muted-foreground">
+                      {d.status === 'indexed' ? plural(d.pages ?? 0, 'page') : <StatusPill status={d.status} />}
+                      {d.addedBy && `, from ${d.addedBy}`}
                     </p>
                   </div>
-                  {(owner || d.mine) && (
-                    <button
-                      onClick={() => remove(d)}
-                      className={cn(btn.iconSm, 'relative z-[1] sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100')}
-                      aria-label={`Remove ${d.filename} from this collection`}
-                      title="Remove from collection"
-                    >
-                      <X />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </Panel>
-          )}
-          {shared && <Discussion collectionId={id} onOpen={(p: CommentPlace) => view(p.docId, { page: p.page ?? 1, ...(p.chunkId != null && { chunkId: p.chunkId }) })} />}
-        </section>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
 
-        <aside aria-labelledby="chats-h" className="min-w-0 space-y-3">
-          <h2 id="chats-h" className="label-mono">
-            Chats{chats.length ? ` · ${chats.length}` : ''}
-          </h2>
+      <div className="mt-16 grid gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <section aria-labelledby="chats-h" className="min-w-0">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="chats-h" className="font-display text-[clamp(1.5rem,1.1rem+1.2vw,2.1rem)]">Asked here</h2>
+            {c && c.documents > 0 && (
+              <Link href={ask} className="group inline-flex items-center gap-1.5 text-[14px] font-medium hover:text-brand">
+                New chat <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            )}
+          </div>
           {chats.length === 0 ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Questions you ask this collection are kept here, each answer citing the file and page it used.{shared ? ' Only you see them.' : ''}
+            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted-foreground">
+              Questions you ask this collection are kept here, each answer naming the file and page it used.{shared ? ' Only you see them.' : ''}
             </p>
           ) : (
-            <ul className="-mx-2 space-y-0.5">
+            <ul className="mt-3">
               {chats.slice(0, 8).map((s) => (
-                <li key={s.id}>
-                  <Link href={`/chat?sessionId=${s.id}`} className="group flex items-start gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-surface">
-                    <MessageSquare className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-sm leading-5 text-foreground/90 group-hover:text-foreground">{s.title}</span>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">{timeAgo(s.updatedAt)}</span>
-                    </span>
+                <li key={s.id} className="border-t border-border first:border-t-0">
+                  <Link href={`/chat?sessionId=${s.id}`} className="group flex items-baseline gap-5 py-3.5">
+                    <span className="min-w-0 flex-1 text-[16px] leading-snug transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1.5 group-hover:text-brand">{s.title}</span>
+                    <span className="shrink-0 text-[13px] text-muted-foreground">{timeAgo(s.updatedAt)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-          {c && c.documents > 0 && (
-            <Link href={ask} className="group inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-              New chat <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          )}
+        </section>
+
+        <div className="min-w-0 space-y-12">
           {notebookOn && (
-            <div className="space-y-2 border-t border-border pt-5">
-              <h2 className="label-mono">Notebook{pinned ? ` · ${pinned}` : ''}</h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {pinned
-                  ? 'Answers and passages you pinned here, ready to write up as a cited report.'
-                  : 'Pin answers and passages from this collection to collect them here.'}
+            <section>
+              <h2 className="font-display text-[clamp(1.5rem,1.1rem+1.2vw,2.1rem)]">Pinned</h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                {pinned ? `${plural(pinned, 'answer or passage', 'answers and passages')} from here, ready to write up as a cited report.` : 'Pin an answer or a passage from here and it’s kept for you.'}
               </p>
-              <Link href={`/notebook?collection=${id}`} className="group inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                Open notebook <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+              <Link href={`/notebook?collection=${id}`} className="group mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium hover:text-brand">
+                Open the notebook <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
               </Link>
-            </div>
+            </section>
           )}
-        </aside>
+          {shared && <Discussion collectionId={id} onOpen={(p: CommentPlace) => view(p.docId, { page: p.page ?? 1, ...(p.chunkId != null && { chunkId: p.chunkId }) })} />}
+        </div>
       </div>
 
       {c && (
@@ -397,7 +392,7 @@ function Collection({ id }: { id: string }) {
       )}
       {c && teamOn && owner && <ShareDialog id={id} collectionName={c.name} documents={c.documents} open={sharing} onOpenChange={(o) => { setSharing(o); if (!o) load() }} onChanged={load} />}
       <DocumentViewerSheet doc={viewing?.doc ?? null} target={viewing?.target ?? { page: 1 }} onClose={() => setViewing(null)} />
-    </div>
+    </Page>
     </CommentScope>
     </PinScope>
   )
@@ -451,7 +446,7 @@ function InlineText({
         }
       }}
       className={cn(
-        '-mx-1.5 block w-[calc(100%+0.75rem)] truncate rounded-md bg-transparent px-1.5 outline-none transition-colors placeholder:text-muted-foreground/50 hover:bg-surface focus:bg-surface focus:ring-1 focus:ring-border',
+        '-mx-1.5 block w-[calc(100%+0.75rem)] truncate rounded-md bg-transparent px-1.5 outline-none transition-colors placeholder:text-muted-foreground/50 hover:bg-foreground/5 focus:bg-foreground/5',
         className,
       )}
     />
@@ -514,36 +509,31 @@ function PassageSearch({
   const docsHit = state ? new Set(state.hits.map((h) => h.docId)).size : 0
 
   return (
-    <section className="mt-8" aria-label="Search this collection">
-      <div
-        className={cn(
-          'flex h-12 items-center gap-3 rounded-xl border border-border bg-card px-4 shadow-soft transition-[border-color,box-shadow] focus-within:border-ink/35 focus-within:shadow-raised',
-          disabled && 'opacity-60',
-        )}
-      >
-        {loading ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" /> : <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+    <section className="mt-10" aria-label="Search this collection">
+      <label className={cn('big-search flex items-center gap-4 pb-1', disabled && 'opacity-50')}>
+        {loading ? <Loader2 className="size-5 shrink-0 animate-spin text-muted-foreground" /> : <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
         <input
           ref={input}
           value={q}
           disabled={disabled}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setQ('')}
-          placeholder={empty ? 'Add documents to search them' : 'Search every page in this collection'}
+          placeholder={empty ? 'Add documents to search them' : 'Search every page in here'}
           aria-label="Search this collection"
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70"
+          className="h-14 min-w-0 flex-1 text-[clamp(1.15rem,1rem+0.8vw,1.6rem)] tracking-[-0.02em] placeholder:text-muted-foreground/60"
         />
         {q ? (
-          <button onClick={() => setQ('')} className={btn.iconSm} aria-label="Clear search">
+          <button onClick={() => setQ('')} className={btn.icon} aria-label="Clear search">
             <X />
           </button>
         ) : (
           <Kbd className="hidden sm:inline-flex">/</Kbd>
         )}
-      </div>
+      </label>
 
       {state && (
-        <div className="mt-3 animate-in fade-in-0 slide-in-from-top-1 duration-200">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 text-xs text-muted-foreground">
+        <div className="mt-4 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-[13px] text-muted-foreground">
             <span className="tabular-nums">
               {state.hits.length
                 ? `${plural(state.hits.length, 'passage')} in ${plural(docsHit, 'document')} · ${(state.ms / 1000).toFixed(1)} s`
@@ -554,12 +544,12 @@ function PassageSearch({
             </Link>
           </div>
           {state.hits.length > 0 && (
-            <Panel className="divide-y divide-border overflow-hidden">
+            <div className="divide-y divide-border">
               {state.hits.map((h, i) => (
                 <div
                   key={`${h.docId}-${h.chunkId}`}
-                  className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-surface/70 animate-in fade-in-0 fill-mode-both"
-                  style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}
+                  className="stagger-in group relative flex gap-4 py-5"
+                  style={{ ['--i' as string]: i }}
                 >
                   {theirs(h.docId) ? (
                     <button onClick={() => onView(h)} className="absolute inset-0" aria-label={`Open ${h.docName}`} />
@@ -572,7 +562,7 @@ function PassageSearch({
                       <span className="truncate font-medium text-foreground/85">{h.docName}</span>
                       {h.page != null && <span className="shrink-0 rounded border border-border px-1.5 py-px font-mono text-[10px] tabular-nums">p. {h.page}</span>}
                     </p>
-                    <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground group-hover:text-foreground/85">
+                    <p className="mt-1.5 line-clamp-3 max-w-[52rem] text-[15px] leading-relaxed text-muted-foreground group-hover:text-foreground">
                       <Highlight text={h.snippet} query={state.q} />
                     </p>
                   </div>
@@ -580,15 +570,15 @@ function PassageSearch({
                     docId={h.docId}
                     chunkId={h.chunkId}
                     quote={h.snippet}
-                    className="relative z-[1] -mr-2 -mt-1 shrink-0 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100"
+                    className="relative z-[1] -mr-2 -mt-1 shrink-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
                   />
                   <PinButton
                     target={{ kind: 'passage', docId: h.docId, chunkId: h.chunkId }}
-                    className="relative z-[1] -mr-1.5 -mt-1 shrink-0 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100 aria-pressed:opacity-100"
+                    className="relative z-[1] -mr-1.5 -mt-1 shrink-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 aria-pressed:opacity-100"
                   />
                 </div>
               ))}
-            </Panel>
+            </div>
           )}
         </div>
       )}
@@ -653,9 +643,9 @@ function AddDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-5 sm:max-w-lg">
+      <DialogContent className="gap-5 sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl">Add documents</DialogTitle>
+          <DialogTitle className="font-display text-[1.7rem]">Add documents</DialogTitle>
           <DialogDescription>
             {shared
               ? 'Everyone in this collection will be able to read them. They stay in your library, and you can take them out any time.'

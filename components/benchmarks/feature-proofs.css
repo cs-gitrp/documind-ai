@@ -1,0 +1,19 @@
+/* ── Feature evals: the page's tiles and bars, one card per feature ── */
+/* cards flow in two columns by their own height, so no column is left with a gap */
+/* two columns in reading order; cards in a row share a height, their stamps at the foot */
+.fe-grid { display: grid; gap: 1rem; }
+@media (min-width: 768px) { .fe-grid { grid-template-columns: 1fr 1fr; } }
+.fe-card { display: flex; flex-direction: column; }
+.fe-card > .fe-stamp { margin-top: auto; padding-top: 1rem; }
+.fe-card { transition: border-color 300ms, transform 400ms var(--ease-out-expo); }
+.fe-card:hover { border-color: color-mix(in oklch, var(--foreground) 22%, transparent); transform: translateY(-2px); }
+
+/* a bar grows in when its figure comes into view, as the page's other charts do */
+.fe-fill { transform: scaleX(0); transform-origin: left; transition: transform 800ms var(--ease-out-expo); transition-delay: 150ms; }
+.figure[data-shown] .fe-fill { transform: scaleX(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fe-card, .fe-fill { transition: none; }
+  .fe-card:hover { transform: none; }
+  .fe-fill { transform: none; }
+}

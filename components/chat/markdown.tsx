@@ -56,7 +56,7 @@ export function WebCitationChip({ n, source }: { n: number; source?: WebSource }
       {source && (
         <span
           role="tooltip"
-          className="pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
+          className="cite-tip pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
         >
           <span className="label-mono mb-1.5 block !text-foreground">
             [{letterFor(source.provider)}{n}] · {source.site}
@@ -75,6 +75,7 @@ export function CitationChip({ n, source, onClick }: { n: number; source?: Sourc
       <button
         type="button"
         onClick={() => onClick?.(n)}
+        data-cite={n}
         className="mx-[1px] inline-flex h-[17px] min-w-[17px] -translate-y-[1px] items-center justify-center rounded-[4px] bg-highlight px-[3px] font-mono text-[10.5px] font-semibold text-foreground transition-[background-color,color,transform] duration-150 hover:-translate-y-[2px] hover:bg-ink hover:text-ink-foreground focus-visible:bg-ink focus-visible:text-ink-foreground"
         aria-label={`Source ${n}${source ? `, page ${source.page}` : ''}`}
       >
@@ -83,7 +84,7 @@ export function CitationChip({ n, source, onClick }: { n: number; source?: Sourc
       {source && (
         <span
           role="tooltip"
-          className="pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
+          className="cite-tip pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
         >
           <span className="mb-1.5 flex items-center justify-between">
             <span className="label-mono !text-foreground">
@@ -175,7 +176,7 @@ export const Markdown = memo(function Markdown({
           ),
           // The wrapper scrolls (a table with too many columns); the table itself stays full width so text wraps.
           table: ({ children }) => (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="group" aria-label="Table">
               <table>{children}</table>
             </div>
           ),

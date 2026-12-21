@@ -1,5 +1,6 @@
 'use client'
 
+import { useFeature } from '@/lib/features'
 import { useEffect, useState } from 'react'
 import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, LogIn, Unplug } from 'lucide-react'
 import { toast } from 'sonner'
@@ -109,7 +110,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
         }
       }}
       aria-label={label}
-      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs text-muted-foreground transition hover:border-ink/25 hover:text-foreground"
+      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[13.5px] text-muted-foreground transition hover:border-ink/25 hover:text-foreground"
     >
       {done ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
       {done ? 'Copied' : 'Copy'}
@@ -132,8 +133,8 @@ function SignedInAssistants() {
           <span className="size-2 shrink-0 rounded-full bg-success" />
           <span className="min-w-0 flex-1 truncate">
             {c.name}
-            <span className="ml-2 text-xs text-muted-foreground">
-              {c.last_used_at ? `used ${new Date(c.last_used_at).toLocaleDateString()}` : `connected ${new Date(c.connected_at).toLocaleDateString()}`}
+            <span className="ml-2 text-[13.5px] text-muted-foreground">
+              {c.last_used_at ? `used ${new Date(c.last_used_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : `connected ${new Date(c.connected_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
             </span>
           </span>
           <button
@@ -147,7 +148,7 @@ function SignedInAssistants() {
                 toast.error('Could not disconnect', { description: e instanceof Error ? e.message : undefined })
               }
             }}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs text-muted-foreground transition hover:border-destructive/40 hover:text-destructive"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[13.5px] text-muted-foreground transition hover:border-destructive/40 hover:text-destructive"
           >
             <Unplug className="size-3.5" /> Disconnect
           </button>
@@ -164,6 +165,7 @@ export function ConnectAssistant() {
   const [creating, setCreating] = useState(false)
   // A1: signed in, the assistant gets its own revocable key for the account (shown once); anonymous, the browser's id.
   const signedIn = useAccount().status === 'signed_in'
+  const inside = useFeature('assistant_sign_in') // adding DocuMind from inside Claude or ChatGPT: until it's set up, on its way
   useEffect(() => setKey(signedIn ? '' : getClientId()), [signedIn])
 
   const createKey = async () => {
@@ -186,37 +188,38 @@ export function ConnectAssistant() {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <div className="flex gap-3 px-4 py-3.5">
           <LogIn className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-medium">Claude.ai, ChatGPT and other apps that sign in</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
               Add a custom connector with the server URL below. The app opens DocuMind to ask your OK, so there’s no key to copy.
             </p>
           </div>
           <CopyButton text={`${API_BASE.replace(/\/$/, '')}/mcp`} label="Copy server URL for sign-in" />
         </div>
+        {!inside && <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">Planned: we’re setting this one up. Until then, the key below works today.</p>}
         <SignedInAssistants />
       </div>
 
-      <p className="text-xs font-medium text-muted-foreground">Or with a key (Claude Code, Cursor, VS Code)</p>
-      <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-soft">
+      <p className="text-[13.5px] font-medium text-muted-foreground">Or with a key (Claude Code, Cursor, VS Code)</p>
+      <div className="divide-y divide-border rounded-2xl border border-border bg-card shadow-soft">
         <div className="flex items-center gap-3 px-4 py-3">
-          <span className="w-20 shrink-0 text-xs text-muted-foreground">Server</span>
-          <code className="min-w-0 flex-1 truncate font-mono text-xs">{url}</code>
+          <span className="w-20 shrink-0 text-[13.5px] text-muted-foreground">Server</span>
+          <code className="min-w-0 flex-1 truncate font-mono text-[13.5px]">{url}</code>
           <CopyButton text={url} label="Copy server URL" />
         </div>
         <div className="flex items-center gap-3 px-4 py-3">
-          <span className="w-20 shrink-0 text-xs text-muted-foreground">Access key</span>
+          <span className="w-20 shrink-0 text-[13.5px] text-muted-foreground">Access key</span>
           {signedIn && !key ? (
             <>
-              <span className="min-w-0 flex-1 text-xs text-muted-foreground">Create a key for your account’s library</span>
+              <span className="min-w-0 flex-1 text-[13.5px] text-muted-foreground">Create a key for your account’s library</span>
               <button
                 type="button"
                 onClick={createKey}
                 disabled={creating}
-                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium transition hover:border-ink/25 disabled:opacity-50"
+                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[13.5px] font-medium transition hover:border-ink/25 disabled:opacity-50"
               >
                 {creating ? <Loader2 className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}
                 Create key
@@ -224,7 +227,7 @@ export function ConnectAssistant() {
             </>
           ) : (
             <>
-          <code className="min-w-0 flex-1 truncate font-mono text-xs">{reveal ? key : masked}</code>
+          <code className="min-w-0 flex-1 truncate font-mono text-[13.5px]">{reveal ? key : masked}</code>
           <button
             type="button"
             onClick={() => setReveal((r) => !r)}
@@ -239,7 +242,7 @@ export function ConnectAssistant() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <div role="tablist" aria-label="AI assistant" className="flex gap-1 overflow-x-auto border-b border-border p-1.5">
           {CLIENTS.map((c) => (
             <button
@@ -248,7 +251,7 @@ export function ConnectAssistant() {
               aria-selected={c.id === active}
               onClick={() => setActive(c.id)}
               className={cn(
-                'shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition',
+                'shrink-0 rounded-lg px-3 py-1.5 text-[13.5px] font-medium transition',
                 c.id === active ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
@@ -257,23 +260,23 @@ export function ConnectAssistant() {
           ))}
         </div>
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
-          <span className="truncate font-mono text-[11px] text-muted-foreground">{client.where}</span>
+          <span className="truncate font-mono text-[12.5px] text-muted-foreground">{client.where}</span>
           {key && <CopyButton text={client.snippet(url, key)} label={`Copy ${client.label} setup`} />}
         </div>
-        <pre className="overflow-x-auto px-4 pb-4 pt-2 font-mono text-xs leading-relaxed text-foreground">
+        <pre className="overflow-x-auto px-4 pb-4 pt-2 font-mono text-[13.5px] leading-relaxed text-foreground">
           <code>{shown}</code>
         </pre>
       </div>
 
       <ul className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
         {CAPABILITIES.map(([name, what]) => (
-          <li key={name} className="text-xs leading-relaxed text-muted-foreground">
+          <li key={name} className="text-[13.5px] leading-relaxed text-muted-foreground">
             <code className="font-mono text-foreground">{name}</code> · {what}
           </li>
         ))}
       </ul>
 
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="text-[13.5px] leading-relaxed text-muted-foreground">
         {signedIn
           ? 'The key opens your account’s library and is shown only once, so copy it now. Turn it off any time under Account. '
           : 'The access key is this browser’s library id. '}

@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { CLAIMED_EVENT } from './account'
-import { checkHealth, getChatSessions, getDocuments, getStorageStats } from './api'
+import { checkHealth, getChatSessions, getDocuments, getStorageStats, savedRead } from './api'
+import { refreshFeatures } from './features'
 import { plural } from './format'
 import type { DocumentItem, SessionItem, StorageStats } from './types'
 
@@ -50,6 +51,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     stateRef.current = { state, since }
     setServerState(state)
     setWakeSince(since)
+    if (state === 'ready' && prev !== 'ready') refreshFeatures()     // what the server can do, now that it answers
     if (state === 'ready' && (prev === 'waking' || prev === 'down')) {
       toast.success('Server is ready', { description: 'Everything is available again.' })
     }
@@ -58,8 +60,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(() => {
     if (inflight.current) return inflight.current
     inflight.current = (async () => {
+      let shown = false
       try {
         const docs = await getDocuments()
+        const saved = savedRead.last
         const names = Object.fromEntries(docs.map((d) => [d.id, d.filename]))
         const [sess, stats] = await Promise.all([
           getChatSessions(names).catch(() => [] as SessionItem[]),
@@ -68,7 +72,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setDocuments(docs)
         setSessions(sess)
         setStorage(stats)
-        setState('ready', null)
+        shown = true
+        // A library the offline worker saved is shown, but it isn't the server answering: check before saying Connected
+        if (!saved || (await checkHealth())) setState('ready', null)
+        else {
+          const since = stateRef.current.since ?? Date.now()
+          setState(Date.now() - since > WAKE_GIVE_UP_MS ? 'down' : 'waking', since)
+        }
       } catch {
         if (await checkHealth()) {
           setState('ready', null)
@@ -79,7 +89,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       } finally {
         // Keep "loading" while the server wakes, so pages show skeletons instead of
         // claiming the library is empty.
-        if (stateRef.current.state === 'ready' || stateRef.current.state === 'down') setLoading(false)
+        // (a saved library is real content: show it while the server wakes)
+        if (shown || stateRef.current.state === 'ready' || stateRef.current.state === 'down') setLoading(false)
         inflight.current = null
       }
     })()

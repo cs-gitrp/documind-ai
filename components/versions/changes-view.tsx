@@ -9,6 +9,7 @@ import { useArtifact } from '@/lib/use-artifact'
 import { plural, stripExt } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { FileBadge, Panel, btn } from '@/components/shared/brand'
+import { Page, PageTitle } from '@/components/shared/page'
 import type { ChangeCategory, ChangesData, VersionChange, VersionInfo } from '@/lib/types'
 import { changesHref } from './versions-dialog'
 
@@ -85,15 +86,15 @@ export function ChangesView() {
     )
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-      <Link href="/documents" className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+    <Page width="text">
+      <Link href="/documents" className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
         <ChevronLeft className="size-3.5" /> Library
       </Link>
 
       {/* ── Header: the two versions ── */}
       <header className="mt-4">
-        <p className="label-mono">What changed</p>
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <PageTitle title="What *changed*" />
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
           <VersionTag label={oldIdx >= 0 ? `v${oldIdx + 1}` : 'Before'} name={data?.old.filename ?? chain?.[oldIdx]?.filename} type={data?.old.file_type} muted />
           <ArrowRight className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
           <VersionTag label={me >= 0 ? `v${me + 1}` : 'After'} name={data?.new.filename ?? chain?.[me]?.filename} type={data?.new.file_type} />
@@ -212,7 +213,7 @@ export function ChangesView() {
           </p>
         </>
       )}
-    </div>
+    </Page>
   )
 }
 
@@ -329,13 +330,11 @@ function Working({ message }: { message?: string }) {
 
 function Message({ title, body }: { title: string; body: string }) {
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center px-6 py-24 text-center">
-      <GitCompareArrows className="size-5 text-muted-foreground" aria-hidden="true" />
-      <h1 className="mt-3 font-display text-2xl">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{body}</p>
-      <Link href="/documents" className={cn(btn.secondary, 'mt-6')}>
+    <Page width="text">
+      <PageTitle title={title}>{body}</PageTitle>
+      <Link href="/documents" className={cn(btn.secondary, 'mt-8 !h-11')}>
         <ChevronLeft className="size-4" /> Library
       </Link>
-    </div>
+    </Page>
   )
 }

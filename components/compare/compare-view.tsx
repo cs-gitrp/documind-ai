@@ -1,18 +1,23 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, Columns2, Loader2, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronLeft, Columns2, RotateCcw, ScanSearch, Search, X } from 'lucide-react'
 import { useArtifact } from '@/lib/use-artifact'
 import { plural, stripExt } from '@/lib/format'
 import { useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/utils'
+import '@/components/collections/folder.css'
 import { FileBadge, Panel, btn } from '@/components/shared/brand'
+import { Leafing } from '@/components/shared/leafing'
+import { Page, PageTitle } from '@/components/shared/page'
+import { Cover, titleOf } from '@/components/documents/cover'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { PassageSheet } from './passage-sheet'
 import type { CompareCite, CompareData, CompareRow, CompareSide, DocumentItem } from '@/lib/types'
 
+import { UnreadNote } from '@/components/shared/unread-note'
 export { compareHref } from './href'
 
 type Kind = CompareRow['kind']
@@ -39,6 +44,7 @@ export function CompareView() {
   const a = ready.find((d) => d.id === aId)
   const b = ready.find((d) => d.id === bId)
   const [draft, setDraft] = useState(topic)
+  const topicInput = useRef<HTMLInputElement>(null)
   const [only, setOnly] = useState<Kind | null>(null)
   const [open, setOpen] = useState<Open>(null)
   useEffect(() => setDraft(topic), [topic])
@@ -81,14 +87,16 @@ export function CompareView() {
   const citeDoc = (c: CompareCite) => (flip ? (c.doc === 'a' ? b : a) : docOf(c.doc))
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-      <Link href="/documents" className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+    <Page>
+      <Link href="/documents" className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
         <ChevronLeft className="size-3.5" /> Library
       </Link>
-      <p className="label-mono mt-4">Compare</p>
+      <PageTitle title="Side by *side*" className="mt-3">
+        Two policies, two contracts, two drafts: where they differ, each side cited in its own pages.
+      </PageTitle>
 
       {/* ── The two documents ── */}
-      <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="mt-12 grid items-stretch gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <Slot label="A" doc={a} docs={ready} exclude={bId} onPick={(id) => go({ a: id })} />
         <button
           onClick={() => go({ a: bId, b: aId })}
@@ -104,20 +112,21 @@ export function CompareView() {
 
       {/* ── Topic ── */}
       <form
-        className="mt-4 flex h-11 items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 shadow-soft transition-[border-color] focus-within:border-ink/35"
+        className="big-search flex mt-8 items-center gap-4"
         onSubmit={(e) => {
           e.preventDefault()
           go({ topic: draft })
         }}
       >
-        <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
+          ref={topicInput}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={200}
           placeholder="Everything that differs, or one topic: termination, pricing, data retention…"
           aria-label="Compare on one topic"
-          className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
+          className="h-14 min-w-0 flex-1 text-[clamp(1.05rem,0.95rem+0.6vw,1.4rem)] tracking-[-0.015em] placeholder:text-muted-foreground/60"
         />
         {topic && (
           <button type="button" onClick={() => go({ topic: '' })} className={btn.iconSm} aria-label="Compare everything">
@@ -125,7 +134,7 @@ export function CompareView() {
           </button>
         )}
         {draft.trim() !== topic && (
-          <button type="submit" className={cn(btn.primary, 'h-7 px-2.5 text-xs')}>
+          <button type="submit" className={btn.accent}>
             Compare
           </button>
         )}
@@ -152,16 +161,20 @@ export function CompareView() {
         </Panel>
       ) : !data ? (
         <div className="mt-8 space-y-3" aria-busy="true">
-          <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
+          <p className="pulse-text mb-6 flex items-center gap-5 text-[16px] text-muted-foreground">
+            <span><Leafing /></span>
             {(state.status === 'working' && state.artifact.progress?.message) || 'Reading both documents'}
           </p>
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl bg-muted/70" style={{ animationDelay: `${i * 120}ms` }} />
+            <div key={i} className="h-28 animate-pulse rounded-2xl border-[1.5px] border-dashed border-border" style={{ animationDelay: `${i * 120}ms` }} />
           ))}
         </div>
       ) : (
         <>
+          {!!data.stats.batches_failed && host && (
+            <UnreadNote docId={host.id} kind="compare" params={artifactParams} what="comparison" missed={data.stats.batches_failed} of={data.stats.batches ?? data.stats.batches_failed} onStarted={retry} className="mt-6" />
+          )}
+          <PartlyReadNote stats={data.stats} topic={topic} onTopic={() => topicInput.current?.focus()} />
           {data.stats.mode === 'near_copy' && (
             <p className="mt-6 rounded-xl border border-border bg-surface/60 px-4 py-3 text-sm text-muted-foreground">
               These read as two versions of one text ({Math.round((data.stats.shared_sentences ?? 0) * 100)}% of sentences are the same), so
@@ -204,7 +217,7 @@ export function CompareView() {
                 </>
               ) : (
                 <>
-                  <p className="font-display text-xl">{topic ? `No differences on “${topic}”` : 'No differences found'}</p>
+                  <p className="font-display text-xl">{data.stats.batches_failed ? 'No differences in the parts that could be read' : topic ? `No differences on “${topic}”` : 'No differences found'}</p>
                   <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
                     Every point checked says the same in both, or couldn’t be cited in both documents.
                   </p>
@@ -247,7 +260,7 @@ export function CompareView() {
       )}
 
       <PassageSheet open={open} onClose={() => setOpen(null)} />
-    </div>
+    </Page>
   )
 }
 
@@ -256,33 +269,30 @@ function Slot({ label, doc, docs, exclude, onPick }: { label: string; doc?: Docu
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'flex min-w-0 items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left shadow-soft transition-colors hover:bg-surface',
-          doc ? 'border-border' : 'border-dashed border-border',
+          'group flex min-h-40 min-w-0 items-center gap-6 rounded-[24px] border px-6 py-5 text-left transition-colors',
+          doc ? 'desk-mat hover:border-foreground/25' : 'border-[1.5px] border-dashed border-foreground/20 hover:border-brand',
         )}
+        aria-label={`Document ${label}`}
       >
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border font-mono text-[10px] font-semibold text-muted-foreground">
-          {label}
-        </span>
         {doc ? (
           <>
-            <FileBadge filename={doc.filename} type={doc.fileType} size="sm" />
+            <Cover doc={doc} className={cn('sheet-lift w-24 shrink-0 sm:w-28', label === 'A' ? '-rotate-2' : 'rotate-2')} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-medium">{stripExt(doc.filename)}</span>
-              <span className="block text-[11px] text-muted-foreground">{plural(doc.pages, 'page')}</span>
+              <span className="line-clamp-3 font-display text-[clamp(1.2rem,1rem+0.9vw,1.7rem)]">{titleOf(doc.filename)}</span>
+              <span className="mt-1.5 block text-[14px] text-muted-foreground">{plural(doc.pages, 'page')}</span>
             </span>
           </>
         ) : (
-          <span className="flex-1 text-sm text-muted-foreground">Choose a document</span>
+          <span className="flex-1 font-display text-[1.5rem] text-muted-foreground group-hover:text-foreground">Choose a document</span>
         )}
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto">
+      <DropdownMenuContent align="start" className="max-h-80 w-[min(22rem,calc(100vw-2rem))]">
         {docs.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">No finished documents yet.</p>}
         {docs.map((d) => (
-          <DropdownMenuItem key={d.id} disabled={d.id === exclude} onClick={() => onPick(d.id)} className="cursor-pointer gap-2.5 py-1.5">
+          <DropdownMenuItem key={d.id} current={d.id === doc?.id} disabled={d.id === exclude} onClick={() => onPick(d.id)}>
             <FileBadge filename={d.filename} type={d.fileType} size="sm" />
-            <span className="min-w-0 flex-1 truncate">{d.filename}</span>
-            {d.id === doc?.id && <Check className="size-4" />}
+            <span className="min-w-0 flex-1 truncate"><span className="menu-mark">{d.filename}</span></span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -317,7 +327,14 @@ function SideCell({
       <span className="mb-1 block font-mono text-[10px] font-semibold text-muted-foreground md:hidden">{label}</span>
       {side ? (
         <>
-          <p className="text-[13.5px] leading-relaxed text-foreground/90">{side.text}</p>
+          {side.quoted === false ? (
+            <p className="text-[13.5px] leading-relaxed text-foreground/90">
+              {side.text}
+              <span className="ml-1.5 whitespace-nowrap text-[11px] text-muted-foreground">described, not quoted</span>
+            </p>
+          ) : (
+            <p className="text-[13.5px] leading-relaxed text-foreground/90">{side.quoted ? <>&ldquo;{side.text}&rdquo;</> : side.text}</p>
+          )}
           <span className="mt-2 flex flex-wrap gap-1">
             {side.cites.map((c) => (
               <button
@@ -339,6 +356,39 @@ function SideCell({
             </button>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+/** Long documents are compared within the free models' budget: say what wasn't read, and how to check a subject fully. */
+function PartlyReadNote({ stats, topic, onTopic }: { stats: CompareData['stats']; topic: string; onTopic: () => void }) {
+  const pairs = Number(stats.pairs_left_out ?? 0)
+  const passages = Number(stats.passages_left_out ?? 0)
+  const unchecked = Number(stats.rows_unchecked ?? 0)
+  if (!pairs && !passages && !unchecked) return null
+  const checked = unchecked
+    ? ` ${plural(unchecked, 'difference')} couldn’t be double-checked against both documents while the AI models were busy.`
+    : ''
+  if (!pairs && !passages) {
+    return (
+      <div role="note" className="mt-6 flex items-center gap-3 rounded-2xl border border-border bg-surface/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted-foreground">
+        <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
+        <span>{checked.trim()} Compare again later for a full check.</span>
+      </div>
+    )
+  }
+  const text = pairs && !topic
+    ? `These are long documents, so the ${Number(stats.pairs ?? 0)} closest-matching pairs of passages were compared and ${pairs} more ${pairs === 1 ? 'wasn’t' : 'weren’t'}. Differences elsewhere may be missing.`
+    : `These documents are very long, so ${plural(passages, 'passage')} between the ones read weren’t looked at. Differences there may be missing.`
+  return (
+    <div role="note" className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-border bg-surface/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted-foreground">
+      <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 basis-52">{text}{checked} To check one subject fully, compare on that topic.</span>
+      {!topic && (
+        <button onClick={onTopic} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted">
+          <Search className="size-3.5" aria-hidden="true" /> Pick a topic
+        </button>
       )}
     </div>
   )

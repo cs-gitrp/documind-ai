@@ -16,7 +16,11 @@ Works in Chrome, Edge, Brave and other Chromium browsers (side panel, version 11
 
 ## Install
 
-Download the ZIP for your browser from the GitHub release, or build it yourself (below).
+**Microsoft Edge:** [get it from the Edge store](https://microsoftedge.microsoft.com/addons/detail/documind-ask-this-page/khninghpnnakalgdnogjjhclcgnpkinl).
+It updates itself.
+
+For any other browser, download the ZIP from the
+[latest release](https://github.com/cs-gitrp/documind-ai/releases/tag/extension-v1.0.0), or build it yourself (below).
 
 **Chrome, Brave, Edge (from the ZIP):**
 
@@ -102,8 +106,8 @@ no Android minimum (the extension is desktop only), a `sidePanel` call that only
 
 ## Publishing
 
-- **Microsoft Edge Add-ons** and **Firefox Add-ons (AMO):** free; upload the matching ZIP from the developer
-  dashboard.
+- **Microsoft Edge Add-ons:** live since 19 December 2026. A new version goes up from Partner Center.
+- **Firefox Add-ons (AMO):** free; upload the Firefox ZIP from the developer dashboard.
   - AMO asks for the data collection shown above, which is already declared in the manifest.
   - AMO may also ask for source code, because `vendor/Readability.js` is a copy of a library; point it to
     this folder.

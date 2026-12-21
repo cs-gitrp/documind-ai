@@ -35,7 +35,7 @@ export function ReadingLevelSetting() {
             {o.label}
             {level === o.id && <Check className="size-3.5" />}
           </span>
-          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{o.sample}</span>
+          <span className="mt-1 block text-[13.5px] leading-relaxed text-muted-foreground">{o.sample}</span>
         </button>
       ))}
     </div>

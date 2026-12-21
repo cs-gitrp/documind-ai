@@ -80,18 +80,18 @@ export function TelegramLink({ status, refresh }: { status: Status; refresh: () 
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <Send className="size-4 text-muted-foreground" /> Ask from Telegram
           {linked > 0 && (
-            <span className="ml-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+            <span className="ml-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[12.5px] font-medium text-emerald-600 dark:text-emerald-400">
               {linked === 1 ? 'Linked' : `${linked} chats linked`}
             </span>
           )}
         </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-[13.5px] leading-relaxed text-muted-foreground">
           Message <span className="font-medium text-foreground">@{status.bot}</span> a question or a voice note and get a cited
           answer from this library. Send it a PDF, DOCX, TXT or photo to add it. Only the chat’s id is kept, never your
           number.
         </p>
         {waiting && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
             <Loader2 className="size-3 animate-spin" /> Tap <span className="font-medium">Start</span> in Telegram to finish.
           </p>
         )}

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, FileText, X } from 'lucide-rea
 import { cn } from '@/lib/utils'
 import { getChunk, getDownloadUrl, getPageText } from '@/lib/api'
 import { matchPassage, type MatchQuality } from '@/lib/pdf-match'
+import { loadPdfJs } from '@/lib/pdf'
 import { useFeature } from '@/lib/features'
 import { useWorkspace } from '@/lib/workspace'
 import type { DocumentItem } from '@/lib/types'
@@ -70,16 +71,7 @@ export function DocumentViewerSheet({ doc, target, onClose }: { doc: DocumentIte
   )
 }
 
-// pdf.js is ~1 MB: load it only when a source is opened, and keep open documents for the session.
-type PdfJs = typeof import('pdfjs-dist')
-let pdfjsPromise: Promise<PdfJs> | null = null
-function loadPdfJs(): Promise<PdfJs> {
-  pdfjsPromise ??= import('pdfjs-dist').then((m) => {
-    m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'
-    return m
-  })
-  return pdfjsPromise
-}
+// open documents are kept for the session
 const pdfCache = new Map<string, Promise<import('pdfjs-dist').PDFDocumentProxy>>()
 
 const QUALITY_NOTE: Record<MatchQuality, string> = {
@@ -121,26 +113,25 @@ function SourceViewer({ doc, target, onClose }: { doc: DocumentItem; target: Sou
   const onPassagePage = passage && passage.page === page
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <FileText className="size-4 text-muted-foreground" />
+      <header className="flex items-center gap-2 border-b border-hairline px-6 py-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{doc.filename}</p>
+          <p className="truncate text-[16px] font-medium">{doc.filename}</p>
           <p className="text-xs text-muted-foreground">
             Page {page} of {pages}
             {passage && !onPassagePage && <> · the cited passage is on page {passage.page}</>}
           </p>
         </div>
         <div className="flex items-center gap-0.5">
-          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30" aria-label="Previous page">
+          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30" aria-label="Previous page">
             <ChevronLeft className="size-4" />
           </button>
-          <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30" aria-label="Next page">
+          <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} className="rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30" aria-label="Next page">
             <ChevronRight className="size-4" />
           </button>
-          <a href={`${getDownloadUrl(doc, true)}${isPdf ? `#page=${page}` : ''}`} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" title="Open the file in a new tab">
+          <a href={`${getDownloadUrl(doc, true)}${isPdf ? `#page=${page}` : ''}`} target="_blank" rel="noopener noreferrer" className="rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground" title="Open the file in a new tab">
             <ExternalLink className="size-4" />
           </a>
-          <button onClick={onClose} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Close">
+          <button onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Close">
             <X className="size-4" />
           </button>
         </div>
@@ -315,7 +306,7 @@ function TextPage({
 
   if (text === null) return <div className="mx-auto h-[60vh] max-w-2xl animate-pulse rounded-lg bg-muted" />
   return (
-    <article className={cn('mx-auto max-w-2xl whitespace-pre-wrap rounded-lg bg-card p-6 text-[14px] leading-relaxed shadow-soft')}>
+    <article className={cn('sheet mx-auto max-w-2xl whitespace-pre-wrap rounded-[4px] px-8 py-10 text-[15px] leading-relaxed shadow-float sm:px-12')}>
       {span ? (
         <>
           {text.slice(0, span[0])}

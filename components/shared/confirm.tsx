@@ -46,7 +46,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               </div>
             )}
             <div className="space-y-1.5">
-              <DialogTitle className="text-base font-semibold">{opts?.title}</DialogTitle>
+              <DialogTitle className="font-display text-[1.45rem]">{opts?.title}</DialogTitle>
               {opts?.description && (
                 <DialogDescription className="leading-relaxed text-muted-foreground">
                   {opts.description}
@@ -55,7 +55,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="mt-2 flex justify-end gap-2">
-            <Button variant="outline" size="lg" onClick={() => close(false)}>
+            <Button variant="outline" size="lg" className="rounded-full px-4" onClick={() => close(false)}>
               Cancel
             </Button>
             <Button
@@ -64,8 +64,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               onClick={() => close(true)}
               className={
                 opts?.destructive
-                  ? 'bg-destructive text-white hover:bg-destructive/90'
-                  : 'bg-ink text-ink-foreground hover:bg-ink/85'
+                  ? 'rounded-full bg-destructive px-4 text-white hover:bg-destructive/90'
+                  : 'rounded-full bg-ink px-4 text-ink-foreground hover:bg-ink/85'
               }
             >
               {opts?.confirmLabel || 'Confirm'}

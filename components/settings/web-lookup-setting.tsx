@@ -12,7 +12,7 @@ export function WebLookupSetting() {
     <div className="flex items-start justify-between gap-6 rounded-lg border border-border p-4">
       <div className="space-y-1">
         <p className="text-sm font-medium">Look it up on the web when my document doesn’t cover it</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-[13.5px] leading-relaxed text-muted-foreground">
           The answer from your document always comes first. If it can’t answer, DocuMind searches the web and shows what it
           finds separately, marked “From the web”, with every sentence checked against the page it cites. Only your
           question is sent to the search service, never your document.

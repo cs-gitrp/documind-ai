@@ -27,7 +27,7 @@ const OUT: Spot[] = [
   { id: 'notion', name: 'Notion', does: 'Save a page' },
 ]
 const FROM: Spot[] = [
-  { id: 'extension', name: 'Browser extension', does: 'Ask about the page you’re on' },
+  { id: 'extension', name: 'Browser extension', does: 'Ask about the page you’re on', href: '/extension' },
   { id: 'telegram', name: 'Telegram', does: 'Type, speak or send a file' },
   { id: 'assistants', name: 'Claude, Cursor, VS Code', does: 'They search your library' },
 ]

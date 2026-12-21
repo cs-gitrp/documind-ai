@@ -1,0 +1,20 @@
+/* ── The logbook ── */
+.days { display: flex; gap: 4px; }
+.log-day { width: clamp(5px, 1.6vw, 11px); height: 26px; border-radius: 3px; background: color-mix(in oklch, var(--paper-mark) calc(var(--v) * 100%), var(--day-none, oklch(0.5 0.01 70 / 13%))); transition: transform 200ms var(--ease-out-expo), box-shadow 200ms; }
+.log-day:not(:disabled) { cursor: pointer; }
+.log-day:not(:disabled):hover { transform: scale(1.35) rotate(-4deg); }
+.log-day[data-on] { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--brand); }
+
+.log-row { position: relative; display: flex; align-items: center; gap: 0.5rem; border-top: 1px solid var(--border); padding-inline: 0; transition: padding 420ms var(--ease-out-expo); }
+.log-row::before { content: ''; position: absolute; left: 0; top: 50%; height: 0; width: 3px; border-radius: 3px; background: var(--brand); transition: height 360ms var(--ease-out-expo), top 360ms var(--ease-out-expo); }
+@media (min-width: 1024px) {
+  .log-row[data-on] { padding-left: 1.1rem; }
+  .log-row[data-on]::before { top: 0.95rem; height: calc(100% - 1.9rem); }
+  .log-row[data-on] .log-title { color: var(--brand); }
+}
+.log-sheet { padding: 2rem 2.1rem 1.9rem; border-radius: 4px 8px 8px 4px; box-shadow: 0 0 0 0.5px oklch(0.2 0.01 70 / 14%), var(--shadow-lg); animation: log-in 520ms var(--ease-out-expo); }
+@keyframes log-in { from { opacity: 0; transform: translateX(18px) rotate(0.6deg); } }
+.log-answer { max-height: min(40dvh, 22rem); overflow: hidden; }
+.log-long { -webkit-mask-image: linear-gradient(#000 66%, transparent); mask-image: linear-gradient(#000 66%, transparent); }
+.log-answer .prose-answer > *, .log-answer .prose-answer li { animation: none; }
+@media (prefers-reduced-motion: reduce) { .log-sheet { animation: none; } }

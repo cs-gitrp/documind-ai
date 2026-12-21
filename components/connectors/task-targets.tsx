@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { cn } from '@/lib/utils'
 import { getGithubRepos, getJiraProjects, getJiraSites, getLinearTeams, type TaskTarget } from '@/lib/api'
+import { Choice } from '@/components/ui/choice'
 
 /**
  * Where a Linear issue, Jira task or GitHub issue goes: the team, the site and project, or the repository. Loaded when a dialog opens
@@ -70,44 +70,63 @@ export const fieldClass = 'h-10 w-full rounded-lg border border-input bg-card px
 export function TaskTargetFields({ app, t }: { app: string; t: ReturnType<typeof useTaskTargets> }) {
   if (app === 'github') {
     return (
-      <label className="block text-xs font-medium text-muted-foreground">
+      <div className="block text-xs font-medium text-muted-foreground">
         Repository
-        <select value={t.repo} onChange={(e) => t.setRepo(e.target.value)} className={cn(fieldClass, 'mt-1')} disabled={!t.repos}>
-          {!t.repos && <option>Loading…</option>}
-          {t.repos?.length === 0 && <option value="">No repositories with issues</option>}
-          {t.repos?.map((r) => <option key={r.id} value={r.id}>{r.name}{r.private ? ' (private)' : ''}</option>)}
-        </select>
-      </label>
+        <Choice
+          label="Repository"
+          className="mt-1 font-normal text-foreground"
+          value={t.repo}
+          onChange={t.setRepo}
+          disabled={!t.repos?.length}
+          placeholder={t.repos ? 'No repositories with issues' : 'Loading…'}
+          options={(t.repos ?? []).map((r) => ({ value: r.id, label: r.name + (r.private ? ' (private)' : '') }))}
+        />
+      </div>
     )
   }
   if (app === 'linear') {
     return (
-      <label className="block text-xs font-medium text-muted-foreground">
+      <div className="block text-xs font-medium text-muted-foreground">
         Team
-        <select value={t.team} onChange={(e) => t.setTeam(e.target.value)} className={cn(fieldClass, 'mt-1')} disabled={!t.teams}>
-          {!t.teams && <option>Loading…</option>}
-          {t.teams?.map((x) => <option key={x.id} value={x.id}>{x.name}{x.key ? ` (${x.key})` : ''}</option>)}
-        </select>
-      </label>
+        <Choice
+          label="Team"
+          className="mt-1 font-normal text-foreground"
+          value={t.team}
+          onChange={t.setTeam}
+          disabled={!t.teams?.length}
+          placeholder={t.teams ? 'No teams' : 'Loading…'}
+          options={(t.teams ?? []).map((x) => ({ value: x.id, label: x.name + (x.key ? ` (${x.key})` : '') }))}
+        />
+      </div>
     )
   }
   if (app !== 'atlassian') return null
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <label className="block text-xs font-medium text-muted-foreground">
+      <div className="block text-xs font-medium text-muted-foreground">
         Site
-        <select value={t.site} onChange={(e) => t.setSite(e.target.value)} className={cn(fieldClass, 'mt-1')} disabled={!t.sites}>
-          {!t.sites && <option>Loading…</option>}
-          {t.sites?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </label>
-      <label className="block text-xs font-medium text-muted-foreground">
+        <Choice
+          label="Site"
+          className="mt-1 font-normal text-foreground"
+          value={t.site}
+          onChange={t.setSite}
+          disabled={!t.sites?.length}
+          placeholder={t.sites ? 'No sites' : 'Loading…'}
+          options={(t.sites ?? []).map((s) => ({ value: s.id, label: s.name }))}
+        />
+      </div>
+      <div className="block text-xs font-medium text-muted-foreground">
         Project
-        <select value={t.project} onChange={(e) => t.setProject(e.target.value)} className={cn(fieldClass, 'mt-1')} disabled={!t.projects}>
-          {!t.projects && <option>Loading…</option>}
-          {t.projects?.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
-        </select>
-      </label>
+        <Choice
+          label="Project"
+          className="mt-1 font-normal text-foreground"
+          value={t.project}
+          onChange={t.setProject}
+          disabled={!t.projects?.length}
+          placeholder={t.projects ? 'No projects' : 'Loading…'}
+          options={(t.projects ?? []).map((p) => ({ value: p.key, label: `${p.name} (${p.key})` }))}
+        />
+      </div>
     </div>
   )
 }

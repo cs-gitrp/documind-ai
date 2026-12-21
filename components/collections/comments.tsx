@@ -99,7 +99,7 @@ export function CommentButton({ docId, chunkId, quote, className }: { docId: str
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="gap-4 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display text-lg">Comment on this passage</DialogTitle>
+            <DialogTitle>Comment on this passage</DialogTitle>
             <DialogDescription>Everyone in the collection sees it.</DialogDescription>
           </DialogHeader>
           <Quote text={quote} />
@@ -287,7 +287,7 @@ function Words({ c, collectionId, onThreads }: { c: CommentReply; collectionId: 
           <span title={c.createdAt.toLocaleString()}>{timeAgo(c.createdAt)}</span>
           {c.edited && <span>edited</span>}
           {!editing && (
-            <span className="flex gap-2 sm:opacity-0 sm:transition-opacity sm:focus-within:opacity-100 sm:group-hover/c:opacity-100">
+            <span className="flex gap-2 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:group-hover/c:opacity-100">
               {c.mine && (
                 <button onClick={() => setEditing(true)} className="hover:text-foreground">
                   Edit

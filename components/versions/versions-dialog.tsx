@@ -66,7 +66,7 @@ export function VersionsDialog({ doc, open, onOpenChange }: { doc: DocumentItem;
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl">Versions</DialogTitle>
+          <DialogTitle>Versions</DialogTitle>
           <DialogDescription>
             Link a document to the one it replaces, then see what changed between them: every edit, and which ones matter.
           </DialogDescription>

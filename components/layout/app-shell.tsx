@@ -1,15 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { ViewTransition, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { Toaster } from 'sonner'
 import { ThemeProvider, useTheme } from '@/lib/theme'
 import { WorkspaceProvider } from '@/lib/workspace'
 import { ConfirmProvider } from '@/components/shared/confirm'
-import { Sidebar } from './sidebar'
-import { MobileBar } from './topbar'
+import { Dock, RunningHead } from './running-head'
 import { CommandPalette } from './command-palette'
 import { ServerWakeCard } from './server-status'
+import { COLOPHON_PAGES, Colophon } from './colophon'
 
 /** PRD 2.3: the installable app reads offline (public/sw.js). Production builds only: dev reloads stay untouched. */
 function OfflineSupport() {
@@ -53,39 +53,21 @@ function ThemedToaster() {
 }
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const pathname = usePathname()
 
-  useEffect(() => setMobileOpen(false), [pathname])
-
-  useEffect(() => {
-    setCollapsed(localStorage.getItem('documind_sidebar') === 'collapsed')
-  }, [])
-
-  const toggleCollapsed = () =>
-    setCollapsed((c) => {
-      localStorage.setItem('documind_sidebar', c ? 'open' : 'collapsed')
-      return !c
-    })
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey
-      if (mod && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPaletteOpen((o) => !o)
-      } else if (mod && e.key === '\\') {
-        e.preventDefault()
-        toggleCollapsed()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Shared conversations, print views, the assistant sign-in (consent) page and team invites stand alone: no sidebar, palette or app chrome, page scrolls normally.
+  // Shared conversations, print views, the assistant sign-in (consent) page and team invites stand alone: no bar, palette or app chrome, page scrolls normally.
   if (pathname?.startsWith('/share/') || pathname?.startsWith('/print/') || pathname === '/authorize' || pathname === '/join') {
     return (
       <main id="main" className="min-h-dvh bg-background print:bg-white">
@@ -95,40 +77,30 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <a
         href="#main"
         className="sr-only z-100 rounded-lg bg-ink px-3 py-2 text-ink-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         Skip to content
       </a>
+      <RunningHead onSearch={() => setPaletteOpen(true)} />
 
-      <Sidebar
-        mobileOpen={mobileOpen}
-        collapsed={collapsed}
-        onToggleCollapsed={toggleCollapsed}
-        onCloseMobile={() => setMobileOpen(false)}
-        onOpenSearch={() => setPaletteOpen(true)}
-      />
-
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/30 animate-in fade-in-0 duration-200 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <MobileBar onMenuClick={() => setMobileOpen(true)} onSearchClick={() => setPaletteOpen(true)} />
-        <main id="main" className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
+      {/* Each page is a sheet. The nav says which way it turns; anything else lifts the next sheet up. */}
+      <ViewTransition
+        key={pathname}
+        enter={{ 'turn-forward': 'turn-forward', 'turn-back': 'turn-back', default: 'sheet-up' }}
+        exit={{ 'turn-forward': 'turn-forward', 'turn-back': 'turn-back', default: 'sheet-up' }}
+        default="none"
+      >
+        <main id="main" className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-background scrollbar-thin">
           <ServerWakeCard />
-          <div key={pathname} className="page-enter h-full">
-            {children}
-          </div>
+          {children}
+          {COLOPHON_PAGES.has(pathname) && <Colophon />}
         </main>
-      </div>
+      </ViewTransition>
 
+      {pathname !== '/chat' && <Dock />}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   )

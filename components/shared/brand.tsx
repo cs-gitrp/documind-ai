@@ -1,7 +1,6 @@
 import { cn } from '@/lib/utils'
 import { fileExt } from '@/lib/format'
 import type { DocStatus } from '@/lib/types'
-import { Rise } from './rise'
 
 /* ── Buttons ─────────────────────────────────────────── */
 
@@ -9,11 +8,11 @@ const btnBase =
   'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[background-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0'
 
 export const btn = {
-  primary: cn(btnBase, 'h-9 bg-ink px-3.5 text-ink-foreground shadow-soft hover:bg-ink/88'),
-  secondary: cn(btnBase, 'h-9 border border-border bg-card px-3.5 text-foreground shadow-soft hover:bg-surface'),
+  primary: cn(btnBase, 'rounded-full h-9 bg-ink px-3.5 text-ink-foreground shadow-soft hover:bg-ink/88'),
+  secondary: cn(btnBase, 'rounded-full h-9 border border-border bg-card px-3.5 text-foreground shadow-soft hover:bg-surface'),
   ghost: cn(btnBase, 'h-9 px-3 text-muted-foreground hover:bg-accent hover:text-foreground'),
-  accent: cn(btnBase, 'h-9 bg-brand px-3.5 text-brand-foreground shadow-soft hover:bg-brand/90'),
-  danger: cn(btnBase, 'h-9 border border-destructive/30 px-3.5 text-destructive hover:bg-destructive hover:text-white'),
+  accent: cn(btnBase, 'rounded-full h-9 bg-brand px-3.5 text-brand-foreground shadow-soft hover:bg-brand/90'),
+  danger: cn(btnBase, 'rounded-full h-9 border border-destructive/30 px-3.5 text-destructive hover:bg-destructive hover:text-white'),
   icon: cn(btnBase, 'size-9 text-muted-foreground hover:bg-accent hover:text-foreground'),
   iconSm: cn(btnBase, 'size-7 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5'),
 }
@@ -130,31 +129,6 @@ export function Kbd({ children, className }: { children: React.ReactNode; classN
     >
       {children}
     </kbd>
-  )
-}
-
-export function PageHeader({
-  eyebrow,
-  title,
-  description,
-  actions,
-  className,
-}: {
-  eyebrow?: string
-  title: React.ReactNode
-  description?: React.ReactNode
-  actions?: React.ReactNode
-  className?: string
-}) {
-  return (
-    <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between', className)}>
-      <div className="min-w-0 space-y-2">
-        {eyebrow && <p className="label-mono">{eyebrow}</p>}
-        <h1 className="font-display text-[clamp(1.75rem,1.2rem+1.8vw,2.5rem)] text-foreground">{typeof title === 'string' ? <Rise text={title} /> : title}</h1>
-        {description && <p className="max-w-2xl text-[15px] leading-relaxed text-muted-foreground">{description}</p>}
-      </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
-    </div>
   )
 }
 

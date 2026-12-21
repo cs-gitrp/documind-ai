@@ -7,6 +7,8 @@ import { useArtifact } from '@/lib/use-artifact'
 import type { AudioOverviewData } from '@/lib/types'
 import { useOpenSource } from '@/components/chat/source-viewer'
 import { cn } from '@/lib/utils'
+import { Leafing } from '@/components/shared/leafing'
+import { titleOf } from '@/components/documents/cover'
 
 const SPEEDS = [1, 1.25, 1.5]
 
@@ -70,9 +72,9 @@ export function AudioPanel({ docId, filename, onClose }: { docId: string; filena
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-3 px-6 pb-3 pt-6 sm:px-8 [&>svg]:hidden">
         <Headphones className="size-4 text-muted-foreground" />
-        <p className="truncate font-medium">Listen to {filename}</p>
+        <p className="min-w-0 truncate font-display text-[1.6rem]">Listen to <span className="text-muted-foreground">{titleOf(filename)}</span></p>
         <button onClick={onClose} className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close the audio overview">
           <X className="size-4" />
         </button>
@@ -177,7 +179,7 @@ export function AudioPanel({ docId, filename, onClose }: { docId: string; filena
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 px-6 pt-16 text-center text-sm text-muted-foreground" aria-live="polite">
-          <Loader2 className="size-5 animate-spin" />
+          <Leafing />
           <p>{state.status === 'working' ? state.artifact.progress?.message ?? 'Making the overview…' : 'Making the overview…'}</p>
           <p className="text-xs">A first overview takes a minute or two: the script is written and checked, then recorded.</p>
         </div>

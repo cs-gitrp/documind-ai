@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { BookOpen, Check, ChevronLeft, ChevronRight, GraduationCap, Loader2, RotateCcw, ScanText, X } from 'lucide-react'
+import { BookOpen, Check, ChevronLeft, ChevronRight, GraduationCap, RotateCcw, ScanText, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Leafing } from '@/components/shared/leafing'
+import { titleOf } from '@/components/documents/cover'
 import { useArtifact } from '@/lib/use-artifact'
 import type { ChunkRef, StudyData } from '@/lib/types'
 import { useOpenSource } from '@/components/chat/source-viewer'
@@ -168,9 +170,9 @@ export function StudyPanel({ docId, filename, onClose }: { docId: string; filena
   const [tab, setTab] = useState<'quiz' | 'cards'>('quiz')
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-3 px-6 pb-3 pt-6 sm:px-8 [&>svg]:hidden">
         <GraduationCap className="size-4 text-muted-foreground" />
-        <p className="font-medium">Study {filename}</p>
+        <p className="min-w-0 truncate font-display text-[1.6rem]">Study <span className="text-muted-foreground">{titleOf(filename)}</span></p>
         {state.status === 'ready' && (
           <div className="ml-4 flex rounded-lg bg-surface p-0.5" role="tablist">
             {(
@@ -214,7 +216,7 @@ export function StudyPanel({ docId, filename, onClose }: { docId: string; filena
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3 pt-16 text-sm text-muted-foreground" aria-live="polite">
-            <Loader2 className="size-5 animate-spin" />
+            <Leafing />
             <p>{state.status === 'working' ? state.artifact.progress?.message ?? 'Writing questions…' : 'Writing questions…'}</p>
             <p className="max-w-sm text-center text-xs">Each question and answer is checked against the document first. It’s saved for next time.</p>
           </div>

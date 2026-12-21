@@ -5,7 +5,7 @@ import gsap from 'gsap'
 import { ArrowUp, AudioLines, CalendarDays, Check, FileText, GitFork, LayoutTemplate, Layers, MousePointer2, NotebookPen, Pause, Play, Sparkles, SquareKanban, Table2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePrefersReducedMotion } from '@/lib/motion'
-import { FileBadge, GithubIcon } from '@/components/shared/brand'
+import { FileBadge, GithubIcon, LogoMark } from '@/components/shared/brand'
 import { NotionMark } from '@/components/connectors/app-icon'
 
 /**
@@ -17,7 +17,7 @@ import { NotionMark } from '@/components/connectors/app-icon'
 const BOARD = { w: 640, h: 600 }
 const QUESTION = 'How did Northwind do in Q3?'
 
-const SCENES = ['Ask', 'Read', 'Answer', 'Prove', 'Make', 'Act'] as const
+const SCENES = ['Ask', 'Read', 'Answer', 'Prove', 'Make', 'Act', 'Beside'] as const
 
 const LINES: { t: string; hit?: boolean }[] = [
   { t: 'Northwind Analytics closed the third quarter of 2026 with ' },
@@ -236,7 +236,27 @@ export function Film({ className }: { className?: string }) {
       t.set($('yes-a'), { autoAlpha: 0 }, '<').fromTo($('yes-b'), { autoAlpha: 0, scale: 0.6 }, { autoAlpha: 1, scale: 1, duration: 0.4, ease: 'back.out(2.2)' }, '<0.05')
       t.to({}, { duration: 1.3 })
       leave('approve', '>')
-      t.to([$('tree2'), cursor], { autoAlpha: 0, duration: 0.4 }, '<')
+      t.to($('tree2'), { autoAlpha: 0, duration: 0.4 }, '<')
+
+      /* 7 anywhere: on someone else's page, with DocuMind in its margin */
+      t.addLabel('Beside')
+      enter('web', 'Beside', 50)
+      t.set($('web-mark'), { backgroundSize: '0% 100%' }, '<')
+      t.fromTo($('tile'), { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 1, scale: 1, duration: 0.6, ease: 'back.out(2.2)' }, '<0.4')
+      to('tile', '<0.1')
+      press('tile')
+      t.to($('tile'), { autoAlpha: 0, scale: 0.6, duration: 0.25 }, '<0.2')
+      t.to($('web'), { x: -62, duration: 0.8 }, '<')
+      t.fromTo($('side'), { autoAlpha: 0, x: 150, rotate: 4 }, { autoAlpha: 1, x: 0, rotate: 0, duration: 0.95, ease: 'back.out(1.25)' }, '<')
+      t.fromTo($('side-cord'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.inOut' }, '<0.35')
+      t.fromTo(q('[data-f="side"] [data-w], [data-f="side"] [data-cite]'), { opacity: 0, y: 5 }, { opacity: 1, y: 0, duration: 0.28, stagger: 0.05 }, '<0.45')
+      to('side-cite', '>-0.1')
+      press('side-cite')
+      t.to($('web-mark'), { backgroundSize: '100% 100%', duration: 1, ease: 'power2.inOut' }, '<0.1')
+      t.to({}, { duration: 1.5 })
+      t.to([$('web'), $('side')], { autoAlpha: 0, scale: 0.94, filter: 'blur(8px)', duration: 0.45, ease: 'power2.in' })
+      t.to(cursor, { autoAlpha: 0, duration: 0.3 }, '<')
+      t.set([$('web'), $('side')], { filter: 'none' })
 
       if (reduced) {
         // no loop: rest on the answer; the scene buttons still step through it
@@ -283,7 +303,7 @@ export function Film({ className }: { className?: string }) {
 
   return (
     <figure className={cn('relative flex min-h-0 flex-col', className)}>
-      <div ref={box} className="relative min-h-0 flex-1" role="img" aria-label="A short film of DocuMind: a question is typed, the documents are read, a cited answer appears, the citation opens the original page, the answer becomes a diagram, and a date is added to a calendar after approval.">
+      <div ref={box} className="relative min-h-0 flex-1" role="img" aria-label="A short film of DocuMind: a question is typed, the documents are read, a cited answer appears, the citation opens the original page, the answer becomes a diagram, a date is added to a calendar after approval, and on another website DocuMind opens beside the page and lights up the line it answered from.">
         <div ref={board} className="film-board absolute left-1/2 top-1/2 origin-center" style={{ width: BOARD.w, height: BOARD.h }} aria-hidden="true">
           {/* 1 ask */}
           <div data-f="ask" className="film-card absolute left-[70px] top-[215px] w-[500px] p-6 opacity-0">
@@ -387,6 +407,27 @@ export function Film({ className }: { className?: string }) {
               </span>
               <span className="flex h-11 items-center rounded-xl border border-border px-4 text-muted-foreground">Cancel</span>
             </div>
+          </div>
+
+          {/* 7 anywhere */}
+          <div data-f="web" className="sheet absolute left-[78px] top-[72px] w-[450px] rounded-[5px_14px_12px_5px] px-9 py-9 opacity-0 shadow-float">
+            <p className="text-[13.5px] text-muted-foreground">Any page you’re reading</p>
+            <p className="mt-2 text-[34px] font-semibold leading-[1.05] tracking-[-0.04em]">How to buy a fig</p>
+            <p className="mt-5 w-[300px] text-[17px] leading-[1.7]">
+              <span data-f="web-mark" className="film-hit">A fig stops ripening the moment it leaves the tree, so a hard one will stay hard.</span>{' '}
+              <span className="text-muted-foreground">Choose one that gives a little when you press it and droops at the neck. They don’t keep, so eat them within two days.</span>
+            </p>
+          </div>
+          <span data-f="tile" className="absolute left-[432px] top-[430px] flex h-[52px] w-[72px] items-center rounded-2xl bg-[#1d1b18] pl-2.5 opacity-0 shadow-float ring-1 ring-white/15">
+            <LogoMark className="size-8 [&_rect:first-child]:fill-transparent [&_.fill-ink-foreground]:fill-[#f2eee7]" />
+            <span className="ml-2 grid grid-cols-2 gap-[3px] opacity-50">{Array.from({ length: 6 }, (_, i) => <i key={i} className="size-[3px] rounded-full bg-white" />)}</span>
+          </span>
+          <div data-f="side" className="film-card absolute left-[352px] top-[112px] h-[392px] w-[268px] overflow-hidden opacity-0 shadow-float">
+            <p className="flex items-center gap-2 border-b border-border px-4 py-3 text-[14px] font-semibold"><LogoMark className="size-5" /> DocuMind</p>
+            <svg className="absolute left-0 top-[46px] z-10 h-[52px] w-full overflow-visible"><path data-f="side-cord" pathLength={1} strokeDasharray="1" strokeDashoffset="1" d="M134 0 C 130 14, 139 26, 134 41" fill="none" stroke="#d9532a" strokeWidth="5" strokeLinecap="round" /></svg>
+            <div className="sheet mx-3.5 mt-7 rounded-2xl px-4 pb-3 pt-6 shadow-raised"><p className="text-[14.5px] font-semibold leading-tight">How to buy a fig</p><p className="mt-1.5 flex items-center gap-1.5 text-[12.5px] text-[oklch(0.42_0.12_150)]"><Check className="size-3.5" /> In your library</p></div>
+            <p className="px-4 pt-5 text-[17px] font-semibold leading-[1.2] tracking-[-0.02em]">Will a hard one ripen at home?</p>
+            <p className="px-4 pt-2.5 text-[15px] leading-[1.6]">{words('No. It stops ripening when it’s picked, so it stays hard.')}<span data-f="side-cite" className="inline-block"><Num n={1} /></span></p>
           </div>
 
           {/* the cursor */}
