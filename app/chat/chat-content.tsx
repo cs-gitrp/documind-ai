@@ -4,7 +4,7 @@ import '@/components/chat/ask.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDown, ChevronDown, FileSearch, FileStack, GraduationCap, Headphones, Library, ListChecks, Network, PanelLeft, Plus, ShieldAlert, Upload, Wand2 } from 'lucide-react'
+import { ArrowDown, ChevronDown, Columns2, FileSearch, FileStack, GraduationCap, Headphones, Library, ListChecks, Network, PanelLeft, Plus, ShieldAlert, Upload, Wand2 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -161,6 +161,7 @@ export default function ChatContent() {
   const studyOn = useFeature('study')
   const actionsOn = useFeature('actions')
   const checkOn = useFeature('consistency')
+  const compareOn = useFeature('compare')
   const templatesOn = useFeature('templates')
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [checkOpen, setCheckOpen] = useState(false)
@@ -737,7 +738,10 @@ export default function ChatContent() {
     return <NoDocuments processing={documents.some((d) => d.status === 'processing')} />
   }
 
-  const tools = doc
+  // The tools belong to one document: a chat opened on it, or a chat across the library narrowed to it
+  const toolDoc = doc ?? (!collectionId && scope.length === 1 ? ready.find((d) => d.id === scope[0]) : undefined)
+  const pair = !doc && !collectionId && scope.length === 2 ? scope.map((id) => ready.find((d) => d.id === id)).filter(Boolean) as DocumentItem[] : []
+  const tools = toolDoc
     ? [
         mapOn && { icon: Network, label: 'Concept map', hint: 'Its ideas and how they link', run: () => setMapOpen(true) },
         actionsOn && { icon: ListChecks, label: 'To-dos and dates', hint: 'Obligations and deadlines, for your calendar', run: () => setActionsOpen(true) },
@@ -746,7 +750,9 @@ export default function ChatContent() {
         studyOn && { icon: GraduationCap, label: 'Study', hint: 'A quiz and flashcards', run: () => setStudyOpen(true) },
         audioOn && { icon: Headphones, label: 'Listen', hint: 'Two voices talk it through', run: () => setAudioOpen(true) },
       ].filter((t): t is Exclude<typeof t, false> => !!t)
-    : []
+    : pair.length === 2 && compareOn
+      ? [{ icon: Columns2, label: 'Compare these two', hint: 'Side by side: where they agree and where they differ', run: () => router.push(`/compare?a=${pair[0].id}&b=${pair[1].id}`) }]
+      : []
 
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
   const pendingScope = scope.some((id) => documents.find((d) => d.id === id)?.status !== 'indexed')
@@ -822,7 +828,7 @@ export default function ChatContent() {
         {/* what this chat is about, and what can be done with it */}
         <div className="flex h-14 shrink-0 items-center gap-1.5 border-b border-hairline px-3 sm:px-5">
           {!threads && (
-            <button onClick={toggleThreads} className={cn(btn.icon, 'hidden rounded-full lg:inline-flex')} aria-label="Show conversations" title="Conversations (Ctrl \\)">
+            <button onClick={toggleThreads} className={cn(btn.icon, 'hidden rounded-full lg:inline-flex')} aria-label="Show conversations" title="Conversations (Ctrl \)">
               <PanelLeft />
             </button>
           )}
@@ -867,7 +873,7 @@ export default function ChatContent() {
             {tools.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger className={cn(btn.ghost, 'group rounded-full')} aria-label="More you can do with this document">
-                  <Wand2 /> <span className="hidden md:inline">Do more with it</span>
+                  <Wand2 /> <span className="hidden md:inline">{toolDoc ? 'Do more with it' : 'Do more with them'}</span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-[min(34rem,92vw)] p-2">
                   <div className="grid sm:grid-cols-2">
@@ -1024,51 +1030,51 @@ export default function ChatContent() {
           <path key={thread} d={thread} pathLength={1} className="draw-line fill-none" stroke="var(--brand)" strokeWidth="1.75" style={{ animationDuration: '420ms' }} />
         </svg>
       )}
-      {mapOn && doc && (
+      {mapOn && toolDoc && (
         <Sheet open={mapOpen} onOpenChange={setMapOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(1280px,96vw)]" showCloseButton={false}>
-            <SheetTitle className="sr-only">Map of {doc.filename}</SheetTitle>
-            {mapOpen && <ConceptMap docId={doc.id} filename={doc.filename} onClose={() => setMapOpen(false)} />}
+            <SheetTitle className="sr-only">Map of {toolDoc.filename}</SheetTitle>
+            {mapOpen && <ConceptMap docId={toolDoc.id} filename={toolDoc.filename} onClose={() => setMapOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
-      {actionsOn && doc && (
+      {actionsOn && toolDoc && (
         <Sheet open={actionsOpen} onOpenChange={setActionsOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
-            <SheetTitle className="sr-only">Actions in {doc.filename}</SheetTitle>
-            {actionsOpen && <ActionsPanel docId={doc.id} filename={doc.filename} onClose={() => setActionsOpen(false)} />}
+            <SheetTitle className="sr-only">Actions in {toolDoc.filename}</SheetTitle>
+            {actionsOpen && <ActionsPanel docId={toolDoc.id} filename={toolDoc.filename} onClose={() => setActionsOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
-      {checkOn && doc && (
+      {checkOn && toolDoc && (
         <Sheet open={checkOpen} onOpenChange={setCheckOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
-            <SheetTitle className="sr-only">Check {doc.filename}</SheetTitle>
-            {checkOpen && <ConsistencyPanel docId={doc.id} filename={doc.filename} onClose={() => setCheckOpen(false)} />}
+            <SheetTitle className="sr-only">Check {toolDoc.filename}</SheetTitle>
+            {checkOpen && <ConsistencyPanel docId={toolDoc.id} filename={toolDoc.filename} onClose={() => setCheckOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
-      {templatesOn && doc && (
+      {templatesOn && toolDoc && (
         <Sheet open={templatesOpen} onOpenChange={setTemplatesOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
-            <SheetTitle className="sr-only">Templates for {doc.filename}</SheetTitle>
-            {templatesOpen && <TemplatesPanel docId={doc.id} filename={doc.filename} onClose={() => setTemplatesOpen(false)} />}
+            <SheetTitle className="sr-only">Templates for {toolDoc.filename}</SheetTitle>
+            {templatesOpen && <TemplatesPanel docId={toolDoc.id} filename={toolDoc.filename} onClose={() => setTemplatesOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
-      {studyOn && doc && (
+      {studyOn && toolDoc && (
         <Sheet open={studyOpen} onOpenChange={setStudyOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(900px,96vw)]" showCloseButton={false}>
-            <SheetTitle className="sr-only">Study {doc.filename}</SheetTitle>
-            {studyOpen && <StudyPanel docId={doc.id} filename={doc.filename} onClose={() => setStudyOpen(false)} />}
+            <SheetTitle className="sr-only">Study {toolDoc.filename}</SheetTitle>
+            {studyOpen && <StudyPanel docId={toolDoc.id} filename={toolDoc.filename} onClose={() => setStudyOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
-      {audioOn && doc && (
+      {audioOn && toolDoc && (
         <Sheet open={audioOpen} onOpenChange={setAudioOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[min(820px,96vw)]" showCloseButton={false}>
-            <SheetTitle className="sr-only">Listen to {doc.filename}</SheetTitle>
-            {audioOpen && <AudioPanel docId={doc.id} filename={doc.filename} onClose={() => setAudioOpen(false)} />}
+            <SheetTitle className="sr-only">Listen to {toolDoc.filename}</SheetTitle>
+            {audioOpen && <AudioPanel docId={toolDoc.id} filename={toolDoc.filename} onClose={() => setAudioOpen(false)} />}
           </SheetContent>
         </Sheet>
       )}
