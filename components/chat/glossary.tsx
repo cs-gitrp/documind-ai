@@ -26,7 +26,7 @@ function Term({ entry, children }: { entry: GlossaryEntry; children: React.React
       </span>
       <span
         role="tooltip"
-        className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-1.5 w-[min(18rem,70vw)] translate-y-1 rounded-lg border border-border bg-popover p-2.5 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,visibility] duration-150 group-hover/term:visible group-hover/term:translate-y-0 group-hover/term:opacity-100 group-focus-within/term:visible group-focus-within/term:opacity-100"
+        className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-1.5 w-[min(18rem,70vw)] translate-y-1 tip-card p-2.5 pl-3 text-left text-xs leading-relaxed opacity-0 transition-[opacity,transform,visibility] duration-150 group-hover/term:visible group-hover/term:translate-y-0 group-hover/term:opacity-100 group-focus-within/term:visible group-focus-within/term:opacity-100"
       >
         <span className="block font-medium">{entry.term}</span>
         <span className="mt-0.5 block text-muted-foreground">{entry.definition}</span>

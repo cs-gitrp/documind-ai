@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { transcribeAudio } from '@/lib/api'
 import { useFeature } from '@/lib/features'
 import { audioFilename, startRecording, voiceSupported, type Recording } from '@/lib/voice/recorder'
+import { liveText } from '@/lib/voice/live-words'
 
 export interface Heard {
   text: string
@@ -23,18 +24,26 @@ export function VoiceControls({
   docId,
   onHeard,
   onHandsFree,
+  onDraft,
 }: {
   disabled?: boolean
   /** the open document: its terms help the speech-to-text get identifiers right */
   docId?: string
   onHeard: (h: Heard) => void
   onHandsFree: () => void
+  /** their words while they speak, for the question box ('' to clear it) */
+  onDraft?: (text: string) => void
 }) {
   const enabled = useFeature('voice')
   const [state, setState] = useState<'idle' | 'starting' | 'recording' | 'transcribing'>('idle')
   const [level, setLevel] = useState(0)
   const [secs, setSecs] = useState(0)
   const rec = useRef<Recording | null>(null)
+  const words = useRef<ReturnType<typeof liveText> | null>(null)
+  const stopWords = () => {
+    words.current?.stop()
+    words.current = null
+  }
   const supported = typeof window === 'undefined' ? true : voiceSupported()
 
   useEffect(() => {
@@ -50,7 +59,10 @@ export function VoiceControls({
     return () => cancelAnimationFrame(raf)
   }, [state])
 
-  useEffect(() => () => rec.current?.cancel(), [])
+  useEffect(() => () => {
+    rec.current?.cancel()
+    stopWords()
+  }, [])
 
   if (!enabled || !supported) return null
 
@@ -59,6 +71,10 @@ export function VoiceControls({
     try {
       rec.current = await startRecording(() => finish())
       setState('recording')
+      if (onDraft) {
+        words.current = liveText({ lang: 'en', docId, audio: () => rec.current?.snapshot() ?? null, onText: (t) => rec.current && t && onDraft(t) })
+        words.current.begin()
+      }
     } catch (e) {
       setState('idle')
       const denied = (e as Error).name === 'NotAllowedError'
@@ -72,6 +88,7 @@ export function VoiceControls({
     const r = rec.current
     if (!r) return
     rec.current = null
+    stopWords()
     setState('transcribing')
     const blob = await r.stop()
     const t0 = performance.now()
@@ -81,6 +98,7 @@ export function VoiceControls({
         toast.message('Didn’t catch that', { description: 'Try again a little closer to the microphone.' })
         return
       }
+      onDraft?.('')
       onHeard({ text: res.text, lang: res.language === 'hi' ? 'hi' : 'en', t0, heardMs: Math.round(performance.now() - t0) })
     } catch (e) {
       toast.error((e as Error).message)
@@ -92,6 +110,8 @@ export function VoiceControls({
   const cancel = () => {
     rec.current?.cancel()
     rec.current = null
+    stopWords()
+    onDraft?.('')
     setState('idle')
   }
 

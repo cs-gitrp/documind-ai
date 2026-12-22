@@ -110,3 +110,11 @@
   .blank, .blank-plus, .blank-line, .nc-says { transition: none !important; }
   .yours-scan { width: 100%; animation: none; }
 }
+
+/* the call: their words as they say them, the newest always in view, with a caret that breathes */
+.hearing { display: flex; align-items: baseline; min-width: 0; }
+.hearing > span { overflow: hidden; white-space: nowrap; direction: rtl; text-align: left; } /* overflows on the left: the newest words stay in view */
+.hearing bdi { direction: ltr; }
+.hearing > i { flex: none; width: 2px; height: 1.05em; margin-left: 3px; align-self: center; border-radius: 2px; background: var(--brand); animation: hearing-caret 1s ease-in-out infinite; }
+@keyframes hearing-caret { 50% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .hearing > i { animation: none; } }

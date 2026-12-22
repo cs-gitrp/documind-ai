@@ -77,7 +77,7 @@ export function DataTable({ head, rows }: { head: string[]; rows: (string | numb
 export function Tooltip({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
   return (
     <div
-      className="pointer-events-none absolute z-20 w-max max-w-[16rem] -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-float animate-in fade-in-0 duration-100"
+      className="pointer-events-none absolute z-20 w-max max-w-[16rem] -translate-x-1/2 -translate-y-[calc(100%+10px)] tip-card px-3 py-2 pl-3.5 text-xs animate-in fade-in-0 duration-100"
       style={{ left: x, top: y }}
       role="tooltip"
     >
