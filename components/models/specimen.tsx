@@ -91,7 +91,42 @@ function Entities() {
   )
 }
 
-const SHOWS: Record<string, () => React.ReactNode> = { M1: Intent, M2: Verifier, M4: Entities }
+const PASSAGES = [
+  'The rent is due on the 5th of each month.',
+  'The deposit is returned within 30 days of the end.',
+  'Either party may end this lease with 45 days of written notice.',
+]
+/** where each passage ranks: before tuning the right one (2) comes third, after it first */
+const RANKS = { before: [0, 1, 2], after: [2, 0, 1] } as const
+
+/** M3: a question, and where the passage that answers it lands, before and after tuning. */
+function Embeddings() {
+  const tuned = useTurn(2, 3200) === 1
+  const order = tuned ? RANKS.after : RANKS.before
+  return (
+    <div>
+      <p className="font-[family-name:var(--font-newsreader)] text-[clamp(1.5rem,1rem+1.5vw,2.1rem)] italic leading-[1.15] tracking-[-0.02em]">“How much notice must the tenant give?”</p>
+      <ol className="relative mt-7 h-[9.6rem]" aria-label={tuned ? 'After tuning: the right passage comes first' : 'Before tuning: the right passage comes third'}>
+        {PASSAGES.map((t, n) => {
+          const at = order.indexOf(n as 0 | 1 | 2)
+          return (
+            <li key={n} className="specimen-rank" data-right={n === 2 || undefined} style={{ transform: `translateY(${at * 3.2}rem)` }}>
+              <span className="specimen-rank-n">{at + 1}</span>
+              <span className={cn(n === 2 && 'specimen-rank-hit')}>{t}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mt-3 text-[13px] font-medium">
+        <span className={cn('transition-opacity duration-500', tuned ? 'opacity-40' : 'opacity-100')}>Before tuning</span>
+        <span className="mx-2 opacity-40">→</span>
+        <span className={cn('transition-opacity duration-500', tuned ? 'opacity-100' : 'opacity-40')}>Tuned on documents like yours</span>
+      </p>
+    </div>
+  )
+}
+
+const SHOWS: Record<string, () => React.ReactNode> = { M1: Intent, M2: Verifier, M3: Embeddings, M4: Entities }
 
 /** A small model, doing its one job, on a sheet of paper. */
 export function Specimen({ id, n, planned }: { id: string; n: number; planned: boolean }) {
