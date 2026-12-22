@@ -52,6 +52,7 @@ import { VoiceControls, type Heard } from '@/components/chat/voice-controls'
 import { HandsFreePanel, type HandsFreeState } from '@/components/chat/hands-free-panel'
 import { isEcho, Speaker, type SpeakerState } from '@/lib/voice/speech'
 import { startHandsFree, type HandsFree } from '@/lib/voice/hands-free'
+import { liveText } from '@/lib/voice/live-words'
 import { getVoiceEngine, kokoro } from '@/lib/voice/kokoro'
 import { useFeature, useFeatures } from '@/lib/features'
 import { useArtifact, type ArtifactState } from '@/lib/use-artifact'
@@ -143,6 +144,9 @@ export default function ChatContent() {
   const [speech, setSpeech] = useState<SpeakerState>('idle')
   const [handsFree, setHandsFree] = useState<HandsFreeState | null>(null)
   const [heard, setHeard] = useState('')
+  /** what they're saying right now, word by word (the call's "Hearing you") */
+  const [hearing, setHearing] = useState('')
+  const liveRef = useRef<{ words: ReturnType<typeof liveText> | null; talking: boolean; barged: boolean }>({ words: null, talking: false, barged: false })
   const initKey = useRef<string | null>(null)
   /** A question handed over by another page. State, not a ref: it arrives with the document it's about. */
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
@@ -522,8 +526,11 @@ export default function ChatContent() {
     sessionToken.current = null
     handsFreeRef.current?.destroy().catch(() => {})
     handsFreeRef.current = null
+    liveRef.current.words?.stop()
+    liveRef.current = { words: null, talking: false, barged: false }
     setHandsFree(null)
     setHeard('')
+    setHearing('')
     speakerRef.current?.stop()
   }, [])
 
@@ -533,20 +540,50 @@ export default function ChatContent() {
     // Every callback checks it's still the live conversation: work in flight must not revive an ended one.
     const session = (sessionToken.current = {})
     const live = () => sessionToken.current === session
+    const lr = liveRef.current
+    // Words as they're said. Over the answer they can be its own voice coming back through the speakers: those are
+    // never shown and never interrupt. Real words over it fade the voice out and stop the answer, as on a call.
+    const onWords = (text: string) => {
+      if (!live() || !lr.talking || !text) return
+      const over = !!(speakerRef.current?.speaking || busyRef.current) && !lr.barged
+      const real = (text.match(/[\p{L}\p{N}]+/gu) ?? []).length >= 2 && !isEcho(text, speakerRef.current?.text ?? '')
+      if (over && !real) return
+      if (over) {
+        lr.barged = true
+        speakerRef.current?.fadeOut()
+        abortRef.current?.abort()
+      }
+      setHearing(text)
+      setHandsFree('hearing')
+    }
     try {
       const hf = await startHandsFree({
         onSpeechStart: () => {
           if (!live()) return
-          // While the answer plays, the mic also hears the speakers and the room, so sound alone doesn't stop
-          // it: barge-in waits for the clip's words (onUtterance). Otherwise show that we're hearing.
-          if (speakerRef.current?.speaking || busyRef.current) return
+          lr.talking = true
+          setHearing('')
+          lr.words?.begin()
+          // While the answer plays, the mic also hears the speakers and the room, so sound alone doesn't stop it:
+          // the voice dips, and it's the words (onWords, or onUtterance) that decide. Otherwise show that we're hearing.
+          if (speakerRef.current?.speaking || busyRef.current) return speakerRef.current?.duck(true)
           setHandsFree('hearing')
         },
-        onMisfire: () => live() && setHandsFree((s) => (s === 'hearing' ? 'listening' : s)),
+        onMisfire: () => {
+          if (!live()) return
+          lr.talking = false
+          lr.words?.end()
+          speakerRef.current?.duck(false)
+          setHearing('')
+          setHandsFree((s) => (s === 'hearing' ? 'listening' : s))
+        },
         onUtterance: async (wav) => {
           if (!live()) return
+          lr.talking = false
+          lr.words?.end()
           const t0 = performance.now()
-          const overAnswer = !!(speakerRef.current?.speaking || busyRef.current)
+          const barged = lr.barged
+          lr.barged = false
+          const overAnswer = !barged && !!(speakerRef.current?.speaking || busyRef.current)
           if (!overAnswer) {
             thinkingRef.current = true
             setHandsFree('thinking')
@@ -557,6 +594,8 @@ export default function ChatContent() {
             // noise, or the answer's own voice coming back through the mic: keep going as if nothing was heard
             if (!res.text || (overAnswer && isEcho(res.text, speakerRef.current?.text ?? ''))) {
               thinkingRef.current = false
+              speakerRef.current?.duck(false)
+              setHearing('')
               if (!overAnswer) setHandsFree('listening')
               return
             }
@@ -568,6 +607,7 @@ export default function ChatContent() {
               setHandsFree('thinking')
             }
             setHeard(res.text)
+            setHearing('')
             // A question asked while the previous answer was still being written replaces it.
             for (let i = 0; i < 40 && busyRef.current; i++) await new Promise((r) => setTimeout(r, 50))
             const lang = res.language === 'hi' ? 'hi' : 'en'
@@ -587,6 +627,7 @@ export default function ChatContent() {
       })
       if (!live()) return void hf.destroy().catch(() => {})
       handsFreeRef.current = hf
+      lr.words = liveText({ lang: 'en', docId: docIdRef.current, audio: () => hf.heardSoFar(), onText: onWords })
       setHandsFree('listening')
     } catch (e) {
       if (!live()) return
@@ -788,7 +829,7 @@ export default function ChatContent() {
               </span>
             )}
             <PrivateChip />
-            <VoiceControls disabled={busy || (docId ? !doc : pendingScope)} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} />
+            <VoiceControls disabled={busy || (docId ? !doc : pendingScope)} docId={doc?.id} onHeard={askByVoice} onHandsFree={startHandsFreeConversation} onDraft={(t) => composerRef.current?.setValue(t)} />
           </>
         )
       }
@@ -975,7 +1016,7 @@ export default function ChatContent() {
 
         {/* Composer */}
         <div className="relative px-3 pb-3 sm:px-8 sm:pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-14 before:bg-linear-to-t before:from-background before:to-transparent">
-          {handsFree && <HandsFreePanel state={handsFree} heard={heard} onEnd={endHandsFree} />}
+          {handsFree && <HandsFreePanel state={handsFree} heard={heard} hearing={hearing} onEnd={endHandsFree} />}
           {!handsFree && speech === 'speaking' && (
             <div className="mx-auto mb-2 flex w-full max-w-3xl justify-center">
               <button onClick={() => speakerRef.current?.stop()} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs shadow-soft hover:bg-accent" aria-label="Stop reading aloud">

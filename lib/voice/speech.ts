@@ -50,11 +50,17 @@ export function lastBoundary(text: string, from: number): number {
  * (laptop speakers + mic: echo cancellation doesn't always catch the system voice).
  */
 export function isEcho(heard: string, answer: string): boolean {
+  // The answer's own voice coming back through the speakers repeats its words in order; a follow-up on the same
+  // topic shares many of its words but not their order ("what was the revenue" over an answer about revenue).
+  // So runs of three words are compared, and a short phrase must be wholly inside the answer.
   const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
-  const said = new Set(words(answer))
-  const h = words(heard).filter((w) => w.length > 2)
-  if (!h.length || !said.size) return false
-  return h.filter((w) => said.has(w)).length / h.length >= 0.6
+  const h = words(heard)
+  const a = words(answer)
+  if (!h.length || !a.length) return false
+  const said = ` ${a.join(' ')} `
+  if (h.length < 3) return said.includes(` ${h.join(' ')} `)
+  const runs = h.slice(0, -2).map((_, i) => h.slice(i, i + 3).join(' '))
+  return runs.filter((r) => said.includes(` ${r} `)).length / runs.length >= 0.4
 }
 
 export type SpeakerState = 'idle' | 'speaking'
@@ -113,6 +119,7 @@ export class Speaker {
   // ── Natural voice (Kokoro): sentences are synthesised in a worker and played in order via Web Audio ──
   private chain: Promise<void> = Promise.resolve()
   private source: AudioBufferSourceNode | null = null
+  private gain: GainNode | null = null
   private static ctx: AudioContext | null = null
 
   private started() {
@@ -147,7 +154,11 @@ export class Speaker {
       buffer.copyToChannel(clip.samples as Float32Array<ArrayBuffer>, 0)
       const src = ctx.createBufferSource()
       src.buffer = buffer
-      src.connect(ctx.destination)
+      if (!this.gain) {
+        this.gain = ctx.createGain()
+        this.gain.connect(ctx.destination)
+      }
+      src.connect(this.gain)
       this.source = src
       await new Promise<void>((resolve) => {
         src.onended = () => resolve()
@@ -186,6 +197,30 @@ export class Speaker {
     u.onend = u.onerror = () => this.finished()
     this.pending++
     speechSynthesis.speak(u)
+  }
+
+  /**
+   * Someone may be talking over the answer: lower the natural voice while we find out (the system voice can't change
+   * its volume mid-sentence, so it carries on). `false` brings it back.
+   */
+  duck(on: boolean) {
+    const g = this.gain
+    if (!g || this.stopped) return
+    const t = g.context.currentTime
+    g.gain.cancelScheduledValues(t)
+    g.gain.setTargetAtTime(on ? 0.3 : 1, t, 0.06)
+  }
+
+  /** They are talking over it: the natural voice fades out (about 0.3 s), the system voice stops; later feeds are ignored. */
+  fadeOut() {
+    const g = this.gain
+    if (!g || !this.source) return this.stop()
+    this.stopped = true
+    const t = g.context.currentTime
+    g.gain.cancelScheduledValues(t)
+    g.gain.setTargetAtTime(0, t, 0.09)
+    if (canSpeak()) speechSynthesis.cancel()
+    window.setTimeout(() => this.stop(), 320)
   }
 
   /** Stop now (barge-in or the stop button); later feeds are ignored. */

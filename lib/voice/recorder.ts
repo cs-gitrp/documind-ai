@@ -8,6 +8,8 @@ export const MAX_SECONDS = 60
 export interface Recording {
   /** 0..1 input level, for the meter */
   level: () => number
+  /** the audio so far, while still recording (for showing words as they're said) */
+  snapshot: () => Blob
   /** stop and get the audio */
   stop: () => Promise<Blob>
   /** stop and throw the audio away */
@@ -52,6 +54,7 @@ export async function startRecording(onAutoStop?: () => void): Promise<Recording
       for (const v of buf) peak = Math.max(peak, Math.abs(v - 128))
       return Math.min(1, peak / 64)
     },
+    snapshot: () => new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }),
     stop: () =>
       new Promise<Blob>((resolve) => {
         clearTimeout(timer)
