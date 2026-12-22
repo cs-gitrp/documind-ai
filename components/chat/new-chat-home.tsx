@@ -139,7 +139,7 @@ export function NewChatHome({
   return (
     <div className="nc-home relative flex h-full min-h-0 flex-col overflow-clip">
       {onThreads && (
-        <button onClick={onThreads} className={cn(btn.icon, 'absolute left-4 top-3 z-20 hidden rounded-full lg:inline-flex')} aria-label="Show conversations" title="Conversations (Ctrl \\)">
+        <button onClick={onThreads} className={cn(btn.icon, 'absolute left-4 top-3 z-20 hidden rounded-full lg:inline-flex')} aria-label="Show conversations" title="Conversations (Ctrl \)">
           <PanelLeft />
         </button>
       )}

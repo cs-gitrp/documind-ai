@@ -1,3 +1,4 @@
+import { Tips } from '@/components/shared/tips'
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="font-sans antialiased">
         <AppShell>{children}</AppShell>
         <SiteCursor />
+        <Tips />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

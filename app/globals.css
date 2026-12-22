@@ -893,3 +893,29 @@ input[type='range'].range::-moz-range-thumb {
 .still-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 0 color-mix(in oklch, var(--success) 50%, transparent); animation: still-beat 2.4s ease-out infinite; }
 @keyframes still-beat { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--success) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
 @media (prefers-reduced-motion: reduce) { .still-dot { animation: none; } }
+
+/* ── Hover tips: a slip of paper with a pointer (components/shared/tips.tsx); citations, glossary and charts share the look ── */
+.tip, .tip-card {
+  border-radius: 3px 10px 10px 3px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: inset 2px 0 0 oklch(0.22 0.01 70 / 0.55), 0 0 0 0.5px oklch(0.2 0.01 70 / 22%), 0 10px 26px -10px oklch(0.2 0.01 70 / 45%), 0 2px 5px -2px oklch(0.2 0.01 70 / 25%);
+}
+.dark :is(.tip, .tip-card) { box-shadow: inset 2px 0 0 oklch(0.22 0.01 70 / 0.6), 0 0 0 0.5px oklch(0 0 0 / 50%), 0 14px 30px -10px oklch(0 0 0 / 75%); }
+.tip {
+  position: fixed; z-index: 200; max-width: min(19rem, calc(100vw - 16px)); padding: 7px 11px 7px 13px;
+  font-size: 12.5px; line-height: 1.45; letter-spacing: -0.003em; text-wrap: pretty; pointer-events: none;
+  opacity: 0; transform: translateY(4px) scale(0.98); transform-origin: var(--arrow) 100%;
+}
+.tip[data-placed] { opacity: 1; transform: none; transition: opacity 140ms, transform 300ms var(--ease-out-expo); }
+.tip[data-below] { transform-origin: var(--arrow) 0; }
+.tip::after { content: ''; position: absolute; left: calc(var(--arrow) - 5px); bottom: -4px; width: 10px; height: 10px; background: inherit; border-radius: 0 0 2px 0; transform: rotate(45deg); box-shadow: 0.5px 0.5px 0 oklch(0.2 0.01 70 / 18%); }
+.tip[data-below]::after { top: -4px; bottom: auto; border-radius: 2px 0 0 0; box-shadow: -0.5px -0.5px 0 oklch(0.2 0.01 70 / 18%); }
+.tip-keys { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: 1px; }
+.tip-keys kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; background: oklch(0.22 0.01 70 / 8%); box-shadow: inset 0 -1px 0 oklch(0.22 0.01 70 / 18%); font: 500 10.5px/1 var(--font-mono); }
+.tip-card { color: var(--paper-ink); }
+.tip-card .text-muted-foreground { color: oklch(0.22 0.01 70 / 66%); }
+@media (prefers-reduced-motion: reduce) { .tip, .tip[data-placed] { transform: none; transition: none; } }
+/* inside a slip, text is ink in both themes (paper is light in both) */
+.tip-card :is(.text-foreground, .\!text-foreground, .label-mono) { color: var(--paper-ink) !important; }
+.tip-card .border-border { border-color: oklch(0.22 0.01 70 / 18%); }

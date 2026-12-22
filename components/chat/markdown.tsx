@@ -56,9 +56,9 @@ export function WebCitationChip({ n, source }: { n: number; source?: WebSource }
       {source && (
         <span
           role="tooltip"
-          className="cite-tip pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
+          className="cite-tip pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 tip-card p-3 pl-3.5 text-left text-xs leading-relaxed opacity-0 transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
         >
-          <span className="label-mono mb-1.5 block !text-foreground">
+          <span className="label-mono mb-1.5 block !text-[var(--paper-ink)]">
             [{letterFor(source.provider)}{n}] · {source.site}
           </span>
           <span className="mb-1 block font-medium">{source.title}</span>
@@ -84,10 +84,10 @@ export function CitationChip({ n, source, onClick }: { n: number; source?: Sourc
       {source && (
         <span
           role="tooltip"
-          className="cite-tip pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 rounded-lg border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground opacity-0 shadow-float transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
+          className="cite-tip pointer-events-none hidden absolute bottom-full left-1/2 z-30 mb-2 w-[min(20rem,80vw)] -translate-x-1/2 translate-y-1 tip-card p-3 pl-3.5 text-left text-xs leading-relaxed opacity-0 transition-[opacity,transform,display] transition-discrete duration-150 group-hover/cite:block group-hover/cite:starting:translate-y-1 group-hover/cite:starting:opacity-0 group-hover/cite:translate-y-0 group-hover/cite:opacity-100"
         >
           <span className="mb-1.5 flex items-center justify-between">
-            <span className="label-mono !text-foreground">
+            <span className="label-mono !text-[var(--paper-ink)]">
               [{n}] · page {source.page}
             </span>
             {/* Same plain-language label + raw score as the evidence panel (a bare "0% match" confused readers). */}
