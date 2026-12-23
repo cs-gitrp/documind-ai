@@ -68,6 +68,7 @@ export const NEWS: News[] = [
     text: 'DocuMind now comes with you.',
     points: [
       { what: 'Browser extension', text: 'Ask any page, PDF or YouTube video. The answer is highlighted on the page itself.', href: '/extension' },
+      { what: 'Telegram', text: 'Ask by message or voice note from your phone.', href: '/connectors?connector=telegram' },
       { what: 'AI assistants', text: 'Claude, Cursor and VS Code can search your library and check facts against it.', href: '/connectors?connector=assistants' },
     ],
   },
@@ -106,7 +107,6 @@ export const EDITIONS: { n: number; name: string; text: string }[] = [
 export const COMING: { what: string; text: string }[] = [
   { what: 'Closer to Claude and ChatGPT', text: 'They can already read your library with a key. Soon, one click and a yes.' },
   { what: 'The extension in Firefox', text: 'You can try it today from a ZIP. Soon, one that stays.' },
-  { what: 'Telegram', text: 'Ask by message or voice note from your phone. Built, and waiting for its bot.' },
   { what: 'Joining the dots', text: 'Answers that follow an idea from one document to the next.' },
   { what: 'Into Slack', text: 'Answers you can share today by link, dropped right into a channel.' },
 ]
