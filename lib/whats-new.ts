@@ -15,6 +15,29 @@ export interface News {
 
 export const NEWS: News[] = [
   {
+    id: '2026-12-thinks-it-through',
+    edition: 2,
+    title: 'Answers that *think it through*',
+    text: 'When your file doesn’t say a thing outright, DocuMind now works it out from what it does say, and keeps its working apart from the facts.',
+    points: [
+      { what: 'Its reasoning', text: 'A sum or a term worked out from your passages, marked as reasoning, never as something your file states.', href: '/chat' },
+      { what: 'The right one', text: 'When the web only knows another company or person with the same name as one in your file, it says so instead of answering about them.' },
+      { what: 'About itself', text: 'Ask who made DocuMind, or whether it’s an AI, and it answers plainly.' },
+    ],
+  },
+  {
+    id: '2026-12-plugged-in',
+    edition: 2,
+    title: 'Your apps, *plugged in*',
+    text: 'Every app on the switchboard now connects, and the small things got the same care as the big ones.',
+    points: [
+      { what: 'Drive and Dropbox', text: 'Pick files straight from either. Only the ones you pick are read.', href: '/documents' },
+      { what: 'GitHub and Calendar', text: 'Open an issue or put a deadline in your calendar, once you say yes.', href: '/connectors' },
+      { what: 'Words as you speak', text: 'What you say appears while you say it, and in a call you can talk over an answer: it stops to listen.' },
+      { what: 'Hover tips', text: 'Every tip is a slip of paper in DocuMind’s own type, with its shortcut beside it.' },
+    ],
+  },
+  {
     id: '2026-12-extension-store',
     edition: 2,
     title: 'Every page gets a *margin*',
@@ -45,7 +68,6 @@ export const NEWS: News[] = [
     text: 'DocuMind now comes with you.',
     points: [
       { what: 'Browser extension', text: 'Ask any page, PDF or YouTube video. The answer is highlighted on the page itself.', href: '/extension' },
-      { what: 'Telegram', text: 'Ask by message or voice note from your phone.', href: '/connectors?connector=telegram' },
       { what: 'AI assistants', text: 'Claude, Cursor and VS Code can search your library and check facts against it.', href: '/connectors?connector=assistants' },
     ],
   },
@@ -84,6 +106,7 @@ export const EDITIONS: { n: number; name: string; text: string }[] = [
 export const COMING: { what: string; text: string }[] = [
   { what: 'Closer to Claude and ChatGPT', text: 'They can already read your library with a key. Soon, one click and a yes.' },
   { what: 'The extension in Firefox', text: 'You can try it today from a ZIP. Soon, one that stays.' },
+  { what: 'Telegram', text: 'Ask by message or voice note from your phone. Built, and waiting for its bot.' },
   { what: 'Joining the dots', text: 'Answers that follow an idea from one document to the next.' },
   { what: 'Into Slack', text: 'Answers you can share today by link, dropped right into a channel.' },
 ]
