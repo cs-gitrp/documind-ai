@@ -110,8 +110,8 @@ Benchmarks, the workshop manual, the trained models, settings and search.
 - **Collect:** group files into collections, ask them as one, compare versions, and share them with people by link, with comments.
 - **Make something of it:** explainers, infographics, mind maps, quizzes, flashcards, a two-voice audio overview, cited reports.
 - **Act on it:** deadlines into your calendar, to-dos into Linear, Jira or GitHub, always after you say yes.
-- **Ask from anywhere:** a [browser extension](extension/README.md) for any page, PDF or YouTube video, and Claude,
-  Cursor or VS Code over MCP. A Telegram bot is built too; it goes live once a bot is registered for it.
+- **Ask from anywhere:** a [browser extension](extension/README.md) for any page, PDF or YouTube video; Telegram; and Claude,
+  Cursor or VS Code over MCP.
 - **By voice**, in English and Hindi, or with a model that runs **in your own browser** (private mode).
 - **In the open:** the Benchmarks and Models pages show how often it's right, and where it isn't.
 
