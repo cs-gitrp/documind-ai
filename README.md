@@ -9,11 +9,11 @@
 [![CI](https://github.com/cs-gitrp/documind-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/cs-gitrp/documind-backend/actions/workflows/ci.yml)
 [![Case study](https://img.shields.io/badge/read-the_case_study-e2552b?style=flat-square)](https://github.com/cs-gitrp/documind-backend/blob/main/docs/CASE_STUDY.md)
 
-<img src="docs/media/demo.gif" alt="A tour of DocuMind: home, the library, a cited answer, collections, connectors, the notebook and the benchmarks" width="900">
-
-<sub>Home, the library, a cited answer, collections, connectors, the notebook and the benchmarks.</sub>
-
 </div>
+
+{{light-1}}
+
+<p align="center"><sub>The story, in one scroll: the home page plays how a question becomes a checked answer. The rest of the tour is <a href="#the-tour">below</a>.</sub></p>
 
 This is the **web app** (Next.js): chat with streamed, cited answers, a live agent trace, an evidence rail, the
 benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
@@ -38,24 +38,62 @@ benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
   OpenRouter, data mirrored across restarts, daily fair-use limits, CI-gated deploys. Profiling cut retrieval
   from **9.5 s to 0.9 s** (thread pools vs the container's real CPU quota) and memory by half (ONNX, no PyTorch).
 
+## The tour
+
+Every frame is the real app on real documents, recorded at 1920 × 1080 and played at 1.25×; waits for an answer are sped up further. Press play on any chapter.
+
+### 2 · Your library, and <i>asking it</i>
+
+The shelf, the covers and the list; a lease opened and asked, each sentence tied to its passage; the tools; then a question across everything.
+
+{{light-2}}
+
+### 3 · Compare, collect, <i>keep</i>
+
+Two leases side by side, a collection and its map, the notebook and the history.
+
+{{light-3}}
+
+### 4 · Beside every page, plugged into <i>your apps</i>
+
+The browser extension's page, and the switchboard of connectors.
+
+{{light-4}}
+
+### 5 · Measured, and <i>taken apart</i>
+
+Benchmarks, the workshop manual, the trained models, settings and search.
+
+{{light-5}}
+
 ## See it
+
+<sub>Full HD, light theme. Click a picture for full size.</sub>
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/answer.png" alt="An answer, with a line from the sentence to the passage it came from"><br><sub>An answer, with a line from the sentence to the passage it came from</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/library.png" alt="The library as a shelf: each book opens to its real first page"><br><sub>The library as a shelf: each book opens to its real first page</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/home.png"><img src="docs/media/home.png" alt="Home: ask your files anything, and see the exact line"></a><br><sub>Home: ask your files anything, and see the exact line</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/library.png"><img src="docs/media/library.png" alt="The library as a shelf: each book opens to its real first page"></a><br><sub>The library as a shelf: each book opens to its real first page</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/collections.png" alt="Folders you can ask as one, and share with a team"><br><sub>Folders you can ask as one, and share with a team</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/notebook.png" alt="Pin what matters, then have it written up as a cited report"><br><sub>Pin what matters, then have it written up as a cited report</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/answer.png"><img src="docs/media/answer.png" alt="An answer, with a line from the sentence to the passage it came from"></a><br><sub>An answer, with a line from the sentence to the passage it came from</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/compare.png"><img src="docs/media/compare.png" alt="Two versions side by side, every difference cited"></a><br><sub>Two versions side by side, every difference cited</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/connectors.png" alt="Plug your apps in by their cords"><br><sub>Plug your apps in by their cords</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/benchmarks.png" alt="Every benchmark question is a page; the yellow line is where the right passage came"><br><sub>Every benchmark question is a page; the yellow line is where the right passage came</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/collections.png"><img src="docs/media/collections.png" alt="Folders you can ask as one, and share with a team"></a><br><sub>Folders you can ask as one, and share with a team</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/notebook.png"><img src="docs/media/notebook.png" alt="Pin what matters, then have it written up as a cited report"></a><br><sub>Pin what matters, then have it written up as a cited report</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/models.png" alt="The small models DocuMind trained, against what they replaced"><br><sub>The small models DocuMind trained, against what they replaced</sub></td>
-    <td width="50%" valign="top"><img src="docs/media/history.png" alt="Every conversation by day"><br><sub>Every conversation by day</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/connectors.png"><img src="docs/media/connectors.png" alt="Plug your apps in by their cords"></a><br><sub>Plug your apps in by their cords</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/extension.png"><img src="docs/media/extension.png" alt="The browser extension, beside any page"></a><br><sub>The browser extension, beside any page</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/media/benchmarks.png"><img src="docs/media/benchmarks.png" alt="Every benchmark question is a page; the yellow line is where the right passage came"></a><br><sub>Every benchmark question is a page; the yellow line is where the right passage came</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/inside.png"><img src="docs/media/inside.png" alt="How it works, taken apart and measured"></a><br><sub>How it works, taken apart and measured</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/media/models.png"><img src="docs/media/models.png" alt="The small models DocuMind trained, against what they replaced"></a><br><sub>The small models DocuMind trained, against what they replaced</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/history.png"><img src="docs/media/history.png" alt="Every conversation by day"></a><br><sub>Every conversation by day</sub></td>
   </tr>
 </table>
 
@@ -72,8 +110,8 @@ benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
 - **Collect:** group files into collections, ask them as one, compare versions, and share them with people by link, with comments.
 - **Make something of it:** explainers, infographics, mind maps, quizzes, flashcards, a two-voice audio overview, cited reports.
 - **Act on it:** deadlines into your calendar, to-dos into Linear, Jira or GitHub, always after you say yes.
-- **Ask from anywhere:** a [browser extension](extension/README.md) for any page, PDF or YouTube video; Telegram; and Claude,
-  Cursor or VS Code over MCP.
+- **Ask from anywhere:** a [browser extension](extension/README.md) for any page, PDF or YouTube video, and Claude,
+  Cursor or VS Code over MCP. A Telegram bot is built too; it goes live once a bot is registered for it.
 - **By voice**, in English and Hindi, or with a model that runs **in your own browser** (private mode).
 - **In the open:** the Benchmarks and Models pages show how often it's right, and where it isn't.
 
@@ -140,6 +178,9 @@ GITHUB_ID=              # GitHub OAuth app
 GITHUB_SECRET=
 DROPBOX_APP_KEY=        # Dropbox Chooser; list this site under the app's Chooser/Saver domains
 ```
+
+The four browser-side keys (`GOOGLE_CLIENT_ID`, `GOOGLE_API_KEY`, `GOOGLE_APP_ID`, `DROPBOX_APP_KEY`) can also be set with a
+`NEXT_PUBLIC_` prefix, as Vercel suggests; either name works. They are read when the site is built, so redeploy after changing them.
 
 OAuth callbacks are `<site>/api/auth/callback/google` and `<site>/api/auth/callback/github`. The Drive Picker asks only for `drive.file` (the files a person picks), which needs no Google app verification.
 
