@@ -11,7 +11,7 @@
 
 </div>
 
-https://github.com/user-attachments/assets/df4eacf6-60ec-42c2-a87b-6d232347a729
+<img src="docs/media/tour-1.webp" alt="The story, in one scroll: how a question becomes a checked answer" width="100%">
 
 <p align="center"><sub>The story, in one scroll: the home page plays how a question becomes a checked answer. The rest of the tour is <a href="#the-tour">below</a>.</sub></p>
 
@@ -40,31 +40,31 @@ benchmarks dashboard and MCP setup. The API, agent, evals and MCP server are in
 
 ## The tour
 
-Every frame is the real app on real documents, recorded at 1920 × 1080 and played at 1.25×; waits for an answer are sped up further. Press play on any chapter.
+Every frame is the real app on real documents, recorded at 1920 × 1080 and played at 1.25×; waits for an answer are sped up further. Each chapter plays by itself and starts again at the end.
 
 ### 2 · Your library, and <i>asking it</i>
 
 The shelf, the covers and the list; a lease opened and asked, each sentence tied to its passage; the tools; then a question across everything.
 
-https://github.com/user-attachments/assets/1dc9445f-1749-4145-a672-18e4596c521e
+<img src="docs/media/tour-2.webp" alt="Your library, and asking it: the shelf, a lease asked and cited, the tools, a question across everything" width="100%">
 
 ### 3 · Compare, collect, <i>keep</i>
 
 Two leases side by side, a collection and its map, the notebook and the history.
 
-https://github.com/user-attachments/assets/30f06ef3-4c08-4909-be0a-c503eca4c65d
+<img src="docs/media/tour-3.webp" alt="Compare, collect, keep: two leases side by side, a collection and its map, the notebook and the history" width="100%">
 
 ### 4 · Beside every page, plugged into <i>your apps</i>
 
 The browser extension's page, and the switchboard of connectors.
 
-https://github.com/user-attachments/assets/9284c771-d8dc-40e5-adcd-cc3fe394ccb0
+<img src="docs/media/tour-4.webp" alt="Beside every page, plugged into your apps: the extension and the connectors" width="100%">
 
 ### 5 · Measured, and <i>taken apart</i>
 
 Benchmarks, the workshop manual, the trained models, settings and search.
 
-https://github.com/user-attachments/assets/f20d8aeb-4875-4d8f-9372-6fc0ab8e5878
+<img src="docs/media/tour-5.webp" alt="Measured, and taken apart: benchmarks, the workshop manual, the trained models, settings and search" width="100%">
 
 ## See it
 
