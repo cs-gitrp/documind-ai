@@ -20,7 +20,7 @@ export default function PrivacyPage() {
   return (
     <Plain
       title={'What happens\nto your *files*'}
-      updated="11 December 2026"
+      updated="24 December 2026"
       short={[
         'You don’t need an account. If you sign in, DocuMind doesn’t keep your email address.',
         'Your documents are yours. They aren’t sold, shown to anyone else, or used for adverts.',
@@ -74,6 +74,26 @@ export default function PrivacyPage() {
               <p>Documents, conversations, pins and collections are deleted 7 days after they were added or last used, whether or not you’re signed in. Backup copies are cleared with them.</p>
               <p>
                 To delete sooner: delete a document in your <Link href="/documents">Library</Link>, a conversation in <Link href="/history">History</Link>, or everything in <Link href="/settings">Settings</Link>. If you signed in, deleting your account there removes all of it at once.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'training',
+          title: 'Training DocuMind’s own models',
+          body: (
+            <>
+              <p>
+                DocuMind may use records of questions and answers to train its own smaller AI models, so that more answers come from DocuMind itself instead of the AI companies listed above. A record holds the question, the passages used to answer it and the answer.
+              </p>
+              <p>
+                <b>Before a record is used,</b> names, email addresses, phone numbers, ID numbers and similar details are removed from it. Records used for training are filed under a code, not your name, and are kept for at most 90 days.
+              </p>
+              <p>
+                <b>Never used:</b> conversations in private mode, and anything you delete. Deleting a document, a conversation or everything in <Link href="/settings">Settings</Link> also takes it out of every future training set.
+              </p>
+              <p>
+                Models trained this way run only inside DocuMind and aren’t published. The models DocuMind shares openly are trained only on public documents and generated examples, never on your questions.
               </p>
             </>
           ),
