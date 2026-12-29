@@ -10,6 +10,7 @@ const SEES: [string, string][] = [
   ['Groq, Google Gemini and OpenRouter', 'The AI models that write answers. They get your question, the passages needed to answer it, and the last few messages of the chat. Google may use what is sent through its free service to improve its products.'],
   ['Groq', 'Also turns spoken questions into text, so it gets the recording.'],
   ['Exa, Tavily and Wikipedia', 'Web look-up. They get a search made from your question, never text from your documents. It happens only when your documents don’t have the answer, and you can turn it off in Settings.'],
+  ['Cloudflare', 'Draws a picture when you ask for one. It gets only a short description of the picture, never text from your documents.'],
   ['Hugging Face', 'Runs DocuMind’s server, where your documents and conversations are stored. Backup copies are encrypted before they are saved there.'],
   ['Vercel', 'Runs this website and counts page visits.'],
   ['Langfuse', 'May keep a record of questions, passages and answers, so problems can be found and answers improved. It is filed under a code, not your name.'],
@@ -20,7 +21,7 @@ export default function PrivacyPage() {
   return (
     <Plain
       title={'What happens\nto your *files*'}
-      updated="24 December 2026"
+      updated="29 December 2026"
       short={[
         'You don’t need an account. If you sign in, DocuMind doesn’t keep your email address.',
         'Your documents are yours. They aren’t sold, shown to anyone else, or used for adverts.',
