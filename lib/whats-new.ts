@@ -15,6 +15,18 @@ export interface News {
 
 export const NEWS: News[] = [
   {
+    id: '2026-12-pictures',
+    edition: 2,
+    title: 'Pictures, *drawn* for you',
+    text: 'DocuMind can now draw. A picture sets the scene; the facts still come from your files, with their passages beside them.',
+    points: [
+      { what: 'Ask for one', text: 'Pick Image under the question, or just say “draw an image of…”.', href: '/chat' },
+      { what: 'On your pages', text: 'Explainers and reports open with a picture under their title.' },
+      { what: 'Always labelled', text: 'Every picture says it’s an AI illustration, not something from your document.' },
+      { what: 'Only a description leaves', text: 'The artist gets a short description of the picture, never your files, and each picture is checked before you see it.', href: '/privacy' },
+    ],
+  },
+  {
     id: '2026-12-thinks-it-through',
     edition: 2,
     title: 'Answers that *think it through*',
