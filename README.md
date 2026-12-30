@@ -95,6 +95,10 @@ Benchmarks, the workshop manual, the trained models, settings and search.
     <td width="50%" valign="top"><a href="docs/media/models.png"><img src="docs/media/models.png" alt="The small models DocuMind trained, against what they replaced"></a><br><sub>The small models DocuMind trained, against what they replaced</sub></td>
     <td width="50%" valign="top"><a href="docs/media/history.png"><img src="docs/media/history.png" alt="Every conversation by day"></a><br><sub>Every conversation by day</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/media/picture.png"><img src="docs/media/picture.png" alt="Ask for a picture: drawn for you, and labelled as an AI illustration"></a><br><sub>Ask for a picture: drawn for you, and labelled as an AI illustration</sub></td>
+    <td width="50%" valign="top"><a href="docs/media/page-picture.png"><img src="docs/media/page-picture.png" alt="An explainer opens with a picture under its title; every fact below is checked"></a><br><sub>An explainer opens with a picture under its title; every fact below is checked</sub></td>
+  </tr>
 </table>
 
 ## Architecture
@@ -109,6 +113,9 @@ Benchmarks, the workshop manual, the trained models, settings and search.
   from, and the passage opens on its page. What your files don't cover is looked up on the web, and labelled as that.
 - **Collect:** group files into collections, ask them as one, compare versions, and share them with people by link, with comments.
 - **Make something of it:** explainers, infographics, mind maps, quizzes, flashcards, a two-voice audio overview, cited reports.
+- **Pictures, drawn for you:** say "draw an image of…", and explainers and reports open with a picture under their title.
+  Each is labelled as an AI illustration, never a source of facts; only a short description leaves for drawing, never
+  your files, and every picture is checked before it's shown.
 - **Act on it:** deadlines into your calendar, to-dos into Linear, Jira or GitHub, always after you say yes.
 - **Ask from anywhere:** a [browser extension](extension/README.md) for any page, PDF or YouTube video; Telegram; and Claude,
   Cursor or VS Code over MCP.
