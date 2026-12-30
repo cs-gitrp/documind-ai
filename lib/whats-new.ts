@@ -117,7 +117,6 @@ export const EDITIONS: { n: number; name: string; text: string }[] = [
 
 /** In the works: what already works, getting closer. Never "missing", and no dates. */
 export const COMING: { what: string; text: string }[] = [
-  { what: 'Closer to Claude and ChatGPT', text: 'They can already read your library with a key. Soon, one click and a yes.' },
   { what: 'The extension in Firefox', text: 'You can try it today from a ZIP. Soon, one that stays.' },
   { what: 'Joining the dots', text: 'Answers that follow an idea from one document to the next.' },
   { what: 'Into Slack', text: 'Answers you can share today by link, dropped right into a channel.' },
