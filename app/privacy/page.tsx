@@ -72,9 +72,9 @@ export default function PrivacyPage() {
           title: 'How long it’s kept',
           body: (
             <>
-              <p>Documents, conversations, pins and collections are deleted 7 days after they were added or last used, whether or not you’re signed in. Backup copies are cleared with them.</p>
+              <p>Documents, conversations, pins and collections are deleted 7 days after they were added or last used, whether or not you’re signed in. What you delete leaves the backup copies too, old versions included, usually within half an hour.</p>
               <p>
-                To delete sooner: delete a document in your <Link href="/documents">Library</Link>, a conversation in <Link href="/history">History</Link>, or everything in <Link href="/settings">Settings</Link>. If you signed in, deleting your account there removes all of it at once.
+                To delete sooner: delete a document in your <Link href="/documents">Library</Link>, a conversation in <Link href="/history">History</Link>, or all your documents in <Link href="/settings">Settings</Link>. If you signed in, deleting your account there removes all of it at once.
               </p>
             </>
           ),
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
                 <b>Before a record is used,</b> names, email addresses, phone numbers, ID numbers and similar details are removed from it. Records used for training are filed under a code, not your name, and are kept for at most 90 days.
               </p>
               <p>
-                <b>Never used:</b> conversations in private mode, and anything you delete. Deleting a document, a conversation or everything in <Link href="/settings">Settings</Link> also takes it out of every future training set.
+                <b>Never used:</b> conversations in private mode, and anything you delete. Deleting a document, a conversation or all your documents in <Link href="/settings">Settings</Link> also takes it out of every future training set.
               </p>
               <p>
                 Models trained this way run only inside DocuMind and aren’t published. The models DocuMind shares openly are trained only on public documents and generated examples, never on your questions.

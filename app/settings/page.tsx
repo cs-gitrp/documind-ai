@@ -530,7 +530,7 @@ export default function SettingsPage() {
           <AlertTriangle className="size-5 shrink-0 text-destructive" />
           <div className="flex-1">
             <p className="text-sm font-medium">Delete all documents</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Removes every file you uploaded and its index. Conversations stay in History.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Removes every file you uploaded, and everything made from it. Conversations stay in History.</p>
           </div>
           <button
             onClick={wipe}
