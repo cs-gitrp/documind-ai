@@ -74,7 +74,7 @@ export default function PrivacyPage() {
             <>
               <p>Documents, conversations, pins and collections are deleted 7 days after they were added or last used, whether or not you’re signed in. What you delete leaves the backup copies too, old versions included, usually within half an hour.</p>
               <p>
-                To delete sooner: delete a document in your <Link href="/documents">Library</Link>, a conversation in <Link href="/history">History</Link>, or all your documents in <Link href="/settings">Settings</Link>. If you signed in, deleting your account there removes all of it at once.
+                To delete sooner: delete a document in your <Link href="/documents">Library</Link>, a conversation in <Link href="/history">History</Link>, or all your documents in <Link href="/settings">Settings</Link>. Deleting a document in the Library also removes the conversations that were only about it. If you signed in, deleting your account removes all of it at once.
               </p>
             </>
           ),
